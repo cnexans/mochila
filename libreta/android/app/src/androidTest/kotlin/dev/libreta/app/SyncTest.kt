@@ -12,6 +12,7 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -96,8 +97,8 @@ class SyncTest {
         click("sync.pair.restart")
         click("sync.pair.code")
         click("sync.sas.accept")
-        compose.onNodeWithTag("sync.paired").assertIsDisplayed()
-        click("sync.chooseContent")
+        // As Apple: a confirmed pairing moves on to «Qué sincronizar» by itself (fix round 2).
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("Qué sincronizar").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("Qué sincronizar").assertIsDisplayed()
         compose.onNodeWithTag("sync.approve").assertTextContains("Guardar sin sincronizar")
         assertTrue(fake.actions.contains(SyncServiceAction.ConfirmCode(true)))
@@ -228,6 +229,11 @@ class SyncTest {
         show(Scenario.UNREACHABLE, SyncRoute.Device(FakeSyncService.IPAD))
         compose.onNodeWithTag("sync.error.NETWORK_ISOLATED").assertIsDisplayed()
         compose.onNodeWithText("iPad está sin conexión").assertIsDisplayed()
+        // TalkBack reads a notice when it appears (fix round 2): the notice text is a polite live region.
+        val live = androidx.compose.ui.test.SemanticsMatcher.expectValue(
+            androidx.compose.ui.semantics.SemanticsProperties.LiveRegion, androidx.compose.ui.semantics.LiveRegionMode.Polite,
+        )
+        assertTrue(compose.onAllNodes(live, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty())
     }
 
     @Test

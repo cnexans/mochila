@@ -177,4 +177,17 @@ class SyncTextTest {
         fake.perform(SyncServiceAction.SetDuplicateLink(peer, c.remote, false))
         assertTrue(fake.state.value.proposals.single().linked.isEmpty())
     }
+
+    /** Fix round 2 twins of libreta's SyncTextTest: Apple's words, «Guardar» for a narrowing, GB free space. */
+    @Test
+    fun sameWordsAsAppleForConsentPairingAndNarrowing() {
+        assertEquals("Lienzo puede sincronizar tu biblioteca con tus otros dispositivos en la misma red local o en el punto de acceso de tu teléfono. Sin cuentas ni nube.", SyncText.CONSENT_BODY)
+        assertEquals("Esperando la confirmación en iPad…", SyncText.awaitingPeer("iPad"))
+        assertEquals("Esperando la aprobación en iPad. Abrí Lienzo en iPad y aprobá la misma selección.", SyncText.waitingRemoteNotice("iPad"))
+        val p = state(Scenario.PROPOSAL_READY).proposals.single()
+        assertEquals("Guardar", SyncText.approveLabel(p, (p.incoming + p.outgoing).map { it.id }.toSet()))
+        assertEquals("Revisar acceso", SyncText.approveLabel(p, emptySet()))
+        assertEquals("Libres 20,5 GB", "Libres " + SyncText.freeFigure(20_587))
+        assertEquals("Biblioteca local de este dispositivo\nVinculá un dispositivo para sincronizar", SyncText.footer(state(Scenario.NO_DEVICES)))
+    }
 }

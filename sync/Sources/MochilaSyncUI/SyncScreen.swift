@@ -734,7 +734,7 @@ struct SelectionView: View {
         switch item.kind {
         case .library: SyncText.libraryDetail
         case .folder: config.folderDetail
-        case .document: "\(max(1, SyncText.megabytes(item.bytes))) MB"
+        case .document: SyncText.documentMegabytes(item.bytes)
         }
     }
 

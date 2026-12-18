@@ -62,11 +62,46 @@ class SyncTextTest {
 
     @Test
     fun theFooterReplacesSinSincronizacion() {
+        // Apple's SyncFooter words (fix round 2: same words on both platforms).
         assertEquals("Biblioteca local de este dispositivo\nSincronización desactivada · se comparte con .libreta", SyncText.footer(state(Scenario.OFF)))
-        assertEquals("Biblioteca local de este dispositivo\nSin acceso a la red local", SyncText.footer(state(Scenario.PERMISSION_DENIED)))
-        assertEquals("Sincronización en pausa", SyncText.footer(state(Scenario.PAUSED)))
-        assertEquals("Sincronización activada · ningún dispositivo vinculado", SyncText.footer(state(Scenario.NO_DEVICES)))
-        assertEquals("Sincroniza con iPad en la red local", SyncText.footer(state(Scenario.UP_TO_DATE)))
+        assertEquals("Biblioteca local de este dispositivo\nSin acceso a la red local · se comparte con .libreta", SyncText.footer(state(Scenario.PERMISSION_DENIED)))
+        assertEquals("Biblioteca local de este dispositivo\nVinculá un dispositivo para sincronizar", SyncText.footer(state(Scenario.NO_DEVICES)))
+        assertEquals("Biblioteca local de este dispositivo\nSincroniza con tus dispositivos en la red local", SyncText.footer(state(Scenario.UP_TO_DATE)))
+    }
+
+    /** Fix round 2: a draft that only narrows the active grant saves at once, so it says «Guardar», as Apple. */
+    @Test
+    fun aNarrowingSavesWithoutPromisingAReview() {
+        val p = state(Scenario.PROPOSAL_READY).proposals.single()
+        val all = (p.incoming + p.outgoing).map { it.id }.toSet()
+        assertFalse(SyncText.needsReview(p, all))
+        assertEquals("Guardar", SyncText.approveLabel(p, all))
+        assertEquals("Revisar acceso", SyncText.approveLabel(p, emptySet()))
+    }
+
+    /** Fix round 2: Apple's wording for consent, the code comparison, the wait for the peer and its approval. */
+    @Test
+    fun pairingAndConsentUseApplesWords() {
+        assertEquals("Libreta puede sincronizar tu biblioteca con tus otros dispositivos en la misma red local o en el punto de acceso de tu teléfono. Sin cuentas ni nube.", SyncText.CONSENT_BODY)
+        assertEquals("Hasta que la actives, Libreta no busca, anuncia ni recibe nada en la red.", SyncText.CONSENT_DETAIL)
+        assertEquals("Vincular iPad", SyncText.pairTitle("iPad"))
+        assertEquals("Vincular dispositivo", SyncText.pairTitle(null))
+        assertEquals("Comprobá que los códigos coincidan en ambos dispositivos.", SyncText.CODES_MATCH)
+        assertEquals("Esperando la confirmación en iPad…", SyncText.awaitingPeer("iPad"))
+        val p = state(Scenario.PROPOSAL_READY).proposals.single()
+        assertEquals("Qué sincronizar", SyncText.selectionTitle(p))
+        assertEquals("Confirmar en iPad", SyncText.selectionTitle(p.copy(approvedLocally = true, approvedRemotely = false)))
+        assertEquals("Esperando la aprobación en iPad. Abrí Libreta en iPad y aprobá la misma selección.", SyncText.waitingRemoteNotice("iPad"))
+    }
+
+    /** Fix round 2: free space above 9999 MB reads in GB with one decimal, never five-digit MB. */
+    @Test
+    fun largeFreeSpaceReadsInGigabytes() {
+        assertEquals("9999 MB", SyncText.freeFigure(9_999))
+        assertEquals("20,5 GB", SyncText.freeFigure(20_587))
+        assertEquals("iPad · A descargar 1 MB · Necesita 2 MB · Libres 25,2 GB",
+            SyncText.capacity(dev.mochila.sync.SyncCapacitySummary("iPad", 1, 2, 25_207, true)))
+        assertEquals("2 MB", SyncText.megabytes(1_500_000))
     }
 
     @Test

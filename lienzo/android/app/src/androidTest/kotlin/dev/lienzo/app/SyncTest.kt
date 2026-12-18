@@ -11,6 +11,7 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -75,7 +76,8 @@ class SyncTest {
         click("sync.pair.code")
         compose.onNodeWithTag("sync.sas").assertTextContains("482 913")
         click("sync.sas.accept")
-        click("sync.chooseContent")
+        // As Apple: a confirmed pairing moves on to «Qué sincronizar» by itself (fix round 2).
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("Tesis").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("Tesis").assertIsDisplayed()
         compose.onNodeWithTag("sync.approve").assertTextContains("Guardar sin sincronizar")
     }

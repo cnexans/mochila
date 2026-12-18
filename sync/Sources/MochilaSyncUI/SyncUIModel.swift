@@ -170,11 +170,23 @@ public enum SyncText {
     /// Decimal MB, rounded down for figures already transferred.
     public static func megabytes(_ bytes: Int) -> Int { bytes / 1_000_000 }
 
+    /// A document's size as disclosed before approving: decimal MB rounded up (1.5 MB reads «2 MB», as on Android's
+    /// `SyncText.megabytes`).
+    public static func documentMegabytes(_ bytes: Int) -> String {
+        "\(bytes <= 0 ? 0 : (bytes - 1) / 1_000_000 + 1) MB"
+    }
+
+    /// Free space on the capacity line: MB up to 9999, then GB with one decimal («Libres 20,5 GB»), rounded down, so the
+    /// line does not show five-digit MB next to the sidebar's «21 GB disponibles». Kotlin twin: `SyncText.freeFigure`.
+    public static func freeFigure(_ mb: Int) -> String {
+        mb < 10_000 ? "\(mb) MB" : "\(mb / 1_000),\((mb % 1_000) / 100) GB"
+    }
+
     /// «iPad · A descargar 50 MB · Necesita 70 MB · Libres 60 MB»; before the peer reports its space, «Libres: se
     /// comprueba al conectar» (an unknown figure is never shown as zero). «A descargar», not the prototype's
     /// «Descarga», which reads as a tú imperative (the Android WordingTest rule, same words on both platforms).
     public static func capacity(_ c: SyncCapacitySummary) -> String {
-        let free = c.freeMB.map { "Libres \($0) MB" } ?? unknownFree
+        let free = c.freeMB.map { "Libres " + freeFigure($0) } ?? unknownFree
         return "\(c.deviceName) · A descargar \(c.downloadMB) MB · Necesita \(c.peakMB) MB · \(free)"
     }
 

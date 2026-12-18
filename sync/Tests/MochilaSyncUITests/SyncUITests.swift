@@ -102,6 +102,20 @@ final class SyncUITests: XCTestCase {
         XCTAssertNil(n.shown, "a later route change clears it")
     }
 
+    /// Fix round 2: same figures as Android. Document sizes round up (1.5 MB is «2 MB» on both) and free space above
+    /// 9999 MB reads in GB with one decimal; UI tests still read whether the line fits.
+    func testSizesRoundUpAndLargeFreeSpaceReadsInGigabytes() {
+        XCTAssertEqual(SyncText.documentMegabytes(1_500_000), "2 MB")
+        XCTAssertEqual(SyncText.documentMegabytes(1), "1 MB")
+        XCTAssertEqual(SyncText.documentMegabytes(0), "0 MB")
+        XCTAssertEqual(SyncText.freeFigure(9_999), "9999 MB")
+        XCTAssertEqual(SyncText.freeFigure(20_587), "20,5 GB")
+        let roomy = SyncCapacitySummary(deviceName: "iPad", downloadMB: 1, peakMB: 2, freeMB: 25_207, ready: true)
+        XCTAssertEqual(SyncText.capacity(roomy), "iPad · A descargar 1 MB · Necesita 2 MB · Libres 25,2 GB")
+        XCTAssertTrue(SyncAccessibilityID.capacityLineReady(SyncText.capacity(roomy)))
+        XCTAssertFalse(SyncAccessibilityID.capacityLineReady("iPad · A descargar 1 MB · Necesita 30000 MB · Libres 25,2 GB"))
+    }
+
     func testFolderCoversItsSubtreeAndNarrowingAChildUnchecksTheFolder() {
         let items = FakeSyncService.items(app: "libreta", selected: false)
         let folder = FakeSyncService.uuid(10), a = FakeSyncService.uuid(11), b = FakeSyncService.uuid(12)

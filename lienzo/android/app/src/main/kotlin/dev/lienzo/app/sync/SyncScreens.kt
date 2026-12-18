@@ -5,6 +5,7 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -133,14 +134,8 @@ private fun Errors(errors: List<SyncUserError>, perform: (SyncServiceAction) -> 
 }
 
 @Composable
-private fun Notice(text: String, modifier: Modifier = Modifier, action: (@Composable () -> Unit)? = null) {
-    Card(modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)) {
-        Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(text, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-            action?.invoke()
-        }
-    }
-}
+private fun Notice(text: String, modifier: Modifier = Modifier, action: (@Composable () -> Unit)? = null) =
+    StateNotice(text, modifier, action)
 
 @Composable
 private fun Title(text: String) {
@@ -158,7 +153,8 @@ private fun Body(text: String, modifier: Modifier = Modifier) {
 @Composable
 private fun Consent(state: SyncServiceState, perform: (SyncServiceAction) -> Unit) {
     Title(SyncText.TITLE)
-    Body(SyncText.CONSENT_BODY)
+    Text(SyncText.CONSENT_BODY, style = MaterialTheme.typography.bodyMedium)
+    Body(SyncText.CONSENT_DETAIL)
     if (state.consent == SyncConsentState.PERMISSION_DENIED) {
         Notice(SyncUserError.Code.PERMISSION_DENIED.defaultMessage, Modifier.testTag("sync.permissionDenied"))
     }
@@ -223,6 +219,7 @@ private fun AutoSyncRow(paused: Boolean, perform: (SyncServiceAction) -> Unit) {
 
 // MARK: One device
 
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 private fun Device(
     service: SyncService,
@@ -324,7 +321,22 @@ private fun Device(
             }
         }, Modifier.testTag("sync.retry")) { Text(SyncStateText.RETRY) }
     }
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    // The primary action gets its own full-width row; the outlined actions wrap below it, so «Sincronizar ahora» is
+    // never squeezed into a tall pill on a phone.
+    val granted = d.documents > 0 || d.scope.isNotEmpty()
+    if (!syncing) {
+        if (!granted && d.proposed.isEmpty()) {
+            // Nothing selected: the primary action chooses content (prototype), not an empty round.
+            Button({ perform(SyncServiceAction.EditSelection(d.pin)) }, Modifier.fillMaxWidth().testTag("sync.choose")) { Text("Elegir contenido") }
+        } else if (granted) {
+            Button({
+                perform(SyncServiceAction.SyncNow(d.pin))
+                notice = if (state.paused) "Sincronización manual con ${d.name}. La pausa sigue activa." else null
+            }, Modifier.fillMaxWidth().testTag("sync.now")) { Text("Sincronizar ahora") }
+        }
+        // A pending offer without a grant waits on the other device; «Editar» above changes it.
+    }
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         if (syncing) {
             OutlinedButton({
                 perform(SyncServiceAction.CancelSync(d.pin))
@@ -332,19 +344,7 @@ private fun Device(
             }, Modifier.testTag("sync.cancelSync")) { Text("Cancelar") }
         } else {
             OutlinedButton({ confirm = "forget" }, Modifier.testTag("sync.forget")) { Text("Olvidar dispositivo") }
-            val granted = d.documents > 0 || d.scope.isNotEmpty()
             if (granted) OutlinedButton({ confirm = "revoke" }, Modifier.testTag("sync.revoke")) { Text("Quitar acceso") }
-            if (!granted && d.proposed.isNotEmpty()) {
-                // The offer waits on the other device; «Editar» above changes it.
-            } else if (!granted) {
-                // Nothing selected: the primary action chooses content (prototype), not an empty round.
-                Button({ perform(SyncServiceAction.EditSelection(d.pin)) }, Modifier.testTag("sync.choose")) { Text("Elegir contenido") }
-            } else {
-                Button({
-                    perform(SyncServiceAction.SyncNow(d.pin))
-                    notice = if (state.paused) "Sincronización manual con ${d.name}. La pausa sigue activa." else null
-                }, Modifier.testTag("sync.now")) { Text("Sincronizar ahora") }
-            }
         }
     }
     when (confirm) {
@@ -393,8 +393,9 @@ private fun Awaiting(d: SyncDeviceSummary, perform: (SyncServiceAction) -> Unit,
 @Composable
 private fun Selection(p: SyncProposalState, granted: Set<dev.mochila.sync.WireUuid>, perform: (SyncServiceAction) -> Unit, onNotice: (String) -> Unit) {
     if (p.approvedRemotely && !p.approvedLocally) return Approval(p, perform)
-    Title("Qué sincronizar")
+    Title(SyncText.selectionTitle(p))
     Body("Ambos dispositivos podrán editar, restaurar y eliminar lo seleccionado. Quitar el acceso conserva las copias locales.")
+    if (SyncText.waitingRemote(p)) Notice(SyncText.waitingRemoteNotice(p.peerName), Modifier.testTag("sync.waitingRemote"))
     if (p.incoming.isNotEmpty()) {
         // As Apple: the receive header only when both directions are listed.
         if (p.outgoing.isNotEmpty()) Text(SyncText.receiveFrom(p.peerName), style = MaterialTheme.typography.titleSmall)
@@ -406,7 +407,6 @@ private fun Selection(p: SyncProposalState, granted: Set<dev.mochila.sync.WireUu
     }
     if (p.duplicates.isNotEmpty()) Duplicates(p, perform)
     Capacity(p)
-    if (SyncText.waitingRemote(p)) Notice("Esperando que ${p.peerName} apruebe la selección.", Modifier.testTag("sync.waitingRemote"))
     SelectionButtons(p, granted, perform, onNotice)
 }
 
@@ -506,7 +506,7 @@ private fun SelectionButtons(p: SyncProposalState, granted: Set<dev.mochila.sync
             },
             Modifier.testTag("sync.approve"),
             enabled = (empty || p.canApprove) && !p.approvedLocally,
-        ) { Text(SyncText.approveLabel(p)) }
+        ) { Text(SyncText.approveLabel(p, granted)) }
     }
     if (reviewing) {
         Confirm(
@@ -613,7 +613,15 @@ private fun Pairing(
 ) {
     var scanning by remember { mutableStateOf(false) }
     var scanError by remember { mutableStateOf<String?>(null) }
-    Title(SyncText.PAIR)
+    Title(
+        SyncText.pairTitle(
+            when (val p = state.pairing) {
+                is SyncPairingState.ComparingCode -> p.peerName
+                is SyncPairingState.AwaitingPeer -> p.peerName
+                else -> null
+            },
+        ),
+    )
     val cancel = { scanning = false; perform(SyncServiceAction.CancelPairing) }
     when (val p = state.pairing) {
         SyncPairingState.Idle, SyncPairingState.Scanning -> if (scanning || p == SyncPairingState.Scanning) {
@@ -655,7 +663,7 @@ private fun Pairing(
             OutlinedButton(cancel, Modifier.testTag("sync.pair.cancel")) { Text("Cancelar") }
         }
         is SyncPairingState.ComparingCode -> {
-            Body("Comprobá que ${p.peerName} muestre el mismo código.")
+            Body(SyncText.CODES_MATCH)
             Text("Código de verificación", style = MaterialTheme.typography.labelLarge)
             Text(
                 p.code.toString(), Modifier.testTag("sync.sas").semantics { contentDescription = SyncText.spokenCode(p.code) },
@@ -681,7 +689,7 @@ private fun Pairing(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
                 Spacer(Modifier.size(12.dp))
-                Body("Aprobá la vinculación en ${p.peerName}.", Modifier.testTag("sync.awaitingPeer"))
+                Body(SyncText.awaitingPeer(p.peerName), Modifier.testTag("sync.awaitingPeer"))
             }
             OutlinedButton(cancel, Modifier.testTag("sync.pair.cancel")) { Text("Cancelar") }
         }
@@ -696,12 +704,15 @@ private fun Pairing(
                     Modifier.testTag("sync.paired"),
                 )
             }
-            // Straight to «Qué sincronizar», which starts empty (prototype and Apple), or to the waiting screen.
-            Button({
+            // Straight to «Qué sincronizar», which starts empty (prototype and Apple), or to the waiting screen: on its
+            // own, as Apple's SyncScreen moves on when pairing confirms; the button stays for a slow navigation.
+            val proceed = {
                 perform(SyncServiceAction.CancelPairing)
                 if (!waits) perform(SyncServiceAction.EditSelection(p.device.pin))
                 onNavigate(SyncRoute.Device(p.device.pin))
-            }, Modifier.testTag("sync.chooseContent")) {
+            }
+            LaunchedEffect(p.device.pin) { proceed() }
+            Button(proceed, Modifier.testTag("sync.chooseContent")) {
                 Text(if (waits) "Continuar" else "Elegir contenido")
             }
         }
