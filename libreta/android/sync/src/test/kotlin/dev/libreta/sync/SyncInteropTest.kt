@@ -224,11 +224,15 @@ class SyncInteropTest {
     private fun kotlinConnects(k: KotlinLib, s: SwiftLib, vararg extra: String): Session = kotlinConnects(k, s, null, *extra)
 
     /** As above; [cutAfterCommits] drops the TLS connection once Kotlin received that many COMMITTED receipts. */
-    private fun kotlinConnects(k: KotlinLib, s: SwiftLib, cutAfterCommits: Int?, vararg extra: String): Session = runBlocking {
+    private fun kotlinConnects(k: KotlinLib, s: SwiftLib, cutAfterCommits: Int?, vararg extra: String): Session =
+        kotlinConnectsThrough(k, s, { tls -> cutAfterCommits?.let { CutAfterReceipts(tls, it) } ?: tls }, *extra)
+
+    /** Swift listens, Kotlin initiates through [wrap] (a proxy that drops the connection). */
+    private fun kotlinConnectsThrough(k: KotlinLib, s: SwiftLib, wrap: (SyncTransport) -> SyncTransport, vararg extra: String): Session = runBlocking {
         val serve = Background(listOf("sync", "serve", "--home", s.home, "--timeout", "60") + extra)
         val ep = serve.value("endpoint")
         val tls = SyncTlsConnector(k.identity).connect(SyncEndpoint("127.0.0.1", ep.substringAfterLast(':').toInt()), s.pin)
-        val t = cutAfterCommits?.let { CutAfterReceipts(tls, it) } ?: tls
+        val t = wrap(tls)
         val summary = k.service.round(t, k.pin)
         serve.exit()
         Session(summary, values(serve.output))
@@ -271,6 +275,20 @@ class SyncInteropTest {
                 inner.close()
             }
             return frame
+        }
+    }
+
+    /** Drops the connection right after Kotlin sent its [limit]-th COMMITTED receipt (Kotlin receives, Swift sends). */
+    private class CutAfterSentReceipts(private val inner: SyncTransport, private val limit: Int) : SyncTransport by inner {
+        private var commits = 0
+
+        override suspend fun send(frame: SyncFrame) {
+            inner.send(frame)
+            if (frame.kind == SyncFrameKind.JSON && runCatching { SyncMessageCodec.decode(frame.body) }.getOrNull() is SyncMessage.Committed &&
+                ++commits >= limit
+            ) {
+                inner.close()
+            }
         }
     }
 
@@ -495,6 +513,50 @@ class SyncInteropTest {
         assertEquals(s.folderId("Origen"), s.folderOf(otherS))
         assertEquals(2, s.elements(movedS))
         assertEquals(2, s.elements(otherS))
+        assertTrue(k.service.engine.reviews().isEmpty())
+        assertEquals(0L, kotlinConnects(k, s).bytes())
+        assertEquals(0L, swiftConnects(k, s).bytes())
+    }
+
+    /**
+     * The interrupted move, Swift → Kotlin (WIRE «Byte vectors» asks for both directions): Swift moves a notebook between
+     * two shared folders and edits another one; the connection drops right after Kotlin committed the first of the two.
+     * The reconnection brings the rest: Kotlin ends with one copy of the moved notebook, in the destination folder, both
+     * edits, no review, and a clean round after it.
+     */
+    @Test fun interruptedMoveSwiftToKotlinConvergesOnReconnect() {
+        requireCli()
+        val s = SwiftLib("swift")
+        val k = KotlinLib("kotlin")
+        kotlinScans(k, s)
+        val origen = s.newFolder("Origen")
+        val destino = s.newFolder("Destino")
+        val moved = s.newNotebook("Movida", origen)
+        val other = s.newNotebook("Otra", origen)
+        s.stroke(moved)
+        s.stroke(other)
+        run("sync", "grant", "--home", s.home, "--peer", k.pin.value, "--folder", origen, "--folder", destino)
+        k.service.approve(s.pin)
+        assertEquals(SyncSessionSummary.End.Done, kotlinConnects(k, s).kotlin.end)
+        fun folderK(title: String) = k.lib.store.allFolders().single { it.title == title }.id
+        val movedK = k.lib.notebooks("Movida").single()
+        val otherK = k.lib.notebooks("Otra").single()
+        assertEquals(folderK("Origen"), movedK.folderId)
+
+        run("mv", moved, "--folder", destino, "--home", s.home)
+        s.stroke(moved, 60)
+        s.stroke(other, 60)
+        val cut = kotlinConnectsThrough(k, s, { CutAfterSentReceipts(it, 1) })
+        assertNotEquals(SyncSessionSummary.End.Done, cut.kotlin.end)
+        assertEquals("one part before the cut", 1, cut.kotlin.received.values.count { it == SyncReceiptOutcome.Committed })
+        assertEquals(1, k.lib.notebooks("Movida").size)
+
+        assertEquals(SyncSessionSummary.End.Done, kotlinConnects(k, s).kotlin.end)
+        assertEquals(listOf(movedK.id), k.lib.notebooks("Movida").map { it.id })
+        assertEquals("single placement, in the destination", folderK("Destino"), k.lib.store.notebook(movedK.id)?.folderId)
+        assertEquals(folderK("Origen"), k.lib.store.notebook(otherK.id)?.folderId)
+        assertEquals(2, k.lib.elementCount(movedK))
+        assertEquals(2, k.lib.elementCount(otherK))
         assertTrue(k.service.engine.reviews().isEmpty())
         assertEquals(0L, kotlinConnects(k, s).bytes())
         assertEquals(0L, swiftConnects(k, s).bytes())
