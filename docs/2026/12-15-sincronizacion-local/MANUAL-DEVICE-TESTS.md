@@ -123,7 +123,7 @@ Moves travel without move groups (accepted exception pending sign-off, REVIEW.md
 1. Import a PDF of about 200 MB into a synced notebook and let it sync once.
 2. Add one stroke. Sync and measure the bytes of that round from the capture.
 3. Check: a few KB, not about 200 MB.
-4. Record the peak memory of the receiver: Xcode Debug navigator on iPad, Android Studio profiler on Android. About 440 MB of RSS on Swift is a known issue.
+4. Record the measured peak memory of the receiver: Xcode Debug navigator on iPad, Android Studio profiler on Android. Only manifests are held in memory; staged assets are hashed in 1 MiB chunks (fix 6032968), so there is no expected figure yet: write down what you measure.
 
 ### 12. Concurrent edits or edit versus delete
 
@@ -154,7 +154,6 @@ Fixed in fix-1 and no longer expected to fail: moving a notebook to the library 
 - Since fix-2, divergence opens «Revisar versiones» in the same round (WIRE «Session engine» 10). The duplicates preview is listed with a peer's proposal; «Vincular» keeps both histories, and the round after the approval opens «Revisar versiones» for the linked document on both devices (SyncControllerTests, Swift controller).
 - Lienzo has no per-peer projection, and moves have no move group: the parts of a move commit separately. Since fix round 1 (2026-12-17), a source-only move sends an `exit`: the peer keeps the child detached at its root with a notice.
 - Code (SAS) pairing is on on Apple and Android since 2026-12-17, released without active-interception tests (accepted risk, REVIEW.md «Code pairing gate»). It has only in-process tests: comparing codes between two physical devices, especially Mac ↔ Mac, is still to be tried here. While sync is paused a device does not browse, so its code screen can only be dialed.
-- On the receiver, each staged object is read whole into memory after verification.
 
 ## Reporting
 
