@@ -226,3 +226,36 @@ class RootBytesTest {
         org.junit.Assert.assertEquals(listOf(15L, 15L, 10L), listOf(t[lib], t[folder], t[a]))
     }
 }
+
+/** Review round 3 (twin of CapacityTests.testFitAsksHeldOncePerHashAndMatchesTheNaiveFit). */
+class CapacityFitCostTest {
+    @org.junit.Test
+    fun fitAsksHeldOncePerHashAndMatchesTheNaiveFit() {
+        val estimator = SyncDefaultCapacityEstimator(1_000)
+        fun hash(i: Int) = Sha256Hex.digest("o$i".toByteArray())
+        val rng = java.util.Random(7)
+        val plans = (0 until 200).map { p ->
+            val objects = (0 until 1000).map { k ->
+                if (k < 50) SyncMessage.ObjectEntry(hash(k), 100L + rng.nextInt(21))
+                else SyncMessage.ObjectEntry(hash(p * 1000 + k), 1L + rng.nextInt(400))
+            }
+            SyncPlanCost(CapacityTest.plan("p$p"), objects, SyncApplyCost(rng.nextInt(5_001).toLong(), 0, 200_000))
+        }
+        val heldMap = (0 until 40).associate { hash(it * 7) to 60L }
+        var calls = 0
+        val fit = SyncCapacityFit.fit(plans, estimator, { calls++; heldMap[it] ?: 0 }, 10_000_000)
+        val unique = plans.flatMap { p -> p.objects.map { it.hash } }.toSet().size
+        org.junit.Assert.assertTrue("one held() per unique hash", calls <= unique)
+        org.junit.Assert.assertTrue(fit.admitted.isNotEmpty() && fit.deferred.isNotEmpty())
+        val few = plans.take(30)
+        val h = { x: Sha256Hex -> heldMap[x] ?: 0 }
+        val tight = estimator.estimate(few.take(12), h, 0).peakBytes
+        val chosen = mutableListOf<SyncPlanCost>()
+        val deferred = mutableListOf<WireUuid>()
+        for (p in few) if (estimator.estimate(chosen + p, h, tight).ready) chosen += p else deferred += p.plan
+        val quick = SyncCapacityFit.fit(few, estimator, h, tight)
+        org.junit.Assert.assertEquals(chosen.map { it.plan }, quick.admitted)
+        org.junit.Assert.assertEquals(deferred, quick.deferred)
+        org.junit.Assert.assertEquals(estimator.estimate(chosen, h, tight), quick.estimate)
+    }
+}

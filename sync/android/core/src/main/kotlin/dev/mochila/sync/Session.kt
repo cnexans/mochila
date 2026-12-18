@@ -1048,7 +1048,9 @@ internal class SessionRunner(
         val sizes = HashMap<Sha256Hex, Long>()
         peerPlans.forEach { p -> p.objects.forEach { sizes[it.hash] = it.bytes } }
         val free = ctx.freeSpace.freeBytes()
-        val held = { h: Sha256Hex -> heldBytes(h, sizes[h] ?: 0) }
+        // One lookup per unique hash for the whole capacity phase (the adapter's holds and the pending rows are queries).
+        val memo = HashMap<Sha256Hex, Long>()
+        val held = { h: Sha256Hex -> memo.getOrPut(h) { heldBytes(h, sizes[h] ?: 0) } }
         val local = ctx.estimator.estimate(costs, held, free)
         deferred = if (local.ready) emptySet() else SyncCapacityFit.fit(costs, ctx.estimator, held, free).deferred.toSet()
         send(local.capacity(epoch))

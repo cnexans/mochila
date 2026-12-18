@@ -49,13 +49,60 @@ class SyncDefaultCapacityEstimator(val safetyReserveBytes: Long = DEFAULT_SAFETY
 /** Plans that fit, in offer order, and those deferred to a later round. */
 data class SyncCapacityFit(val admitted: List<WireUuid>, val deferred: List<WireUuid>, val estimate: SyncCapacityEstimate) {
     companion object {
+        /**
+         * [held] is asked once per unique hash. With the default estimator the fit is incremental (each plan adds its own
+         * delta), so its cost grows with the number of objects, not plans x admitted x objects (twin of the Swift fit).
+         */
         fun fit(plans: List<SyncPlanCost>, estimator: SyncCapacityEstimator, held: (Sha256Hex) -> Long, freeBytes: Long): SyncCapacityFit {
-            val chosen = mutableListOf<SyncPlanCost>()
-            val deferred = mutableListOf<WireUuid>()
-            for (plan in plans) {
-                if (estimator.estimate(chosen + plan, held, freeBytes).ready) chosen += plan else deferred += plan.plan
+            val memo = HashMap<Sha256Hex, Long>()
+            val cached = { h: Sha256Hex -> memo.getOrPut(h) { held(h) } }
+            val d = estimator as? SyncDefaultCapacityEstimator
+            if (d == null) {
+                val chosen = mutableListOf<SyncPlanCost>()
+                val deferred = mutableListOf<WireUuid>()
+                for (plan in plans) {
+                    if (estimator.estimate(chosen + plan, cached, freeBytes).ready) chosen += plan else deferred += plan.plan
+                }
+                return SyncCapacityFit(chosen.map { it.plan }, deferred, estimator.estimate(chosen, cached, freeBytes))
             }
-            return SyncCapacityFit(chosen.map { it.plan }, deferred, estimator.estimate(chosen, held, freeBytes))
+            val add = SyncDefaultCapacityEstimator.Companion::add
+            fun missing(h: Sha256Hex, bytes: Long): Long = maxOf(0, bytes - maxOf(0, cached(h)))
+            val announced = HashMap<Sha256Hex, Long>()
+            var download = 0L
+            var scratch = 0L
+            var extra = 0L
+            val admitted = mutableListOf<WireUuid>()
+            val deferred = mutableListOf<WireUuid>()
+            val free = maxOf(0, freeBytes)
+            var current = SyncCapacityEstimate(0, 0, free, true)
+            for (plan in plans) {
+                val s = plan.apply.scratchBytes
+                val f = plan.apply.finalCopyBytes
+                val j = plan.apply.journalBytes
+                if (s == null || f == null || j == null) {
+                    deferred += plan.plan // An unmeasured plan makes any batch holding it unmeasured, never ready.
+                    continue
+                }
+                val delta = LinkedHashMap<Sha256Hex, Long>()
+                for (o in plan.objects) if (o.bytes > maxOf(delta[o.hash] ?: 0, announced[o.hash] ?: 0)) delta[o.hash] = o.bytes
+                var tDownload = download
+                for ((h, b) in delta) tDownload = add(tDownload, missing(h, b) - missing(h, announced[h] ?: 0))
+                val tScratch = maxOf(scratch, maxOf(0, s))
+                val tExtra = add(extra, add(maxOf(0, f), maxOf(0, j)))
+                val peak = add(add(tDownload, tScratch), add(tExtra, maxOf(0, d.safetyReserveBytes)))
+                val trial = SyncCapacityEstimate(tDownload, peak, free, true)
+                if (trial.ready) {
+                    announced.putAll(delta)
+                    download = tDownload
+                    scratch = tScratch
+                    extra = tExtra
+                    admitted += plan.plan
+                    current = trial
+                } else {
+                    deferred += plan.plan
+                }
+            }
+            return SyncCapacityFit(admitted, deferred, current)
         }
     }
 }

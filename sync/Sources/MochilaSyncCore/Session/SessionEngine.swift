@@ -1049,7 +1049,15 @@ final class SessionRunner {
         var sizes: [SHA256Hex: Int] = [:]
         for p in peerPlans { for o in p.objects { sizes[o.hash] = o.bytes } }
         let free = try ctx.freeSpace.freeBytes()
-        let held = { (h: SHA256Hex) in self.heldBytes(h, sizes[h] ?? 0) }
+        // One lookup per unique hash for the whole capacity phase (the adapter's `holds` and the pending rows are
+        // database queries; the fit would otherwise repeat them per plan).
+        var memo: [SHA256Hex: Int] = [:]
+        let held = { (h: SHA256Hex) -> Int in
+            if let v = memo[h] { return v }
+            let v = self.heldBytes(h, sizes[h] ?? 0)
+            memo[h] = v
+            return v
+        }
         let local = ctx.estimator.estimate(plans: costs, held: held, freeBytes: free)
         deferred = local.ready ? [] : Set(SyncCapacityFit.fit(plans: costs, estimator: ctx.estimator, held: held, freeBytes: free).deferred)
         try await send(.capacity(local.capacity(epoch: epoch)))
