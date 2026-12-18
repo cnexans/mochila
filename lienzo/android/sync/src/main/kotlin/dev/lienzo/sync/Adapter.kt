@@ -59,6 +59,13 @@ class LienzoSyncAdapter(val store: LienzoStore) : SyncAdapter {
      */
     var scope: (() -> Set<WireUuid>)? = null
 
+    /**
+     * Documents agreed with one peer, which bound what that peer's revisions may adopt or move here
+     * ([LienzoSyncApplier.pairScope]). null (the default) reads that peer's active grants ([peerScope]); tests may
+     * override it, and an override returning null lifts the restriction.
+     */
+    var pairScope: ((Sha256Hex) -> Set<WireUuid>?)? = null
+
     /** Creates the adapter tables and turns change capture on (idempotent; never run by a migration). */
     fun enable() {
         ids.enable()
@@ -319,7 +326,16 @@ class LienzoSyncAdapter(val store: LienzoStore) : SyncAdapter {
         if (store.syncQuery("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'mochila_sync_grants'").isEmpty()) return emptySet()
         val engine = SqlSyncStore(LienzoSyncSql(store))
         val out = HashSet<WireUuid>()
-        for (peer in engine.peers()) for (g in engine.grants(peer.pin)) {
+        for (peer in engine.peers()) out += peerScope(peer.pin)
+        return out
+    }
+
+    /** Documents in the scope of the active grants with [peer] (empty when the engine tables do not exist yet). */
+    fun peerScope(peer: Sha256Hex): Set<WireUuid> {
+        if (store.syncQuery("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'mochila_sync_grants'").isEmpty()) return emptySet()
+        val engine = SqlSyncStore(LienzoSyncSql(store))
+        val out = HashSet<WireUuid>()
+        for (g in engine.grants(peer)) {
             if (g.state != SyncGrantState.ACTIVE) continue
             val byId = LinkedHashMap<WireUuid, Boolean>()
             for (r in g.outgoing + g.incoming) byId[r.id] = (byId[r.id] ?: false) || r.recursive
@@ -327,6 +343,8 @@ class LienzoSyncAdapter(val store: LienzoStore) : SyncAdapter {
         }
         return out
     }
+
+    internal fun scopeFor(peer: Sha256Hex): Set<WireUuid>? = pairScope.let { if (it != null) it(peer) else peerScope(peer) }
 
     /** Record payloads from the objects table; assets read only in the requested range (twin of Adapter.swift). */
     override fun readObject(hash: Sha256Hex, offset: Long, length: Int): ByteArray {
@@ -364,7 +382,7 @@ class LienzoSyncAdapter(val store: LienzoStore) : SyncAdapter {
     override fun apply(revision: SyncStagedRevision, expectedHead: WireUuid?): SyncApplyOutcome {
         val tracked = storedScope() != null
         val before = if (tracked) currentScope() else emptySet()
-        val outcome = LienzoSyncApplier(store, ids, isEditing).apply(revision)
+        val outcome = LienzoSyncApplier(store, ids, isEditing, scopeFor(revision.peer)).apply(revision)
         if (outcome == SyncApplyOutcome.APPLIED && tracked) absorbScopeChange(before, currentScope(), revision.manifest)
         return outcome
     }
@@ -392,7 +410,7 @@ class LienzoSyncAdapter(val store: LienzoStore) : SyncAdapter {
     }
 
     /** Board-side review storage and resolution (Review.kt). */
-    val reviews: LienzoSyncReviews get() = LienzoSyncReviews(store, ids, isEditing)
+    val reviews: LienzoSyncReviews get() = LienzoSyncReviews(store, ids, isEditing) { scopeFor(it) }
 
     override fun storeReviewInput(revision: SyncStagedRevision, review: SyncReviewRecord) = reviews.storeInput(revision, review)
 

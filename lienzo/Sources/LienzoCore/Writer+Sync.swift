@@ -7,11 +7,22 @@ public struct SyncedBoard: Equatable, Sendable {
     public var board: Board
     public var items: [Item]
     public var connections: [Connection]
+    /// Boards (local IDs) the sending peer may reach through this apply: a board card adopts a detached root board only
+    /// when it is in this set, and a card or connection that lives on another board here moves onto this board only
+    /// from a board in it. nil: unrestricted. Out-of-scope boards are never pulled into a shared scope (where this
+    /// device would then export them to the peer) and their records are never moved or overwritten.
+    public var reachable: Set<String>?
 
-    public init(board: Board, items: [Item], connections: [Connection]) {
+    public init(board: Board, items: [Item], connections: [Connection], reachable: Set<String>? = nil) {
         self.board = board
         self.items = items
         self.connections = connections
+        self.reachable = reachable
+    }
+
+    /// True when a record that lives on `board` here may be moved onto `target` by this apply.
+    func reaches(_ board: String, from target: String) -> Bool {
+        board == target || reachable?.contains(board) ?? true
     }
 }
 
@@ -88,6 +99,7 @@ extension Writer {
         let maxZ = Int(Geometry.maxIntegerField)
         for i in synced.items.sorted(by: { ($0.kind == .column ? 0 : 1, $0.id) < ($1.kind == .column ? 0 : 1, $1.id) }) {
             let before = try store.item(i.id, includeDeleted: true)
+            if let before, !before.deleted, !synced.reaches(before.boardId, from: boardId) { throw invalid("card of a board outside the scope") }
             var n = i
             n.x = Self.clampCoordinate(i.x); n.y = Self.clampCoordinate(i.y)
             n.z = min(max(i.z, -maxZ), maxZ)
@@ -104,6 +116,9 @@ extension Writer {
 
         for c in synced.connections.sorted(by: { $0.id < $1.id }) {
             let before = try db.queryOne("SELECT \(connectionColumns) FROM connections WHERE id = ?", [c.id]).map(Connection.init(row:))
+            if let before, !before.deleted, !synced.reaches(before.boardId, from: boardId) {
+                throw invalid("connection of a board outside the scope")
+            }
             var n = c
             n.deleted = false
             if let before { n.version = before.version; n.updatedAt = before.updatedAt; n.updatedBy = before.updatedBy }
@@ -111,10 +126,11 @@ extension Writer {
         }
 
         for column in synced.items where column.kind == .column { try layoutColumn(column.id) }
-        // A board card owns its target: an orphaned target (its parent had not arrived) is adopted here.
+        // A board card owns its target: an orphaned target (its parent had not arrived) is adopted here, but only a
+        // board the peer can reach (`reachable`): a card naming any other root board here stays a card.
         for card in synced.items where card.kind == .board {
             guard let target = card.content.linkedBoardId, let child = try store.board(target) else { continue }
-            if child.parentId == nil, !(try store.descendantIds(of: target)).contains(boardId) {
+            if child.parentId == nil, synced.reachable?.contains(target) ?? true, !(try store.descendantIds(of: target)).contains(boardId) {
                 var n = child; n.parentId = boardId
                 try commit(board: n, before: child)
             }

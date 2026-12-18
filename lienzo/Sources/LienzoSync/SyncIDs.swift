@@ -78,6 +78,7 @@ public final class LienzoSyncIDs {
             parent TEXT NOT NULL
         )
         """,
+        detachedTable,
         """
         CREATE TABLE IF NOT EXISTS lienzo_sync_objects (
             hash TEXT PRIMARY KEY,
@@ -116,6 +117,39 @@ public final class LienzoSyncIDs {
             try store.syncExecute("INSERT INTO lienzo_sync_ids (kind, local, logical) VALUES (?, ?, ?)",
                                   [.text(kind.rawValue), .text(local), .text(logical.string)])
         }
+    }
+
+    // MARK: Boards a peer's apply detached
+
+    /// Boards (local IDs) an apply from `peer` left detached at the root: a child released by a removed ownership card,
+    /// a parent's deletion or a scope exit, or a received board whose parent has not arrived. That peer's board card
+    /// may adopt them (`SyncedBoard.reachable`) even when they are outside its scope meanwhile (an interrupted move).
+    static let detachedTable = """
+        CREATE TABLE IF NOT EXISTS lienzo_sync_detached (
+            board TEXT NOT NULL,
+            peer TEXT NOT NULL,
+            PRIMARY KEY (board, peer)
+        )
+        """
+
+    func markDetached(_ boards: [String], by peer: SHA256Hex) throws {
+        try store.syncExecute(Self.detachedTable)
+        for b in boards {
+            try store.syncExecute("INSERT OR IGNORE INTO lienzo_sync_detached (board, peer) VALUES (?, ?)", [.text(b), .text(peer.string)])
+        }
+    }
+
+    func detached(by peer: SHA256Hex) throws -> Set<String> {
+        try store.syncExecute(Self.detachedTable)
+        return Set(try store.syncQuery("SELECT board FROM lienzo_sync_detached WHERE peer = ?", [.text(peer.string)])
+            .compactMap { if case .text(let s)? = $0.values.first { return s } else { return nil } })
+    }
+
+    /// Boards placed under a parent since (adopted, moved) or gone no longer wait for adoption.
+    func forgetPlacedDetached() throws {
+        try store.syncExecute(Self.detachedTable)
+        try store.syncExecute(
+            "DELETE FROM lienzo_sync_detached WHERE board NOT IN (SELECT id FROM boards WHERE parent_id IS NULL AND deleted = 0)")
     }
 
     // MARK: Declared parents of received boards

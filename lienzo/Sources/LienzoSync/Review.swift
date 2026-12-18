@@ -16,6 +16,9 @@ public struct LienzoSyncReviews {
     public let store: LienzoStore
     public let ids: LienzoSyncIDs
     public var isEditing: (String) -> Bool
+    /// The documents agreed with a peer (`LienzoSyncAdapter.pairScope`): taking a received board applies it under the
+    /// same limits as a sync apply from that peer. Returns nil for no restriction.
+    public var pairScope: (SHA256Hex) throws -> Set<WireUUID>? = { _ in nil }
 
     public init(store: LienzoStore, ids: LienzoSyncIDs, isEditing: @escaping (String) -> Bool = { _ in false }) {
         self.store = store
@@ -138,14 +141,14 @@ public struct LienzoSyncReviews {
 
     public func resolve(_ review: SyncReviewRecord, choice: SyncReviewChoice, fork: WireUUID?) throws {
         guard let input = try remoteInput(review: review.id) else { throw SyncAdapterError(.invalidObject, "review") }
-        let staged = SyncStagedRevision(manifest: input.manifest, digest: input.digest,
-                                        peer: SHA256Hex(String(repeating: "0", count: 64))!,
+        let staged = SyncStagedRevision(manifest: input.manifest, digest: input.digest, peer: review.peer,
                                         staging: LienzoHeldStaging(store: store, ids: ids))
         switch choice {
         case .keepLocal:
             break
         case .keepRemote:
-            let outcome = try LienzoSyncApplier(store: store, ids: ids, isEditing: isEditing).apply(staged)
+            let outcome = try LienzoSyncApplier(store: store, ids: ids, isEditing: isEditing,
+                                                pairScope: try pairScope(review.peer)).apply(staged)
             guard outcome == .applied else { throw SyncAdapterError(.staleBase, "review.editing") }
         case .keepBoth:
             guard let fork else { throw SyncAdapterError(.invalidObject, "review.fork") }

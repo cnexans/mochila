@@ -32,7 +32,13 @@ import java.io.File
  * keeping this device's board, taking the received one, or forking it into a new board with fresh card and connection
  * IDs and a fresh ownership card beside the original. Child-board cards in a fork become reference cards.
  */
-class LienzoSyncReviews(val store: LienzoStore, val ids: LienzoSyncIds, val isEditing: (String) -> Boolean = { false }) {
+class LienzoSyncReviews(
+    val store: LienzoStore,
+    val ids: LienzoSyncIds,
+    val isEditing: (String) -> Boolean = { false },
+    /** Documents agreed with a peer: taking a received board applies it under the limits of a sync apply from it. */
+    val pairScope: (Sha256Hex) -> Set<WireUuid>? = { null },
+) {
     fun enable() {
         store.syncTransaction { for (sql in SCHEMA) store.syncExecute(sql) }
     }
@@ -106,11 +112,11 @@ class LienzoSyncReviews(val store: LienzoStore, val ids: LienzoSyncIds, val isEd
 
     fun resolve(review: SyncReviewRecord, choice: SyncReviewChoice, fork: WireUuid?) {
         val (manifest, digest) = remoteInput(review.id) ?: throw SyncAdapterException(SyncErrorCode.INVALID_OBJECT, "review")
-        val staged = SyncStagedRevision(manifest, digest, Sha256Hex("0".repeat(64)), LienzoHeldStaging(store, ids))
+        val staged = SyncStagedRevision(manifest, digest, review.peer, LienzoHeldStaging(store, ids))
         when (choice) {
             SyncReviewChoice.KEEP_LOCAL -> Unit
             SyncReviewChoice.KEEP_REMOTE -> {
-                if (LienzoSyncApplier(store, ids, isEditing).apply(staged) != SyncApplyOutcome.APPLIED) {
+                if (LienzoSyncApplier(store, ids, isEditing, pairScope(review.peer)).apply(staged) != SyncApplyOutcome.APPLIED) {
                     throw SyncAdapterException(SyncErrorCode.STALE_BASE, "review.editing")
                 }
             }
