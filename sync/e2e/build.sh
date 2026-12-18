@@ -13,6 +13,6 @@ case "$what" in
 			-derivedDataPath App/.build-pad -destination 'generic/platform=iOS Simulator' build-for-testing ;;
 	android)
 		cd "$dir/android" && JAVA_HOME="$ANDROID_JAVA_HOME" ANDROID_HOME="$ANDROID_SDK" \
-			./gradlew --console=plain :app:assembleDebug :app:assembleDebugAndroidTest ;;
+			"$(dirname "$0")/../../scripts/gradle-lock.sh" ./gradlew --console=plain :app:assembleDebug :app:assembleDebugAndroidTest ;;
 	*) echo "usage: build.sh <app> cli|mac|ipad|android" >&2; exit 2 ;;
 esac
