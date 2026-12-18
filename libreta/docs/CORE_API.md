@@ -874,12 +874,15 @@ map and the porting rules). Differences in shape, not behavior:
 ## CLI — `libreta`
 
 `libreta list | show | new (notebook|folder|page|stroke|text|image) | import | export | render | search | undo-log |
-undo | redo | check | version`, each with `--json` (one canonical JSON document on stdout) and `--home <dir>`
+undo | redo | check | version | mv | rm | restore | sync`, each with `--json` (one canonical JSON document on stdout) and `--home <dir>`
 (default `$LIBRETA_HOME`, else the app's library). Notebook references: id, unique id prefix (≥ 4) or exact title;
 pages: 1-based numbers. Errors: `{"error":{code,message,hint?}}` on stderr; exit 0 ok, 1 database, 2 usage, 3 not
 found, 4 invalid, 5 io, 6 conflict. Writes that change pages or elements go through the operation log as session
 `cli` (`new stroke --random N` is one operation; `new stroke` without `--color` uses the paper's default ink, or
 #F4C842 for the highlighter, stored as the apps store it). `new text` typesets its formulas (`MathTypesetter.refreshIfNeeded`).
+`mv <notebook|folder> (--folder F | --root)` moves a notebook (tried first) or a folder; `rm <notebook|folder>` moves it,
+a folder with its subtree, to the Papelera (`trashNotebook`/`trashFolder`); `restore <id|title>` brings back an item
+listed by `list --trash` (`restoreNotebook`/`restoreFolder`). They are library writes, not operation-log entries.
 `import <file.libreta>` opens through `openArchive`: a package sent by another app (`append`) is received into its
 notebook (`--json`: `{"notebook": {…}, "received": {"created", "appended", "skipped", "pages": [ids], "source"}}`; text:
 `ArchiveReceiveResult.message`), any other file imports as before; `--as-new` forces a plain import; `--folder` only

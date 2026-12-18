@@ -37,6 +37,33 @@ final class CommandTests: CLITestCase {
         XCTAssertEqual(err["message"]?.stringValue, "No se encontró la libreta: nada")
     }
 
+    /// `mv`, `rm` and `restore`: placement and the Papelera from the CLI (the sync e2e harness moves and deletes on the
+    /// Mac and simulator sides through them).
+    func test_moveRemoveRestore() throws {
+        let f = try XCTUnwrap(ok("new", "folder", "Carpeta")["folder"]?["id"]?.stringValue)
+        let g = try XCTUnwrap(ok("new", "folder", "Sub", "--parent", "Carpeta")["folder"]?["id"]?.stringValue)
+        ok("new", "notebook", "Cuaderno")
+        XCTAssertEqual(ok("mv", "Cuaderno", "--folder", "Sub")["notebook"]?["folderId"]?.stringValue, g)
+        XCTAssertEqual(ok("mv", "Sub", "--root")["folder"]?["parentId"], .null)
+        XCTAssertEqual(ok("mv", "Sub", "--folder", "Carpeta")["folder"]?["parentId"]?.stringValue, f)
+        fails(["mv", "Cuaderno"], code: "invalid", exit: 4)
+        fails(["mv", "Cuaderno", "--root", "--folder", "Sub"], code: "invalid", exit: 4)
+        fails(["mv", "Nada", "--root"], code: "not_found", exit: 3)
+
+        ok("rm", "Cuaderno")
+        XCTAssertEqual(ok("list", "--trash")["notebooks"]?.arrayValue?.compactMap { $0["title"]?.stringValue }, ["Cuaderno"])
+        let back = ok("restore", "Cuaderno")["notebook"]
+        XCTAssertEqual(back?["deletedAt"], .null)
+        XCTAssertEqual(back?["folderId"]?.stringValue, g, "a restored notebook keeps its folder")
+
+        ok("rm", "Carpeta")
+        XCTAssertEqual(ok("list")["notebooks"]?.arrayValue?.count, 0, "the folder's subtree went to the Papelera with it")
+        fails(["restore", "Cuaderno"], code: "not_found", exit: 3)  // trashed with its folder: restored through the folder
+        XCTAssertEqual(ok("restore", f)["folder"]?["deletedAt"], .null)
+        XCTAssertEqual(ok("list", "--folder", "Sub")["notebooks"]?.arrayValue?.count, 1)
+        fails(["restore", "Carpeta"], code: "not_found", exit: 3)
+    }
+
     func test_newListShow() throws {
         let folder = ok("new", "folder", "Universidad")["folder"]
         let n = ok("new", "notebook", "Física II", "--folder", "Universidad", "--template", "grid-5", "--paper-color", "black",
