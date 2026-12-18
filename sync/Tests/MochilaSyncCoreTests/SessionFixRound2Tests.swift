@@ -93,3 +93,44 @@ extension SessionFixRound2Tests {
         XCTAssertTrue(again.a.sent.isEmpty && again.b.sent.isEmpty, "both compare equal")
     }
 }
+
+extension SessionFixRound2Tests {
+    // MARK: A revoked selection keeps no staged bytes
+
+    static let big = Data((0..<600_000).map { UInt8(truncatingIfNeeded: $0 &* 31 &+ 7) })
+
+    func testARevokeMidDataLeavesNoStagedBytesOrPendingRows() async throws {
+        try Sessions.grantAll(a, b)
+        try seed(a, "a1", image: Self.big)
+        let store = b.store, peer = a.pin
+        final class Once: @unchecked Sendable { var done = false }
+        let once = Once()
+        b.hooks.onEvent = { e in
+            if case .transferred = e, !once.done, var g = try? store.grants(peer: peer).first(where: { $0.state == .active }) {
+                once.done = true
+                g.state = .revoked
+                try? store.saveGrant(g)
+            }
+        }
+        let r = await Sessions.run(a, b)
+        XCTAssertEqual(r.b.end, .cancelled)
+        XCTAssertEqual(b.stagedBytes(), 0, "no bytes of a revoked selection stay staged")
+        XCTAssertEqual(try b.store.pendingTransfers(peer: a.pin), [])
+    }
+
+    func testAHostRevokeBetweenRoundsDropsTheInterruptedTransferOnTheNextRound() async throws {
+        try Sessions.grantAll(a, b)
+        try seed(a, "a1", image: Self.big)
+        let cut = await Sessions.run(a, b, faultsA: .init(closeBeforeBinary: 3))
+        XCTAssertNotEqual(cut.b.end, .done)
+        XCTAssertGreaterThan(b.stagedBytes(), 0, "a resumable prefix is kept while the grant is active")
+        XCTAssertFalse(try b.store.pendingTransfers(peer: a.pin).isEmpty)
+        var g = try XCTUnwrap(try b.activeGrant(a))
+        g.state = .revoked
+        try b.store.saveGrant(g)
+        let next = await Sessions.run(a, b)
+        XCTAssertEqual(next.b.end, .done)
+        XCTAssertEqual(b.stagedBytes(), 0)
+        XCTAssertEqual(try b.store.pendingTransfers(peer: a.pin), [])
+    }
+}

@@ -172,7 +172,28 @@ internal class SessionRunner(
 
     private fun summary(end: SyncSessionSummary.End) = SyncSessionSummary(end, sent.toMap(), received.toMap(), bytesIn, bytesOut)
 
-    suspend fun run(): SyncSessionSummary = try {
+    suspend fun run(): SyncSessionSummary {
+        val s = runBody()
+        discardIfNoGrant()
+        return s
+    }
+
+    /**
+     * Once this peer has no active grant, its pending transfer rows and staged files hold bytes of a selection that is
+     * no longer authorized: dropped at the end of every round with that peer, however it ended (Swift twin).
+     */
+    private fun discardIfNoGrant() {
+        if (!::staging.isInitialized) return
+        val grants = runCatching { store.grants(peer) }.getOrNull() ?: return
+        if (grants.any { it.state == SyncGrantState.ACTIVE }) return
+        for (t in runCatching { store.pendingTransfers(peer) }.getOrDefault(emptyList())) {
+            runCatching { store.removePendingTransfer(t.plan, t.hash) }
+            staging.remove(t.hash)
+        }
+        staging.removeOrphans(emptySet())
+    }
+
+    private suspend fun runBody(): SyncSessionSummary = try {
         body()
         summary(SyncSessionSummary.End.Done)
     } catch (stop: SessionStop) {

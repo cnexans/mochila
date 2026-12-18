@@ -93,4 +93,38 @@ class SessionFixRound2Test {
         assertEquals(SyncSessionSummary.End.Done, again.a.end)
         assertTrue("both compare equal", again.a.sent.isEmpty() && again.b.sent.isEmpty())
     }
+
+    private val big = ByteArray(600_000) { (it * 31 + 7).toByte() }
+
+    @Test
+    fun aRevokeMidDataLeavesNoStagedBytesOrPendingRows() = runBlocking {
+        Sessions.grantAll(a, b)
+        seed(a, "a1", image = big)
+        var done = false
+        b.hooks.onEvent = { e ->
+            if (e is SyncSessionEvent.Transferred && !done) {
+                done = true
+                b.store.grants(a.pin).firstOrNull { it.state == SyncGrantState.ACTIVE }?.let { b.store.saveGrant(it.copy(state = SyncGrantState.REVOKED)) }
+            }
+        }
+        val r = Sessions.run(a, b)
+        assertEquals(SyncSessionSummary.End.Cancelled, r.b.end)
+        assertEquals("no bytes of a revoked selection stay staged", 0L, b.stagedBytes())
+        assertEquals(emptyList<SyncPendingTransfer>(), b.store.pendingTransfers(a.pin))
+    }
+
+    @Test
+    fun aHostRevokeBetweenRoundsDropsTheInterruptedTransferOnTheNextRound() = runBlocking {
+        Sessions.grantAll(a, b)
+        seed(a, "a1", image = big)
+        val cut = Sessions.run(a, b, faultsA = SyncFaultTransport.Faults(closeBeforeBinary = 3))
+        assertTrue(cut.b.end != SyncSessionSummary.End.Done)
+        assertTrue("a resumable prefix is kept while the grant is active", b.stagedBytes() > 0)
+        assertTrue(b.store.pendingTransfers(a.pin).isNotEmpty())
+        b.store.saveGrant(b.activeGrant(a)!!.copy(state = SyncGrantState.REVOKED))
+        val next = Sessions.run(a, b)
+        assertEquals(SyncSessionSummary.End.Done, next.b.end)
+        assertEquals(0L, b.stagedBytes())
+        assertEquals(emptyList<SyncPendingTransfer>(), b.store.pendingTransfers(a.pin))
+    }
 }

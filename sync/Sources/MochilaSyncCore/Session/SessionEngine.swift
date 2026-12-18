@@ -158,6 +158,27 @@ final class SessionRunner {
     }
 
     func run() async -> SyncSessionSummary {
+        let s = await runBody()
+        discardIfNoGrant()
+        return s
+    }
+
+    /// RFC «CANCEL(id) discards uncommitted work»: once this peer has no active grant (revoked here, by the peer's
+    /// SCOPE(revoke) or by the host between rounds), its pending transfer rows and staged files hold bytes of a
+    /// selection that is no longer authorized. They are dropped at the end of every round with that peer, whatever
+    /// way the round ended (a revoke mid-transfer stops it before the transfer phase's own sweep).
+    private func discardIfNoGrant() {
+        guard let staging, let grants = try? store.grants(peer: peer), !grants.contains(where: { $0.state == .active }) else {
+            return
+        }
+        for t in (try? store.pendingTransfers(peer: peer)) ?? [] {
+            try? store.removePendingTransfer(plan: t.plan, hash: t.hash)
+            staging.remove(t.hash)
+        }
+        staging.removeOrphans(keeping: [])
+    }
+
+    private func runBody() async -> SyncSessionSummary {
         do {
             try await body()
             return summary(.done)
