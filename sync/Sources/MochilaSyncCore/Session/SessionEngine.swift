@@ -134,6 +134,9 @@ final class SessionRunner {
     var peerPlanned = false
     /// True once select() activated a grant in this round.
     var activated = false
+    /// Set when the statements named different active epochs with no pending activation (a narrowing by one side).
+    /// The two verdicts may then differ; `finish` reconciles them instead of failing the round.
+    var realigned = false
     var inFlight: WireUUID?
     var sent: [WireUUID: SyncReceiptOutcome] = [:]
     var received: [WireUUID: SyncReceiptOutcome] = [:]
@@ -336,7 +339,14 @@ final class SessionRunner {
     private func finish(_ epoch: WireUUID) async throws {
         event(.phase(.finish))
         try await send(.done(epoch: epoch))
-        guard case .done(let e) = try await message(.done), e == epoch else { throw SessionStop.send(.protocolViolation) }
+        guard case .done(let e) = try await message(.done) else { throw SessionStop.send(.protocolViolation) }
+        if e != epoch {
+            // Only a narrowing judged differently by the two sides may end with different epochs (each judges coverage
+            // over its own documents). Both then revoke, so the pair agrees on «no active selection» in this same
+            // round instead of one side keeping an epoch the other dropped.
+            guard realigned else { throw SessionStop.send(.protocolViolation) }
+            if epoch != SyncIDs.none { try revokeLocally(epoch) }
+        }
         try store.recordContact(pin: peer, at: session.clock.now())
     }
 
@@ -623,8 +633,9 @@ final class SessionRunner {
                 // Mismatch without a pending activation: a narrowing by one side. The list covered by the other
                 // (each root listed there or inside its expansion here) wins; equal coverage picks the lower epoch;
                 // otherwise nothing is agreed. This round transfers nothing either way.
+                realigned = true
                 let mine = Self.effective(a)
-                let mineCovered = try covered(mine, by: t.roots), theirsCovered = try covered(t.roots, by: mine)
+                let mineCovered = try covered(mine, by: t.roots), theirsCovered = try peerCovered(t.roots, by: mine)
                 if mineCovered && (!theirsCovered || a.epoch < t.epoch) {
                     // Keep mine; the peer adopts it.
                 } else if theirsCovered {
@@ -727,6 +738,20 @@ final class SessionRunner {
     /// A recursive root is never judged through this device's own documents.
     func covered(_ list: [SyncMessage.SubscribeRoot], by other: [SyncMessage.SubscribeRoot]) throws -> Bool {
         try SyncScopeCoverage.covered(list, by: other, adapter: adapter)
+    }
+
+    /// `covered` for the peer's narrowed list: a non-recursive root naming a document this device has never held
+    /// (no engine head and not listed by the adapter) also counts. The peer created or received it inside the shared
+    /// roots after this device's last round with it, so only the peer can judge where it lies; adopting it never
+    /// widens what this device sends (it holds nothing under that root).
+    func peerCovered(_ list: [SyncMessage.SubscribeRoot], by other: [SyncMessage.SubscribeRoot]) throws -> Bool {
+        if try covered(list, by: other) { return true }
+        let docs = Set(try adapter.documents(in: other))
+        return try list.allSatisfy { r in
+            if Self.coveredByName([r], by: other) || (!r.recursive && docs.contains(r.id)) { return true }
+            guard !r.recursive else { return false }
+            return try store.heads(doc: r.id).isEmpty && !(try adapter.documents(in: [r]).contains(r.id))
+        }
     }
 
     static func coveredByName(_ list: [SyncMessage.SubscribeRoot], by other: [SyncMessage.SubscribeRoot]) -> Bool {

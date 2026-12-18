@@ -152,6 +152,8 @@ internal class SessionRunner(
     private var peerPlanned = false
     /** True once select() activated a grant in this round. */
     private var activated = false
+    /** Set when the statements named different active epochs with no pending activation (twin of SessionEngine.swift). */
+    private var realigned = false
     private var inFlight: WireUuid? = null
     private val sent = LinkedHashMap<WireUuid, SyncReceiptOutcome>()
     private val received = LinkedHashMap<WireUuid, SyncReceiptOutcome>()
@@ -391,7 +393,12 @@ internal class SessionRunner(
         event(SyncSessionEvent.Phase(SyncSessionPhase.FINISH))
         send(SyncMessage.Done(epoch))
         val done = message(SyncSessionState.DONE) as? SyncMessage.Done
-        if (done == null || done.epoch != epoch) throw SessionStop.Send(SyncErrorCode.PROTOCOL)
+        if (done == null) throw SessionStop.Send(SyncErrorCode.PROTOCOL)
+        if (done.epoch != epoch) {
+            // Only a narrowing judged differently by the two sides may end with different epochs; both then revoke.
+            if (!realigned) throw SessionStop.Send(SyncErrorCode.PROTOCOL)
+            if (epoch != SyncIds.NONE) revokeLocally(epoch)
+        }
         store.recordContact(peer, session.clock.nowMillis())
     }
 
@@ -655,6 +662,22 @@ internal class SessionRunner(
     ).mapNotNull { it.text("doc")?.let(WireUuid::parse) }.toSet()
 
 
+    /**
+     * [SyncScopeCoverage.covered] for the peer's narrowed list: a non-recursive root naming a document this device has
+     * never held (no engine head and not listed by the adapter) also counts; only the peer can judge where it lies.
+     */
+    private fun peerCovered(list: List<SyncMessage.SubscribeRoot>, other: List<SyncMessage.SubscribeRoot>): Boolean {
+        if (SyncScopeCoverage.covered(list, other, adapter)) return true
+        val docs = adapter.documents(other).toSet()
+        return list.all { r ->
+            when {
+                coveredByName(listOf(r), other) || (!r.recursive && r.id in docs) -> true
+                r.recursive -> false
+                else -> store.heads(r.id).isEmpty() && r.id !in adapter.documents(listOf(r))
+            }
+        }
+    }
+
     private suspend fun select(): Boolean {
         val grants = store.grants(peer)
         sendStatement(grants)
@@ -682,11 +705,12 @@ internal class SessionRunner(
                 }
                 a0 != null && (theirs.approved == a0.epoch || theirs.proposal?.first == a0.epoch) -> proceed = true
                 a0 != null -> {
+                    realigned = true
                     val mine = effective(a0)
                     fun covered(list: List<SyncMessage.SubscribeRoot>, other: List<SyncMessage.SubscribeRoot>): Boolean =
                         SyncScopeCoverage.covered(list, other, adapter)
                     val mineCovered = covered(mine, t.second)
-                    val theirsCovered = covered(t.second, mine)
+                    val theirsCovered = peerCovered(t.second, mine)
                     if (mineCovered && (!theirsCovered || a0.epoch < t.first)) {
                         // Keep mine; the peer adopts it.
                     } else if (theirsCovered) {
