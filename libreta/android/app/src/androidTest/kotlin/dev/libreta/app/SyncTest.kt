@@ -94,7 +94,6 @@ class SyncTest {
         compose.onNodeWithTag("sync.sas").assertTextContains("482 913")
         click("sync.sas.reject")
         compose.onNodeWithTag("sync.pair.failed").assertIsDisplayed()
-        click("sync.pair.restart")
         click("sync.pair.code")
         click("sync.sas.accept")
         // As Apple: a confirmed pairing moves on to «Qué sincronizar» by itself (fix round 2).

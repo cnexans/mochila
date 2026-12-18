@@ -81,6 +81,10 @@ import dev.mochila.sync.SyncServiceState
 import dev.mochila.sync.SyncUserError
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.DisposableEffect
 
 /** Where «Mis dispositivos» is: the list, one device, or pairing. */
 sealed interface SyncRoute {
@@ -114,7 +118,20 @@ fun SyncContent(
             DetachedNotices(state.detached, perform)
             when {
                 state.consent == SyncConsentState.OFF -> Consent(state, perform)
-                route is SyncRoute.Pair -> Pairing(state, perform, onNavigate, scanner, decodeQr)
+                route is SyncRoute.Pair -> {
+                    // Leaving the pairing screen ends a pairing in progress: its approval is asked only here, so the
+                    // other device would otherwise wait until the window closed (fix round 3). Not on this screen's
+                    // scope, which leaves with it.
+                    val pairing by rememberUpdatedState(state.pairing)
+                    DisposableEffect(Unit) {
+                        onDispose {
+                            if (SyncText.pairingInProgress(pairing)) {
+                                CoroutineScope(Dispatchers.Default).launch { service.perform(SyncServiceAction.CancelPairing) }
+                            }
+                        }
+                    }
+                    Pairing(state, perform, onNavigate, scanner, decodeQr)
+                }
                 route is SyncRoute.Device -> {
                     val device = state.devices.firstOrNull { it.pin == route.pin }
                     if (device == null) Devices(service, state, perform, onNavigate, nowMillis) else Device(service, state, device, perform, onNavigate, nowMillis)
@@ -620,19 +637,11 @@ private fun Pairing(
 ) {
     var scanning by remember { mutableStateOf(false) }
     var scanError by remember { mutableStateOf<String?>(null) }
-    Title(
-        SyncText.pairTitle(
-            when (val p = state.pairing) {
-                is SyncPairingState.ComparingCode -> p.peerName
-                is SyncPairingState.AwaitingPeer -> p.peerName
-                else -> null
-            },
-        ),
-    )
+    Title(SyncText.pairingTitle(state.pairing, scanning))
     val cancel = { scanning = false; perform(SyncServiceAction.CancelPairing) }
     when (val p = state.pairing) {
-        SyncPairingState.Idle, SyncPairingState.Scanning -> if (scanning || p == SyncPairingState.Scanning) {
-            Body("Apuntá la cámara al código QR del otro dispositivo.")
+        // As Apple: a failed pairing goes back to the options with its notice.
+        SyncPairingState.Idle, SyncPairingState.Scanning, is SyncPairingState.Failed -> if (scanning || p == SyncPairingState.Scanning) {
             scanner({ text ->
                 val method = decodeQr(text)
                 if (method == null) scanError = SyncText.QR_REJECTED else { scanning = false; scanError = null; perform(SyncServiceAction.StartPairing(method)) }
@@ -640,6 +649,7 @@ private fun Pairing(
             scanError?.let { Notice(it, Modifier.testTag("sync.scanError")) }
         } else {
             Body(SyncText.PAIR_BODY)
+            if (p is SyncPairingState.Failed) Notice(p.error.message, Modifier.testTag("sync.pair.failed"))
             Button({ perform(SyncServiceAction.StartPairing(SyncPairingMethod.ShowQr)) }, Modifier.fillMaxWidth().testTag("sync.pair.showQr")) { Text(SyncText.SHOW_QR) }
             OutlinedButton({ scanning = true }, Modifier.fillMaxWidth().testTag("sync.pair.scan")) { Text(SyncText.SCAN_QR) }
             // Code (SAS) pairing, offered on every platform (REVIEW.md «Code pairing gate»).
@@ -658,6 +668,7 @@ private fun Pairing(
                 while (nowMs < p.expiresAtMillis) { delay(1_000); nowMs = System.currentTimeMillis() }
             }
             Text(SyncText.expiry(p.expiresAtMillis - nowMs), Modifier.testTag("sync.qr.expiry"), style = MaterialTheme.typography.bodySmall)
+            if (LocalSyncCodePairing.current) Body(SyncText.QR_FOR_MAC, Modifier.testTag("sync.qr.mac"))
             Body(SyncText.PAIRING_IS_SAFE)
             OutlinedButton(cancel, Modifier.testTag("sync.pair.cancel")) { Text("Cancelar") }
         }
@@ -685,7 +696,7 @@ private fun Pairing(
         }
         is SyncPairingState.ApprovingPeer -> {
             // Each screen approves the other device before it is trusted (RFC «Connection lifecycle» 3).
-            Body("${p.peerName} (${platformName(p.platform)}) quiere vincularse con este dispositivo. Aprobalo solo si es tuyo y lo tenés delante.", Modifier.testTag("sync.approvingPeer"))
+            Body(SyncText.pairingRequest(p.peerName, platformName(p.platform)), Modifier.testTag("sync.approvingPeer"))
             Body(SyncText.PAIRING_IS_SAFE)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton({ perform(SyncServiceAction.ConfirmCode(false)) }, Modifier.testTag("sync.pair.reject")) { Text("Rechazar") }
@@ -722,10 +733,6 @@ private fun Pairing(
             Button(proceed, Modifier.testTag("sync.chooseContent")) {
                 Text(if (waits) "Continuar" else "Elegir contenido")
             }
-        }
-        is SyncPairingState.Failed -> {
-            Notice(p.error.message, Modifier.testTag("sync.pair.failed"))
-            Button(cancel, Modifier.testTag("sync.pair.restart")) { Text("Volver a empezar") }
         }
     }
 }

@@ -33,6 +33,31 @@ object SyncText {
 
     /** Pairing states, Apple's words: the code comparison and the wait for the other device's confirmation. */
     fun pairTitle(peerName: String?) = peerName?.let { "Vincular $it" } ?: PAIR
+
+    /** A pairing that still needs this screen (a QR on show, a connection, a code or an approval to answer). */
+    fun pairingInProgress(p: dev.mochila.sync.SyncPairingState) = when (p) {
+        dev.mochila.sync.SyncPairingState.Idle, is dev.mochila.sync.SyncPairingState.Paired, is dev.mochila.sync.SyncPairingState.Failed -> false
+        else -> true
+    }
+
+    /** The pairing screen's title per state, Apple's SyncScreen titles (ui/README.md «Textos comunes»). */
+    fun pairingTitle(p: dev.mochila.sync.SyncPairingState, scanning: Boolean): String = when (p) {
+        is dev.mochila.sync.SyncPairingState.ShowingQr -> SHOW_QR_TITLE
+        dev.mochila.sync.SyncPairingState.Scanning -> SCAN_QR
+        is dev.mochila.sync.SyncPairingState.ApprovingPeer -> "¿Vincular ${p.peerName}?"
+        is dev.mochila.sync.SyncPairingState.ComparingCode -> pairTitle(p.peerName)
+        is dev.mochila.sync.SyncPairingState.AwaitingPeer -> pairTitle(p.peerName)
+        else -> if (scanning) SCAN_QR else PAIR
+    }
+    const val SHOW_QR_TITLE = "Escaneá este código"
+
+    /** «iPad quiere vincularse…»; the platform is named only when the device's name does not already say it. */
+    fun pairingRequest(peerName: String, platform: String) =
+        (if (peerName.equals(platform, ignoreCase = true)) peerName else "$peerName ($platform)") +
+            " quiere vincularse con este dispositivo. Aprobalo solo si es tuyo y lo tenés delante."
+
+    /** Under the QR: a Mac has no camera, so a QR shown for a Mac is a dead end without this. */
+    const val QR_FOR_MAC = "Si el otro dispositivo es una Mac, mostrá el código en la Mac o usá «Comparar código de verificación»."
     const val CODES_MATCH = "Comprobá que los códigos coincidan en ambos dispositivos."
     fun awaitingPeer(peerName: String) = "Esperando la confirmación en $peerName…"
 
@@ -225,7 +250,7 @@ object SyncText {
     /** The scanner fallback; code pairing is offered only while it is enabled. */
     fun scannerUnavailable(codePairing: Boolean) =
         "Este dispositivo no puede escanear códigos QR. Mostrá el código QR en este dispositivo y escanealo desde el otro" +
-            (if (codePairing) ", o usá «$COMPARE_CODE»." else ".")
+            (if (codePairing) ", o usá «Comparar código de verificación»." else ".")
 
     fun percent(bytes: Long, of: Long): Int = if (of <= 0) 0 else ((bytes * 100) / of).toInt().coerceIn(0, 100)
 

@@ -299,6 +299,33 @@ final class SyncUITests: XCTestCase {
         XCTAssertEqual(SyncStateText.deferred, "Revisión pendiente. Los demás documentos siguen al día.")
     }
 
+    /// Fix round 3: the approval names the platform only when the name does not say it; a QR for a Mac has a way out;
+    /// leaving the pairing screen ends only a pairing in progress.
+    func testPairingWordsNameThePlatformOnceAndExplainTheMacCase() {
+        XCTAssertEqual(SyncText.pairingRequest("iPad", platform: .ipad),
+                       "iPad quiere vincularse con este dispositivo. Aprobalo solo si es tuyo y lo tenés delante.")
+        XCTAssertEqual(SyncText.pairingRequest("Pixel 8", platform: .android),
+                       "Pixel 8 (Android) quiere vincularse con este dispositivo. Aprobalo solo si es tuyo y lo tenés delante.")
+        XCTAssertEqual(SyncText.qrForMac,
+                       "Si el otro dispositivo es una Mac, mostrá el código en la Mac o usá «Comparar código de verificación».")
+        XCTAssertTrue(SyncText.pairingInProgress(.approvingPeer(peerName: "iPad", platform: .ipad)))
+        XCTAssertTrue(SyncText.pairingInProgress(.showingQR(qrText: "x", expiresAt: now)))
+        XCTAssertFalse(SyncText.pairingInProgress(.idle))
+        XCTAssertFalse(SyncText.pairingInProgress(.failed(SyncUserError(code: .pairingExpired))))
+    }
+
+    /// Fix round 3: a device page does not repeat as a card the error its status already shows.
+    func testADevicePageShowsItsStatusErrorOnce() {
+        let pin = FakeSyncService.ipad
+        let e = SyncUserError(code: .noSpace, peer: pin), other = SyncUserError(code: .transferFailed)
+        var state = SyncServiceState()
+        state.devices = [SyncDeviceSummary(pin: pin, name: "iPad", platform: .ipad, status: .error(e), lastContact: nil,
+                                           documents: 1)]
+        state.errors = [e, other]
+        XCTAssertEqual(SyncScreen.pageErrors(state, route: .status(pin.string)).map(\.id), [other.id])
+        XCTAssertEqual(SyncScreen.pageErrors(state, route: .devices).map(\.id), [e.id, other.id])
+    }
+
     /// Fix round 3: «Aplicar decisión» confirms only a decision that took effect; a failed one leaves the review and
     /// shows no success notice (the controller's error says what happened).
     @MainActor

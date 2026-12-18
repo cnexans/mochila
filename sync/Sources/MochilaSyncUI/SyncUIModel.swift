@@ -96,6 +96,24 @@ public struct SyncUIConfig {
 /// The Spanish strings of the sync screens, as pure functions (tested in MochilaSyncUITests).
 public enum SyncText {
     /// «Mac», «iPad», «iPhone», «Android», «otro dispositivo».
+    /// A pairing that still needs this screen (a QR on show, a connection, a code or an approval to answer).
+    public static func pairingInProgress(_ p: SyncPairingState) -> Bool {
+        switch p {
+        case .idle, .paired, .failed: false
+        case .showingQR, .scanning, .connecting, .comparingCode, .approvingPeer, .awaitingPeer: true
+        }
+    }
+
+    /// «iPad quiere vincularse…»; the platform is named only when the device's name does not already say it.
+    public static func pairingRequest(_ peerName: String, platform: SyncPlatform) -> String {
+        let p = platformName(platform)
+        let who = peerName.caseInsensitiveCompare(p) == .orderedSame ? peerName : "\(peerName) (\(p))"
+        return "\(who) quiere vincularse con este dispositivo. Aprobalo solo si es tuyo y lo tenés delante."
+    }
+
+    /// Under the QR: a Mac has no camera, so a QR shown for a Mac is a dead end without this.
+    public static let qrForMac = "Si el otro dispositivo es una Mac, mostrá el código en la Mac o usá «Comparar código de verificación»."
+
     public static func platformName(_ p: SyncPlatform) -> String {
         switch p {
         case .mac: "Mac"

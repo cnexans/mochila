@@ -198,4 +198,19 @@ class SyncTextTest {
         assertEquals("Libres 20,5 GB", "Libres " + SyncText.freeFigure(20_587))
         assertEquals("Biblioteca local de este dispositivo\nVinculá un dispositivo para sincronizar", SyncText.footer(state(Scenario.NO_DEVICES)))
     }
+
+    /** Fix round 3: Apple's pairing titles, the platform named once, a way out of a QR shown for a Mac. */
+    @Test
+    fun pairingUsesAppleTitlesAndNamesThePlatformOnce() {
+        assertEquals("Vincular dispositivo", SyncText.pairingTitle(dev.mochila.sync.SyncPairingState.Idle, scanning = false))
+        assertEquals("Escanear código QR", SyncText.pairingTitle(dev.mochila.sync.SyncPairingState.Idle, scanning = true))
+        assertEquals("Escaneá este código", SyncText.pairingTitle(dev.mochila.sync.SyncPairingState.ShowingQr("x", 0), scanning = false))
+        assertEquals("¿Vincular iPad?", SyncText.pairingTitle(dev.mochila.sync.SyncPairingState.ApprovingPeer("iPad", dev.mochila.sync.SyncPlatform.IPAD), scanning = false))
+        assertEquals("iPad quiere vincularse con este dispositivo. Aprobalo solo si es tuyo y lo tenés delante.", SyncText.pairingRequest("iPad", "iPad"))
+        assertEquals("Mi Mac (Mac) quiere vincularse con este dispositivo. Aprobalo solo si es tuyo y lo tenés delante.", SyncText.pairingRequest("Mi Mac", "Mac"))
+        assertEquals("Si el otro dispositivo es una Mac, mostrá el código en la Mac o usá «Comparar código de verificación».", SyncText.QR_FOR_MAC)
+        assertTrue(SyncText.pairingInProgress(dev.mochila.sync.SyncPairingState.ApprovingPeer("iPad", dev.mochila.sync.SyncPlatform.IPAD)))
+        assertFalse(SyncText.pairingInProgress(dev.mochila.sync.SyncPairingState.Idle))
+    }
 }
+
