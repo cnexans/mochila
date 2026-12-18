@@ -13,6 +13,7 @@ import dev.libreta.core.TextData
 import dev.libreta.core.asset
 import dev.libreta.core.assetData
 import dev.libreta.core.collectGarbage
+import dev.libreta.core.createFolder
 import dev.libreta.core.createNotebook
 import dev.libreta.core.addElement
 import dev.libreta.core.deletePages
@@ -257,6 +258,25 @@ class LibretaSyncApplyTest {
         } catch (_: SyncAdapterException) {
         }
         assertEquals(before, image())
+    }
+
+    /** Swift twin `testARootWhoseKindDiffersFromTheLocalMappingIsRejected` (review fix 3). */
+    @Test
+    fun aRootWhoseKindDiffersFromTheLocalMappingIsRejected() {
+        val exported = fx.exportAll(source)
+        val folderRev = exported.first { it.second.manifest.records.first().type == "libreta.folder.v1" }.second
+        val nb = exported.first { it.first == "nb" }.second
+        val ids = applier.exporter.ids
+        val here = target.createFolder("Aquí es carpeta")
+        ids.map(LibretaSyncKind.FOLDER, here.id, nb.manifest.doc)
+        assertRejected(nb)
+        assertNull(ids.localId(LibretaSyncKind.NOTEBOOK, nb.manifest.doc))
+        val nbHere = target.createNotebook("Aquí es libreta")
+        ids.map(LibretaSyncKind.NOTEBOOK, nbHere.id, folderRev.manifest.doc)
+        assertRejected(folderRev)
+        assertNull(ids.localId(LibretaSyncKind.FOLDER, folderRev.manifest.doc))
+        val roots = applier.exporter.roots().map { it.id }
+        assertEquals("unique ROOTS ids", roots.size, roots.toSet().size)
     }
 
     @Test
