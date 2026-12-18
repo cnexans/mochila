@@ -12,7 +12,12 @@ import dev.libreta.core.notebook
 import dev.libreta.core.restoreNotebook
 import dev.libreta.core.runMaintenance
 import dev.libreta.core.trashFolder
+import dev.libreta.core.JsonValue
+import dev.libreta.core.SyncDocumentKind
+import dev.mochila.sync.SqlSyncStore
 import dev.mochila.sync.SyncGrantState
+import dev.mochila.sync.SyncVisibility
+import dev.mochila.sync.WireUuid
 import dev.mochila.sync.SyncMemoryTransport
 import dev.mochila.sync.SyncMessage
 import dev.mochila.sync.SyncReceiptOutcome
@@ -79,6 +84,43 @@ class LibretaSyncPlacementTest {
     }
 
     private fun folder(lib: SyncLibrary, title: String): Folder? = lib.store.allFolders().firstOrNull { it.title == title && it.deletedAt == null }
+
+    /**
+     * The app builds [LibretaSyncAdapter] directly (SyncServices.openAdapter) and never sets `scope`: export must still
+     * widen visibility with the active grants read from the library, so a notebook in a granted folder keeps its
+     * `folderId` and a subfolder its `parentId` (regression: both exported null in the apps). Swift twin
+     * `testAdapterBuiltLikeTheAppsWidensWithActiveGrants`.
+     */
+    @Test fun adapterBuiltLikeTheAppWidensWithActiveGrants() {
+        val a = lib("a")
+        val b = lib("b")
+        pair(a, b)
+        val f = a.store.createFolder("Facultad")
+        val g = a.store.createFolder("Física", f.id)
+        val n = a.store.createNotebook(title = "Óptica", folderId = g.id)
+        share(listOf(a.service.rootOfFolder(f.id)), a, b)
+
+        val sql = LibretaSyncSql(a.store)
+        val app = LibretaSyncAdapter(a.store, sql, SyncStoreIdMap(SqlSyncStore(sql)))
+        assertNull("the app never sets it", app.scope)
+        app.enable()
+        fun rootField(doc: WireUuid, key: String): String? {
+            val r = app.export(doc, WireUuid.random(), emptyList(), WireUuid.random(), SyncVisibility(setOf(doc)))
+            return JsonValue.parse(r.records.getValue(r.manifest.records.first { it.id == doc }.hash))[key]?.stringValue
+        }
+        val ex = a.service.adapter.exporter
+        val fl = ex.logical(SyncDocumentKind.FOLDER, f.id)
+        val gl = ex.logical(SyncDocumentKind.FOLDER, g.id)
+        val nl = ex.logical(SyncDocumentKind.NOTEBOOK, n.id)
+        assertEquals(gl.value, rootField(nl, "folderId"))
+        assertEquals(fl.value, rootField(gl, "parentId"))
+        assertNull("the granted folder's own parent (the library) stays redacted", rootField(fl, "parentId"))
+        assertEquals(a.service.scopeDocuments(), app.grantScope())
+
+        a.store.moveNotebook(n.id, f.id)
+        run(a, b)
+        assertEquals(folder(b, "Facultad")?.id, b.notebooks("Óptica").first().folderId)
+    }
 
     @Test fun recursiveFolderGrantKeepsPlacement() {
         val a = lib("a")

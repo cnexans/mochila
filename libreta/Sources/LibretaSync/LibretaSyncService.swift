@@ -70,7 +70,6 @@ public final class LibretaSyncService {
         adapter = LibretaSyncAdapter(store: store, sql: sql, ids: SyncStoreIDMap(store: engine), allocator: allocator, probe: probe)
         freeSpace = SyncVolumeFreeSpace(url: store.syncStagingURL.deletingLastPathComponent())
         hooks.service = self
-        adapter.scope = { [weak self] in try self?.scopeDocuments() ?? [] }
     }
 
     /// Documents in the scope of any active grant with any peer, plus the library ID when one covers the whole library
@@ -78,17 +77,7 @@ public final class LibretaSyncService {
     /// discloses nothing yet (PRD «App or scope unauthorized»); the engine captures again once it activates.
     /// Accepted exception (REVIEW.md): one revision serves every peer, so a parent active with peer C stays visible by
     /// ID in a manifest that peer B receives.
-    public func scopeDocuments() throws -> Set<WireUUID> {
-        var out = Set<WireUUID>()
-        for peer in try engine.peers() {
-            for g in try engine.grants(peer: peer.pin) where g.state == .active {
-                let roots = g.outgoing + g.incoming
-                if roots.contains(where: { $0.id == LibretaSyncExporter.libraryID }) { out.insert(LibretaSyncExporter.libraryID) }
-                out.formUnion(try adapter.documents(in: roots))
-            }
-        }
-        return out
-    }
+    public func scopeDocuments() throws -> Set<WireUUID> { try adapter.grantScope() }
 
     /// Private, persistent staging for incoming objects (resume survives a restart).
     public var stagingDirectory: URL { store.syncStagingURL.appendingPathComponent("engine", isDirectory: true) }

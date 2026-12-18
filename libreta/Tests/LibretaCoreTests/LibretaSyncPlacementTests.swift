@@ -146,6 +146,40 @@ final class LibretaSyncPlacementTests: XCTestCase {
         XCTAssertEqual(again.0.bytesIn + again.0.bytesOut, 0)
     }
 
+    /// The apps build `LibretaSyncAdapter` directly (SyncAppHost.makeAdapter, Android SyncServices.openAdapter) and never
+    /// set `scope`: export must still widen visibility with the active grants read from the library, so a notebook in a
+    /// granted folder keeps its `folderId` and a subfolder its `parentId` (regression: both exported null in the apps).
+    func testAdapterBuiltLikeTheAppsWidensWithActiveGrants() async throws {
+        let a = try SyncLibrary("a", root: root), b = try SyncLibrary("b", root: root)
+        try pair(a, b)
+        let f = try a.store.createFolder(title: "Facultad")
+        let g = try a.store.createFolder(title: "Física", parentId: f.id)
+        let n = try a.store.createNotebook(title: "Óptica", folderId: g.id)
+        try await share([try a.service.root(folder: f.id)], from: a, to: b)
+
+        let sql = LibretaSyncSQL(store: a.store)
+        let app = LibretaSyncAdapter(store: a.store, sql: sql, ids: SyncStoreIDMap(store: SQLSyncStore(sql: sql)))
+        XCTAssertNil(app.scope, "the apps never set it")
+        try app.enable()
+        func rootField(_ doc: WireUUID, _ key: String) throws -> String? {
+            let r = try app.export(doc: doc, rev: .random(), parents: [], author: .random(), visibility: SyncVisibility(documents: [doc]))
+            let payload = try XCTUnwrap(r.records[try XCTUnwrap(r.manifest.records.first { $0.id == doc }).hash])
+            return try XCTUnwrap(JSONValue.parse(payload)[key]).stringValue
+        }
+        let fl = try a.service.adapter.exporter.logical(document: .folder, f.id)
+        let gl = try a.service.adapter.exporter.logical(document: .folder, g.id)
+        let nl = try a.service.adapter.exporter.logical(document: .notebook, n.id)
+        XCTAssertEqual(try rootField(nl, "folderId"), gl.string)
+        XCTAssertEqual(try rootField(gl, "parentId"), fl.string)
+        XCTAssertNil(try rootField(fl, "parentId"), "the granted folder's own parent (the library) stays redacted")
+        XCTAssertEqual(try app.grantScope(), try a.service.scopeDocuments())
+
+        // And end to end: a move between granted folders reaches the peer.
+        try a.store.moveNotebook(n.id, to: f.id)
+        _ = await run(a, b)
+        XCTAssertEqual(try b.notebooks(titled: "Óptica").first?.folderId, try folder(b, "Facultad")?.id)
+    }
+
     /// RFC «Deletion and restore»: a remote folder delete trashes that folder only. Notebooks the sender also deleted
     /// arrive as their own deletes; one with concurrent local edits is held (not trashed), and one the sender never
     /// had stays live, moved to the folder's parent.

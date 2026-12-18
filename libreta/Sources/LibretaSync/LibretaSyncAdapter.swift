@@ -13,8 +13,9 @@ public final class LibretaSyncAdapter: SyncAdapter {
     public let applier: LibretaSyncApplier
     /// Review inputs, resolution, trash and duplicate links (M26–M28).
     public let reviews: LibretaSyncReviews
-    /// Documents any peer of this device may see: the union of its live grants (set by `LibretaSyncService`). The
-    /// engine captures one revision per change for all peers and passes only the document itself as visible, so
+    /// Documents any peer of this device may see. Nil (the apps, the CLI and the service) means `grantScope()`: the
+    /// union of the active grants read from this library, so every host widens the same way; tests may override it.
+    /// The engine captures one revision per change for all peers and passes only the document itself as visible, so
     /// export widens visibility with this set: a folder or notebook placed in a granted folder keeps its parent
     /// (WIRE.md «Libreta documents»). Parents outside every grant stay redacted.
     public var scope: (() throws -> Set<WireUUID>)?
@@ -102,12 +103,40 @@ public final class LibretaSyncAdapter: SyncAdapter {
     public func generation() throws -> Int64 { try store.syncGeneration() }
     public func changes(since generation: Int64) throws -> SyncChangeFeed {
         capturedScope = nil
-        if let scope {
-            let current = try scope()
-            try markScopeChange(current)
-            capturedScope = current
-        }
+        let current = try currentScope()
+        try markScopeChange(current)
+        capturedScope = current
         return try exporter.changes(since: generation)
+    }
+
+    /// The scope export widens visibility with: `scope` when a test overrides it, otherwise `grantScope()`.
+    public func currentScope() throws -> Set<WireUUID> { try scope?() ?? grantScope() }
+
+    /// Documents in the scope of any active grant with any peer, plus the library ID when one covers the whole library
+    /// (then root placement is visible), read from the `mochila_sync_*` tables on this library's connection; empty
+    /// before the engine tables exist. A proposed or locally approved grant discloses nothing yet (PRD «App or scope
+    /// unauthorized»); the engine captures again once it activates. Accepted exception (REVIEW.md): one revision serves
+    /// every peer, so a parent active with peer C stays visible by ID in a manifest that peer B receives.
+    /// Kotlin twin: `grantScope`.
+    public func grantScope() throws -> Set<WireUUID> {
+        guard try !sql.query("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'mochila_sync_grants'", []).isEmpty
+        else { return [] }
+        let engine = SQLSyncStore(sql: sql)
+        var out = Set<WireUUID>()
+        for peer in try engine.peers() {
+            for g in try engine.grants(peer: peer.pin) where g.state == .active {
+                out.formUnion(try Self.scope(of: g, documents: exporter.documents(in:)))
+            }
+        }
+        return out
+    }
+
+    /// The documents one grant covers, plus the library ID when it covers the whole library.
+    static func scope(of g: SyncGrant, documents: ([SyncMessage.SubscribeRoot]) throws -> [WireUUID]) throws -> Set<WireUUID> {
+        let roots = g.outgoing + g.incoming
+        var out = Set(try documents(roots))
+        if roots.contains(where: { $0.id == LibretaSyncExporter.libraryID }) { out.insert(LibretaSyncExporter.libraryID) }
+        return out
     }
 
     /// When the scope changed since the last capture, marks every document in the old or new scope dirty, so the next
@@ -174,7 +203,7 @@ public final class LibretaSyncAdapter: SyncAdapter {
     public func export(doc: WireUUID, rev: WireUUID, parents: [WireUUID], author: WireUUID,
                        visibility: SyncVisibility) throws -> SyncExportedRevision {
         var visible = visibility
-        if let s = try capturedScope ?? scope?() { visible.documents.formUnion(s) }
+        visible.documents.formUnion(try capturedScope ?? currentScope())
         let r = try exporter.export(doc: doc, rev: rev, parents: parents, author: author, visibility: visible)
         try keep(r.records)
         return r

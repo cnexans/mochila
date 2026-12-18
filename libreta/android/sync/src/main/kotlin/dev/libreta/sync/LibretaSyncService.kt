@@ -78,9 +78,6 @@ class LibretaSyncService(
     val adapter = LibretaSyncAdapter(store, sql, SyncStoreIdMap(engine), allocator, probe)
     val hooks = LibretaSyncHooks(this)
 
-    init {
-        adapter.scope = { scopeDocuments() }
-    }
     var freeSpace: SyncFreeSpaceProvider = SyncFileFreeSpace(store.location.root)
     var clock: SyncClock = SyncSystemClock()
 
@@ -128,18 +125,7 @@ class LibretaSyncService(
      * Accepted exception (REVIEW.md): one revision serves every peer, so a parent active with peer C stays visible by
      * ID in a manifest that peer B receives.
      */
-    fun scopeDocuments(): Set<WireUuid> {
-        val out = HashSet<WireUuid>()
-        for (peer in engine.peers()) {
-            for (g in engine.grants(peer.pin)) {
-                if (g.state != SyncGrantState.ACTIVE) continue
-                val roots = g.outgoing + g.incoming
-                if (roots.any { it.id == LibretaSyncExporter.LIBRARY_ID }) out += LibretaSyncExporter.LIBRARY_ID
-                out += adapter.documents(roots)
-            }
-        }
-        return out
-    }
+    fun scopeDocuments(): Set<WireUuid> = adapter.grantScope()
 
     fun rootOfNotebook(id: String): SyncMessage.SubscribeRoot {
         val n = store.notebook(id)?.takeIf { it.deletedAt == null } ?: throw SyncAdapterException(SyncErrorCode.INVALID_OBJECT, "notebook")

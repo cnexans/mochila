@@ -22,6 +22,8 @@ import dev.mochila.sync.SyncApplyOutcome
 import dev.mochila.sync.SyncChangeFeed
 import dev.mochila.sync.SyncErrorCode
 import dev.mochila.sync.SyncExportedRevision
+import dev.mochila.sync.SyncGrant
+import dev.mochila.sync.SyncGrantState
 import dev.mochila.sync.SyncManifest
 import dev.mochila.sync.SyncManifestCodec
 import dev.mochila.sync.SyncMessage
@@ -31,6 +33,7 @@ import dev.mochila.sync.SyncReviewRecord
 import dev.mochila.sync.SyncRoot
 import dev.mochila.sync.SyncSql
 import dev.mochila.sync.SyncSqlValue
+import dev.mochila.sync.SqlSyncStore
 import dev.mochila.sync.SyncStagedRevision
 import dev.mochila.sync.SyncStaging
 import dev.mochila.sync.SyncVisibility
@@ -58,7 +61,8 @@ class LibretaSyncAdapter(
     val reviews = LibretaSyncReviews(applier)
 
     /**
-     * Documents any peer of this device may see: the union of its live grants (set by [LibretaSyncService]). The engine
+     * Documents any peer of this device may see. Null (the apps, the service) means [grantScope]: the union of the active
+     * grants read from this library, so every host widens the same way; tests may override it. The engine
      * captures one revision per change for all peers and passes only the document itself as visible, so export widens
      * visibility with this set: a folder or notebook placed in a granted folder keeps its parent (WIRE.md «Libreta
      * documents»). Parents outside every grant stay redacted.
@@ -136,12 +140,39 @@ class LibretaSyncAdapter(
     override fun generation(): Long = store.syncGeneration()
     override fun changes(since: Long): SyncChangeFeed {
         capturedScope = null
-        scope?.let { s ->
-            val current = s()
-            markScopeChange(current)
-            capturedScope = current
-        }
+        val current = currentScope()
+        markScopeChange(current)
+        capturedScope = current
         return exporter.changes(since)
+    }
+
+    /** The scope export widens visibility with: [scope] when a test overrides it, otherwise [grantScope]. */
+    fun currentScope(): Set<WireUuid> = scope?.invoke() ?: grantScope()
+
+    /**
+     * Documents in the scope of any active grant with any peer, plus the library ID when one covers the whole library
+     * (then root placement is visible), read from the `mochila_sync_*` tables on this library's connection; empty before
+     * the engine tables exist. A proposed or locally approved grant discloses nothing yet (PRD «App or scope
+     * unauthorized»). Accepted exception (REVIEW.md): one revision serves every peer. Swift twin: `grantScope`.
+     */
+    fun grantScope(): Set<WireUuid> {
+        if (sql.query("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'mochila_sync_grants'", emptyList()).isEmpty()) {
+            return emptySet()
+        }
+        val engine = SqlSyncStore(sql)
+        val out = HashSet<WireUuid>()
+        for (peer in engine.peers()) {
+            for (g in engine.grants(peer.pin)) if (g.state == SyncGrantState.ACTIVE) out += grantDocuments(g)
+        }
+        return out
+    }
+
+    /** The documents one grant covers, plus the library ID when it covers the whole library. */
+    internal fun grantDocuments(g: SyncGrant): Set<WireUuid> {
+        val roots = g.outgoing + g.incoming
+        val out = exporter.documents(roots).toHashSet()
+        if (roots.any { it.id == LibretaSyncExporter.LIBRARY_ID }) out += LibretaSyncExporter.LIBRARY_ID
+        return out
     }
 
     /**
@@ -201,7 +232,7 @@ class LibretaSyncAdapter(
             .firstOrNull()?.blob("payload")
 
     override fun export(doc: WireUuid, rev: WireUuid, parents: List<WireUuid>, author: WireUuid, visibility: SyncVisibility): SyncExportedRevision {
-        val widened = (capturedScope ?: scope?.invoke())?.let { SyncVisibility(visibility.documents + it) } ?: visibility
+        val widened = SyncVisibility(visibility.documents + (capturedScope ?: currentScope()))
         val r = exporter.export(doc, rev, parents, author, widened)
         keep(r.records)
         return r
