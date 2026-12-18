@@ -60,6 +60,23 @@ Board move note (2026-12-17): moves are delivered as separate parts, not as one 
 
 Validate macOS, iPad and Android in every platform pairing and both directions. Automatic discovery, cross-app recognition and safe merging require prototype results. Manual sync, per-app pairing and preserving both versions are the respective fallbacks. A manual button cannot overcome a network that blocks peer traffic.
 
+## Release 0.2.0 — core sync scope
+
+Agreed with Carlos on 2026-12-18. Release 0.2.0 ships when the items below work for Libreta and Lienzo on the macOS app, iPad and Android. They cover every pairing (Mac–iPad, Mac–Android, iPad–iPad, iPad–Android, Android–Android), and in each pairing either device can be the proposer.
+
+| # | Requirement |
+| --- | --- |
+| C1 | Sync is enabled with consent on both devices |
+| C2 | Devices pair by QR and by code (SAS) |
+| C3 | The proposer picks what to sync. In Libreta that is a notebook and a folder with a nested folder; in Lienzo, a board with a child board. The other device shows the waiting state and then approves, and sync starts on its own |
+| C4 | Content arrives intact. Libreta: pages, strokes and the PDF background. Lienzo: cards, columns, connections, images and the board hierarchy |
+| C5 | Edits return: an edit on the receiver reaches the proposer, and an edit on the proposer reaches the receiver |
+| C6 | After both apps restart, the devices are still paired and edits still sync |
+| C7 | Status is truthful: «Sincronizando», then «Al día con …». The app never shows «Al día» while something failed |
+| C8 | Existing app features do not regress, for example Libreta Android camera capture (F-096), manual import and export, backup and the Lecturas suites |
+
+Everything else is post-0.2.0 backlog tracked in [FINDINGS.md](FINDINGS.md). That includes conflict-review edge cases, Papelera details, board moves across selections, multi-hop sync, low disk space, polish and wording.
+
 ## Compatibility requirement
 
 Every new Lienzo card or Libreta element must ship with bidirectional sync support on Apple and Android. If a selected document needs an unsupported type, show «Actualizá la app para sincronizar este documento», preserve both local versions and retry after upgrade. Other documents continue normally. Never silently omit, flatten or replace an unknown element.
