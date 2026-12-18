@@ -76,7 +76,9 @@ Lienzo: the same steps with one board root, then once more with the whole librar
 4. Deny the local-network permission (iPad Settings → Privacy → Local Network). Check: the app explains it and sends no traffic.
 5. Withdraw consent with «Desactivar sincronización». Check: traffic stops.
 
-### 5. Board move (Lienzo)
+### 5. Board move (Lienzo) and notebook move (Libreta)
+
+Lienzo:
 
 Moves travel without move groups (accepted exception pending sign-off, REVIEW.md «Lienzo board moves without move groups»).
 
@@ -84,6 +86,12 @@ Moves travel without move groups (accepted exception pending sign-off, REVIEW.md
 2. Sync. Check: the peer keeps the board at its root and shows «… salió de la selección en …». It never shows the destination title.
 3. Edit the board on both devices and sync. Check: the edits stay on each device.
 4. Move the board back under the selected parent and sync. Check: the peer places it under that parent again, with the edits made on the sender.
+
+Libreta (scope exits since fix-2):
+
+5. Share a folder that holds a notebook. Move the notebook out of that folder into a folder the peer has not selected, or to the library root when the root is not shared.
+6. Sync. Check: the peer keeps the notebook detached at its root with «… salió de la selección en …». It never shows the destination folder's title.
+7. Move the notebook back into the shared folder and sync. Check: the peer places it in that folder again, with the edits made on the sender. Edits made on the peer while the notebook was detached are overwritten without a review (see «Known gaps»).
 
 ### 6. Temporary storage
 
@@ -154,6 +162,8 @@ Fixed in fix-1 and no longer expected to fail: moving a notebook to the library 
 - Since fix-2, divergence opens «Revisar versiones» in the same round (WIRE «Session engine» 10). The duplicates preview is listed with a peer's proposal; «Vincular» keeps both histories, and the round after the approval opens «Revisar versiones» for the linked document on both devices (SyncControllerTests, Swift controller).
 - Lienzo: a link target selected only for another peer stays visible to this peer by logical ID (never its title or content), as accepted in REVIEW.md «Cross-peer logical IDs in shared revisions». Since fix2-lienzo a peer cannot use such an ID to pull that board into its own selection.
 - Lienzo has no per-peer projection, and moves have no move group: the parts of a move commit separately. Since fix round 1 (2026-12-17), a source-only move sends an `exit`: the peer keeps the child detached at its root with a notice.
+- Libreta relink: moving a detached notebook back into the selection fast-forwards over edits the receiver made while it was detached. These edits are lost without a «Revisar versiones» entry (open item in CHANGES.md). Scenario 5 step 7 hits it if you edit on the peer first.
+- Multi-peer scope exit: with three devices, a document that leaves the A-B selection but stays in the A-C selection sends no exit to B. B keeps its last copy inside the shared folder without the «salió de la selección» notice (open item in CHANGES.md).
 - Code (SAS) pairing is on on Apple and Android since 2026-12-17, released without active-interception tests (accepted risk, REVIEW.md «Code pairing gate»). It has only in-process tests: comparing codes between two physical devices, especially Mac ↔ Mac, is still to be tried here. While sync is paused a device does not browse, so its code screen can only be dialed.
 
 ## Reporting
