@@ -298,12 +298,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun deleteFolderForever(id: String) = act("No se pudo eliminar", { store.deleteFolderForever(id) })
     fun deletePageForever(id: String) = act("No se pudo eliminar", { store.deletePagesForever(listOf(id)) })
 
-    fun emptyTrash() = act("No se pudo vaciar la Papelera", {
-        val t = store.trash()
-        if (t.pages.isNotEmpty()) store.deletePagesForever(t.pages.map { it.id })
-        t.notebooks.forEach { store.deleteNotebookForever(it.id) }
-        t.folders.forEach { store.deleteFolderForever(it.id) }
-    })
+    /** «Vaciar Papelera». `keep`: synchronized deletions, restorable from the sync section until their retention ends. */
+    fun emptyTrash(keep: Set<String> = emptySet()) = act("No se pudo vaciar la Papelera", { TrashPages.empty(store, keep) })
 
     /** Photo cover from an image («Foto propia…»): imports the image and returns its asset id. */
     fun importCoverImage(uri: Uri, done: (String) -> Unit) {

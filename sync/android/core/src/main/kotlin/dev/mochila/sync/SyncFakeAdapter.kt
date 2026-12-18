@@ -262,7 +262,7 @@ class SyncFakeAdapter(val sql: SyncSql, val library: WireUuid, override var supp
     /** Brings a deleted document back with its root record (title and library stay in `fake_docs`; notes do not). */
     override fun restore(doc: WireUuid) = sql.transaction {
         val row = sql.query("SELECT title, library FROM fake_docs WHERE doc = ?", listOf(t(doc))).firstOrNull()
-            ?: throw SyncAdapterException(SyncErrorCode.INVALID_OBJECT, "doc")
+            ?: throw SyncAdapterException(SyncErrorCode.INVALID_OBJECT, "restore.doc")
         sql.execute("UPDATE fake_docs SET deleted = 0 WHERE doc = ?", listOf(t(doc)))
         putRecord(doc, doc, "fake.root.v1",
             payload("id" to SyncJson.Str(doc.value), "library" to SyncJson.Str(row.text("library") ?: ""), "title" to SyncJson.Str(row.text("title") ?: "")), null)

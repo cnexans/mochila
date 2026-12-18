@@ -602,9 +602,12 @@ struct TrashView: View {
             }
     }
 
+    /// Synchronized deletions: listed once, in the sync section (review fix 3).
+    private var syncTrashed: Set<String> { app.sync?.syncTrashed(in: library.trash) ?? [] }
+
     private func perform(_ c: TrashConfirmation) {
         switch c.action {
-        case .empty: library.emptyTrash()
+        case .empty: library.emptyTrash(keeping: syncTrashed)
         case .notebook(let id): library.deleteNotebookForever(id)
         case .folder(let id): library.deleteFolderForever(id)
         case .page(let id): library.deletePagesForever([id])
@@ -613,26 +616,27 @@ struct TrashView: View {
     }
 
     private var content: some View {
-        VStack(alignment: .leading, spacing: 18) {
+        let trash = library.trash.hiding(syncTrashed)
+        return VStack(alignment: .leading, spacing: 18) {
             HStack {
                 Text("Lo que está en la Papelera se elimina definitivamente a los 30 días.")
                     .scaledFont(12.5, relativeTo: .subheadline).foregroundStyle(Theme.secondaryText)
                 Spacer()
-                if library.trashCount > 0 {
-                    Button("Vaciar Papelera", role: .destructive) { confirming = .emptyTrash(count: library.trashCount) }
+                if trash.count > 0 {
+                    Button("Vaciar Papelera", role: .destructive) { confirming = .emptyTrash(count: trash.count) }
                         .accessibilityIdentifier(AccessibilityID.trashEmpty)
                 }
             }
             if let sync = app.sync, sync.service.state.consent == .on {
                 SyncTrashSection(service: sync.service, config: sync.config)
             }
-            if library.trashCount == 0 && (app.sync?.service.state.trash.isEmpty ?? true) {
+            if trash.count == 0 && (app.sync?.service.state.trash.isEmpty ?? true) {
                 Text("La Papelera está vacía").foregroundStyle(Theme.secondaryText).padding(.top, 40)
             }
-            if !library.trash.notebooks.isEmpty {
+            if !trash.notebooks.isEmpty {
                 Text("Libretas").font(.headline)
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 140, maximum: 180), spacing: 20, alignment: .top)], alignment: .leading, spacing: 22) {
-                    ForEach(library.trash.notebooks) { nb in
+                    ForEach(trash.notebooks) { nb in
                         VStack(alignment: .leading, spacing: 6) {
                             NotebookCoverView(notebook: nb, firstPage: nil, width: 140, service: app.thumbnails).opacity(0.8)
                             Text(nb.title).scaledFont(13, weight: .medium, relativeTo: .subheadline).lineLimit(2)
@@ -654,9 +658,9 @@ struct TrashView: View {
                     }
                 }
             }
-            if !library.trash.folders.isEmpty {
+            if !trash.folders.isEmpty {
                 Text("Carpetas").font(.headline)
-                ForEach(library.trash.folders) { f in
+                ForEach(trash.folders) { f in
                     HStack {
                         Label(f.title, systemImage: "folder")
                         if let purge = LibraryFormat.purge(deletedAt: f.deletedAt) {

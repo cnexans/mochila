@@ -3,6 +3,7 @@ package dev.mochila.sync.net
 import dev.mochila.sync.Sha256Hex
 import dev.mochila.sync.SyncActivity
 import dev.mochila.sync.SyncAdapter
+import dev.mochila.sync.SyncAdapterException
 import dev.mochila.sync.SyncCapacityEstimate
 import dev.mochila.sync.SyncOutOfSelection
 import dev.mochila.sync.SyncCapacitySummary
@@ -335,7 +336,18 @@ class SyncController(
             }
             is SyncServiceAction.Restore -> {
                 val r = running ?: return
-                SyncTrashLedger(r.store, r.adapter, env.nowMillis).restore(action.doc, SyncVisibility(setOf(action.doc)))
+                val ledger = SyncTrashLedger(r.store, r.adapter, env.nowMillis)
+                try {
+                    ledger.restore(action.doc, SyncVisibility(setOf(action.doc)))
+                } catch (e: SyncAdapterException) {
+                    if (e.code != SyncErrorCode.INVALID_OBJECT || e.path != RESTORE_GONE_PATH) throw e
+                    // The adapter no longer holds the document (deleted for good here before the sync retention ended):
+                    // nothing can come back, so its row goes and the notice says why (review fix 3; Swift twin).
+                    val title = state.value.trash.firstOrNull { it.doc == action.doc }?.title ?: "El documento"
+                    ledger.marker(action.doc)?.let { r.store.saveTrashMarker(it.copy(restorable = false)) }
+                    addError(SyncUserError(code = SyncUserError.Code.TRANSFER_FAILED, message = goneMessage(title)))
+                    return
+                }
                 r.engine.handle(SyncLifecycleEvent.DurableWrite)
             }
             is SyncServiceAction.DismissError -> synchronized(lock) {
@@ -1140,6 +1152,12 @@ class SyncController(
 
     companion object {
         const val ALSO_HERE = "también en este dispositivo: se sincroniza en ambos sentidos"
+
+        /** The path an adapter's `restore` throws (INVALID_OBJECT) when the document is no longer held here. */
+        const val RESTORE_GONE_PATH = "restore.doc"
+
+        /** The notice for a restore of a document already deleted for good on this device (Swift twin `goneMessage`). */
+        fun goneMessage(title: String) = "«$title» ya se eliminó definitivamente en este dispositivo. No se puede restaurar."
 
         /**
          * What the peer offers, as this user approves it. A root whose ID also names something on this device is shown
