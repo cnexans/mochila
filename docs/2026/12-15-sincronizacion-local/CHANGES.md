@@ -646,3 +646,36 @@ Still open (from the track reports):
 - Libreta previews have no content excerpt.
 - The interrupted-move interop runs Kotlin → Swift only.
 - Carlos's manual check on Android, iPad and Mac: pair, approve, sync both ways and see edits return.
+
+## 2026-12-18 — Wave fix-3 integration
+
+Merged into `feat/sincronizacion-local-0.2.0` with `--no-ff`, in this order:
+
+- `sync/fix3-engine` (e77437e): cancelled rounds end as cancelled and are not retried. Android resolves NSD services one at a time. Other fixes cover review input after CONFLICT, serialized review resolution and trash restore, bounded PAIR_* steps, a changed-key report only on a real pin failure, one-way scope exits, incremental plan fitting, and narrowing agreement and revocation.
+- `sync/fix3-libreta` (bc8318d): a received root with a different kind is refused, ROOTS sizing no longer decodes every element, Papelera lists each deletion once, review cards show element counts and an excerpt, and a relink no longer fast-forwards over edits made to a detached notebook. The SPEC sync status is updated.
+- `sync/fix3-ui` (a76ef9b, merge a1b6a13): «Qué sincronizar» drafts stay live, and a concurrent new-root mapping is taken. Wording changes: «Aprobado · se aplica al próximo encuentro» and «Revisar versiones con …». «Aplicar decisión» is confirmed only once the review is resolved. The pairing screens are aligned, and Android navigation is cleaned up.
+- `sync/fix3-harness` (181ada8, merge 57f1f1e; this track was stopped before it reported, and its commits were kept because they build and pass): sync consent is re-read when the e2e library is bound late, Android drafts are cancelled and polled, `scripts/gradle-lock.sh` serializes Gradle runs, the interrupted-move interop runs in both directions, and the device guide has the Libreta move-out steps. There was one conflict, in MANUAL-DEVICE-TESTS.md. The libreta side was kept because the relink gap it described is fixed in fix3-libreta.
+
+The PRD now has a «Release 0.2.0 — core sync scope» section (C1–C8, agreed 2026-12-18). Everything else is backlog in FINDINGS.md.
+
+Verification at the merge head:
+
+- `swift test` passed in sync (302 tests) and lienzo (371 tests).
+- `swift test` in libreta ran 299 tests with 1 failure. `InkPerformanceTests.test_preciseEraserScrubScalesWithThePathNearEachStroke` failed its timing assertion (549 ms against a 400 ms limit) while four builds ran in parallel. It passed when rerun alone.
+- Gradle passed:
+  - sync/android `:core:test :net:test :android:testDebugUnitTest`;
+  - libreta and lienzo `:core:test :sync:test :app:testDebugUnitTest :app:assembleDebug`.
+- Xcode Debug builds succeeded for Libreta, Lienzo (macOS), LibretaPad and LienzoPad (iOS Simulator).
+- Lecturas `scripts/review-step.sh core` passed.
+
+Failed: none, apart from the load-sensitive performance test above.
+
+Blocked: the Libreta mac-* e2e pairs still need Carlos to allow Local Network for the Debug Libreta app.
+
+Skipped:
+
+- `make -C sync e2e` and `interop`;
+- `make -C libreta|lienzo sync-interop`;
+- Android instrumentation, the macOS and iPad UI suites, and Lecturas `full`.
+
+Carlos's manual check of C1–C8 on real Android, iPad and Mac is still pending.
