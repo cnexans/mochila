@@ -110,10 +110,15 @@ class TestAdapter : SyncAdapter {
     override val supportedTypes = listOf("libreta.notebook.v1")
     /** Roots added to the two above (a folder that is also a document, for the device page). */
     @Volatile var extraRoots: List<SyncRoot> = emptyList()
-    override fun roots() = listOf(
-        SyncRoot(folder, SyncRootKind.FOLDER, "Primer cuatrimestre", null, 0),
-        SyncRoot(notebook, SyncRootKind.DOCUMENT, "Física I", folder, 3_000_000),
-    ) + extraRoots
+    /** The next [failRoots] reads of [roots] throw (a read that races a round's write). */
+    val failRoots = AtomicInteger()
+    override fun roots(): List<SyncRoot> {
+        if (failRoots.getAndUpdate { maxOf(0, it - 1) } > 0) throw IllegalStateException("busy")
+        return listOf(
+            SyncRoot(folder, SyncRootKind.FOLDER, "Primer cuatrimestre", null, 0),
+            SyncRoot(notebook, SyncRootKind.DOCUMENT, "Física I", folder, 3_000_000),
+        ) + extraRoots
+    }
     override fun documents(roots: List<SyncMessage.SubscribeRoot>) = roots.map { it.id }.sorted()
     override fun title(doc: WireUuid) = roots().firstOrNull { it.id == doc }?.title
     @Volatile var generationValue = 0L

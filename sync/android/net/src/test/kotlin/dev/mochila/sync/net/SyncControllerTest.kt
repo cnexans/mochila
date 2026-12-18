@@ -736,4 +736,66 @@ class SyncControllerTest {
         Thread.sleep(3_500)
         assertTrue("no session without an endpoint", mac.diagnostics.recent.none { it.startsWith("sync session ") })
     }
+
+    /**
+     * Fix round 3 (Swift twin testAnOpenDraftTakesNewRootsAndKeepsTicks): an open draft takes roots created while it
+     * is open and keeps the user's ticks; «Editar» survives one failed read and names a second one, instead of opening
+     * nothing under «La sincronización se interrumpió».
+     */
+    @Test
+    fun anOpenDraftTakesNewRootsAndEditSurvivesAFailedRead() = runBlocking {
+        val mac = Side(name = "Mac")
+        val phone = Side(name = "Pixel")
+        showAndScan(mac, phone)
+        approveBoth(mac, phone)
+        waitUntil("paired") { mac.controller.state.value.pairing is SyncPairingState.Paired }
+        val peer = phone.identity.pin
+        waitUntil("draft") { mac.controller.state.value.proposals.any { it.peer == peer } }
+        mac.controller.perform(SyncServiceAction.ToggleSelection(peer, mac.adapter.notebook, incoming = false))
+        val later = dev.mochila.sync.WireUuid.random()
+        mac.adapter.extraRoots = listOf(dev.mochila.sync.SyncRoot(later, dev.mochila.sync.SyncRootKind.DOCUMENT, "Nueva", null, 1))
+        mac.controller.refresh()
+        val draft = mac.controller.state.value.proposals.first { it.peer == peer }
+        assertEquals(true, draft.outgoing.first { it.id == mac.adapter.notebook }.selected)
+        assertEquals(false, draft.outgoing.first { it.id == later }.selected)
+
+        mac.controller.perform(SyncServiceAction.CancelSelection(peer))
+        mac.adapter.failRoots.set(1)
+        mac.controller.perform(SyncServiceAction.EditSelection(peer))
+        assertTrue("one failed read is retried", mac.controller.state.value.proposals.any { it.peer == peer })
+        assertTrue(mac.controller.state.value.errors.isEmpty())
+
+        mac.controller.perform(SyncServiceAction.CancelSelection(peer))
+        mac.adapter.failRoots.set(2)
+        mac.controller.perform(SyncServiceAction.EditSelection(peer))
+        assertTrue(mac.controller.state.value.proposals.none { it.peer == peer })
+        assertEquals(listOf(SyncController.SELECTION_FAILED), mac.controller.state.value.errors.map { it.message })
+        assertTrue(mac.diagnostics.recent.any { it.startsWith("sync selection ") && "refused=IllegalStateException" in it })
+    }
+
+    @Test
+    fun mergeRootsKeepsTicksCoversChildrenOfTickedFoldersAndDropsDeleted() {
+        val lib = dev.mochila.sync.WireUuid.random()
+        val folder = dev.mochila.sync.WireUuid.random()
+        val gone = dev.mochila.sync.WireUuid.random()
+        val child = dev.mochila.sync.WireUuid.random()
+        val other = dev.mochila.sync.WireUuid.random()
+        val draft = listOf(
+            dev.mochila.sync.SyncSelectionItem(lib, dev.mochila.sync.SyncRootKind.LIBRARY, "Biblioteca", null, 0, false),
+            dev.mochila.sync.SyncSelectionItem(folder, dev.mochila.sync.SyncRootKind.FOLDER, "Carpeta", lib, 0, true),
+            dev.mochila.sync.SyncSelectionItem(gone, dev.mochila.sync.SyncRootKind.DOCUMENT, "Borrado", lib, 0, true),
+        )
+        val roots = listOf(
+            dev.mochila.sync.SyncRoot(lib, dev.mochila.sync.SyncRootKind.LIBRARY, "Biblioteca", null, 0),
+            dev.mochila.sync.SyncRoot(folder, dev.mochila.sync.SyncRootKind.FOLDER, "Carpeta renombrada", lib, 0),
+            dev.mochila.sync.SyncRoot(child, dev.mochila.sync.SyncRootKind.DOCUMENT, "Nuevo en la carpeta", folder, 5),
+            dev.mochila.sync.SyncRoot(other, dev.mochila.sync.SyncRootKind.DOCUMENT, "Nuevo suelto", lib, 5),
+        )
+        val merged = SyncController.mergeRoots(draft, roots)
+        assertEquals(listOf(lib, folder, child, other), merged.map { it.id })
+        assertEquals(listOf(false, true, true, false), merged.map { it.selected })
+        assertEquals("Carpeta renombrada", merged[1].title)
+        assertEquals(draft, SyncController.mergeRoots(draft, emptyList()))
+    }
 }
+

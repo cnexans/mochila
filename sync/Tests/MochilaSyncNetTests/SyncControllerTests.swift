@@ -1234,4 +1234,66 @@ final class SyncControllerTests: XCTestCase {
         }
         XCTAssertEqual(try pad.adapter.snapshot(remote)?.first { $0.hasPrefix("fake.root.v1") }?.contains("física  i"), true)
     }
+
+    // MARK: Fix round 3 (ui)
+
+    /// Pairs `mac` (shows the QR, proposes) with `pad` (scans, waits); returns (pad's pin on the Mac, Mac's pin on the iPad).
+    func pairByQR(_ mac: Device, _ pad: Device) async throws -> (SHA256Hex, SHA256Hex) {
+        for d in [mac, pad] {
+            d.controller.setActive(true)
+            await d.controller.perform(.setEnabled(true))
+        }
+        await mac.controller.perform(.startPairing(.showQR))
+        try await eventually("QR") { if case .showingQR = mac.controller.state.pairing { true } else { false } }
+        guard case .showingQR(let text, _) = mac.controller.state.pairing else { throw TimedOut(what: "QR text") }
+        await pad.controller.perform(.startPairing(.scannedQR(try SyncPairingURI.decode(text, app: "fake"))))
+        try await approveBoth(mac, pad)
+        try await eventually("paired") {
+            if case .paired = mac.controller.state.pairing, case .paired = pad.controller.state.pairing { true } else { false }
+        }
+        return (mac.controller.state.devices[0].pin, pad.controller.state.devices[0].pin)
+    }
+
+    /// An open draft is not a snapshot: a document created while it is open joins it (unticked) and the user's ticks
+    /// stay; a tick is never dropped while a round runs; a refused action is named in diagnostics.
+    func testAnOpenDraftTakesNewRootsAndKeepsTicks() async throws {
+        let network = SyncMemoryDiscoveryNetwork()
+        let mac = try device("Mac", network), pad = try device("iPad", network)
+        let doc = WireUUID.random(), later = WireUUID.random()
+        try mac.adapter.createDoc(doc, title: "Notas")
+        let (padPin, _) = try await pairByQR(mac, pad)
+        await mac.controller.perform(.toggleSelection(peer: padPin, item: doc, incoming: false))
+        try mac.adapter.createDoc(later, title: "Nueva")
+        mac.controller.localWrite()
+        let draft = try XCTUnwrap(mac.controller.state.proposals.first)
+        XCTAssertEqual(draft.outgoing.first { $0.id == doc }?.selected, true, "the tick stays")
+        XCTAssertEqual(draft.outgoing.first { $0.id == later }?.selected, false, "the new document joins unticked")
+        await mac.controller.perform(.toggleSelection(peer: padPin, item: later, incoming: false))
+        XCTAssertEqual(mac.controller.state.proposals.first?.outgoing.first { $0.id == later }?.selected, true)
+        // A peer's proposal is answered as a whole: the refused tick is named, not silent.
+        await pad.controller.perform(.toggleSelection(peer: padPin, item: doc, incoming: false))
+        XCTAssertTrue(pad.controller.diagnosticsLines.contains { $0.hasPrefix("sync selection ") && $0.contains("refused=noDraft") })
+    }
+
+    func testMergeRootsKeepsTicksCoversChildrenOfTickedFoldersAndDropsDeleted() {
+        let lib = WireUUID.random(), folder = WireUUID.random(), gone = WireUUID.random(), child = WireUUID.random()
+        let other = WireUUID.random()
+        let draft = [
+            SyncSelectionItem(id: lib, kind: .library, title: "Biblioteca", parent: nil, bytes: 0, selected: false),
+            SyncSelectionItem(id: folder, kind: .folder, title: "Carpeta", parent: lib, bytes: 0, selected: true),
+            SyncSelectionItem(id: gone, kind: .document, title: "Borrado", parent: lib, bytes: 0, selected: true),
+        ]
+        let roots = [
+            SyncRoot(id: lib, kind: .library, title: "Biblioteca", parent: nil, bytes: 0),
+            SyncRoot(id: folder, kind: .folder, title: "Carpeta renombrada", parent: lib, bytes: 0),
+            SyncRoot(id: child, kind: .document, title: "Nuevo en la carpeta", parent: folder, bytes: 5),
+            SyncRoot(id: other, kind: .document, title: "Nuevo suelto", parent: lib, bytes: 5),
+        ]
+        let merged = SyncController.mergeRoots(draft, roots: roots)
+        XCTAssertEqual(merged.map(\.id), [lib, folder, child, other])
+        XCTAssertEqual(merged.map(\.selected), [false, true, true, false])
+        XCTAssertEqual(merged[1].title, "Carpeta renombrada")
+        XCTAssertEqual(SyncController.mergeRoots(draft, roots: []), draft, "a failed read keeps the draft")
+    }
 }
+
