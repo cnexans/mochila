@@ -1,6 +1,7 @@
 import MochilaSyncCore
 @testable import MochilaSyncUI
 import SwiftUI
+import Observation
 import XCTest
 
 /// The strings and selection rules of the shared sync screens, plus a render of every fake scenario
@@ -33,6 +34,16 @@ final class SyncUITests: XCTestCase {
         d.status = .error(SyncUserError(code: .unsupportedType))
         XCTAssertEqual(SyncText.statusTitle(d, paused: false), "Actualización necesaria")
         XCTAssertEqual(SyncText.progress(bytes: 12_400_000, of: 50_000_000), "12 de 50 MB")
+        // Fix round 3: a proposal of ours waits on the peer; a peer proposal we approved waits only for a round.
+        d.status = .awaitingApproval
+        XCTAssertEqual(SyncText.statusTitle(d, paused: false), "Confirmar en iPad")
+        d.approvedHere = true
+        XCTAssertEqual(SyncText.statusTitle(d, paused: false), "Aprobado · se aplica al próximo encuentro con iPad")
+        XCTAssertEqual(SyncText.statusDetail(d, now: now), "Se aplica cuando ambas apps estén abiertas en la misma red.")
+        // An open «Revisar versiones» is not «Al día».
+        d.status = .upToDate
+        d.synchronized = [SyncDocumentLine(id: .random(), title: "E2E Conflicto", pending: false, inReview: true)]
+        XCTAssertEqual(SyncText.statusTitle(d, paused: false), "Revisar versiones con iPad")
     }
 
     @MainActor
@@ -288,6 +299,53 @@ final class SyncUITests: XCTestCase {
         XCTAssertEqual(SyncStateText.deferred, "Revisión pendiente. Los demás documentos siguen al día.")
     }
 
+    /// Fix round 3: the approval names the platform only when the name does not say it; a QR for a Mac has a way out;
+    /// leaving the pairing screen ends only a pairing in progress.
+    func testPairingWordsNameThePlatformOnceAndExplainTheMacCase() {
+        XCTAssertEqual(SyncText.pairingRequest("iPad", platform: .ipad),
+                       "iPad quiere vincularse con este dispositivo. Aprobalo solo si es tuyo y lo tenés delante.")
+        XCTAssertEqual(SyncText.pairingRequest("Pixel 8", platform: .android),
+                       "Pixel 8 (Android) quiere vincularse con este dispositivo. Aprobalo solo si es tuyo y lo tenés delante.")
+        XCTAssertEqual(SyncText.qrForMac,
+                       "Si el otro dispositivo es una Mac, mostrá el código en la Mac o usá «Comparar código de verificación».")
+        XCTAssertTrue(SyncText.pairingInProgress(.approvingPeer(peerName: "iPad", platform: .ipad)))
+        XCTAssertTrue(SyncText.pairingInProgress(.showingQR(qrText: "x", expiresAt: now)))
+        XCTAssertFalse(SyncText.pairingInProgress(.idle))
+        XCTAssertFalse(SyncText.pairingInProgress(.failed(SyncUserError(code: .pairingExpired))))
+    }
+
+    /// Fix round 3: saving nothing for a new pair says the other device can choose instead (Kotlin twin).
+    func testAnEmptyFirstSelectionPointsToTheOtherDevice() {
+        XCTAssertEqual(SyncText.emptyScopeNewPair("iPad"),
+                       "No se sincroniza nada con iPad. Si preferís elegir desde iPad, tocá «Elegir desde este dispositivo» allí.")
+    }
+
+    /// Fix round 3: a device page does not repeat as a card the error its status already shows.
+    func testADevicePageShowsItsStatusErrorOnce() {
+        let pin = FakeSyncService.ipad
+        let e = SyncUserError(code: .noSpace, peer: pin), other = SyncUserError(code: .transferFailed)
+        var state = SyncServiceState()
+        state.devices = [SyncDeviceSummary(pin: pin, name: "iPad", platform: .ipad, status: .error(e), lastContact: nil,
+                                           documents: 1)]
+        state.errors = [e, other]
+        XCTAssertEqual(SyncScreen.pageErrors(state, route: .status(pin.string)).map(\.id), [other.id])
+        XCTAssertEqual(SyncScreen.pageErrors(state, route: .devices).map(\.id), [e.id, other.id])
+    }
+
+    /// Fix round 3: «Aplicar decisión» confirms only a decision that took effect; a failed one leaves the review and
+    /// shows no success notice (the controller's error says what happened).
+    @MainActor
+    func testApplyingADecisionConfirmsOnlyWhenItTookEffect() async {
+        let ready = FakeSyncService(scenario: .reviewReady)
+        let review = ready.state.reviews[0]
+        let ok = await ReviewView.resolve(ready, review: review, choice: .keepBoth, thisDevice: "Mi Mac")
+        XCTAssertEqual(ok, "Se conservaron las dos versiones.")
+        let stuck = StuckService(state: FakeSyncService(scenario: .reviewReady).state)
+        let failed = await ReviewView.resolve(stuck, review: review, choice: .keepLocal, thisDevice: "Mi Mac")
+        XCTAssertNil(failed)
+        XCTAssertEqual(stuck.performed, 1)
+    }
+
     @MainActor
     func testKeepBothAndLaterReachTheFake() async {
         let ready = FakeSyncService(scenario: .reviewReady)
@@ -386,4 +444,13 @@ final class SyncUITests: XCTestCase {
             XCTAssertNotNil(ImageRenderer(content: view).cgImage)
         }
     }
+}
+
+/// A service whose actions change nothing (a resolve that failed).
+@Observable
+final class StuckService: SyncService {
+    var state: SyncServiceState
+    var performed = 0
+    init(state: SyncServiceState) { self.state = state }
+    func perform(_ action: SyncServiceAction) async { performed += 1 }
 }

@@ -173,4 +173,34 @@ class LibretaSyncExportTest {
         assertEquals(6, ex.documents(listOf(SyncMessage.SubscribeRoot(library.id, true))).size)
         assertNotNull(library)
     }
+
+    /**
+     * Fix round 3: a round and «Qué sincronizar» both met a new folder; the one whose insert lost failed with
+     * MAPPING_CONFLICT («Editar» opened nothing). The loser now takes the winner's mapping.
+     */
+    @Test
+    fun logicalTakesAConcurrentMapping() {
+        val inner = LibretaMemoryIdMap()
+        val loose = fx.ref("loose")
+        val winner = LibretaSyncIdAllocator.derived("winner")
+        var race = true
+        val racing = object : LibretaSyncIdMap {
+            override fun logicalId(kind: String, local: String) = inner.logicalId(kind, local)
+            override fun localId(kind: String, logical: dev.mochila.sync.WireUuid) = inner.localId(kind, logical)
+            override fun map(kind: String, local: String, logical: dev.mochila.sync.WireUuid) {
+                if (race) {
+                    race = false
+                    inner.map(LibretaSyncKind.NOTEBOOK, loose, winner)
+                }
+                val existing = inner.logicalId(kind, local)
+                if (existing != null && existing != logical) {
+                    throw dev.mochila.sync.SyncStoreException(dev.mochila.sync.SyncStoreException.Code.MAPPING_CONFLICT, "mochila_sync_mappings")
+                }
+                inner.map(kind, local, logical)
+            }
+        }
+        val exporter = LibretaSyncExporter(fx.store, racing, LibretaSyncIdAllocator.sequence())
+        assertEquals(winner, exporter.logical(SyncDocumentKind.NOTEBOOK, loose))
+        assertEquals(winner, exporter.logical(SyncDocumentKind.NOTEBOOK, loose))
+    }
 }

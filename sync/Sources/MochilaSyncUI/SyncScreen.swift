@@ -49,7 +49,7 @@ public struct SyncScreen: View {
             ForEach(state.detached) { item in
                 DetachedNotice(item: item) { perform(.dismissError(id: item.id)) }
             }
-            ForEach(state.errors) { error in
+            ForEach(Self.pageErrors(state, route: route)) { error in
                 HStack(alignment: .top) {
                     NoticeView(text: error.message, warning: true)
                     Button("Cerrar") { perform(.dismissError(id: error.id)) }.syncRowAction()
@@ -106,7 +106,7 @@ public struct SyncScreen: View {
                 if let review = state.reviews.first(where: { $0.id.string == id }) {
                     // One view identity per review: the pick of review A («mi versión») never carries into review B,
                     // which starts at «Conservar ambas» like Android (keyed by the review ID there too).
-                    ReviewView(review: review, config: config, notice: $notices.shown, perform: perform)
+                    ReviewView(service: service, review: review, config: config, notice: $notices.shown, perform: perform)
                         .id(review.id)
                 } else {
                     VStack(alignment: .leading, spacing: 12) {
@@ -131,6 +131,14 @@ public struct SyncScreen: View {
     }
 
     private func device(_ pin: String) -> SyncDeviceSummary? { state.devices.first { $0.pin.string == pin } }
+
+    /// The page's error cards: on a device page, the error that page already shows as its status («Revisá …» with the
+    /// message as its detail) is not repeated as a card (fix round 3).
+    static func pageErrors(_ state: SyncServiceState, route: SyncRoute) -> [SyncUserError] {
+        guard case .status(let pin) = route, let d = state.devices.first(where: { $0.pin.string == pin }),
+              case .error(let shown) = d.status else { return state.errors }
+        return state.errors.filter { $0.id != shown.id }
+    }
 
     private func perform(_ action: SyncServiceAction) {
         Task { @MainActor in await service.perform(action) }
@@ -340,6 +348,9 @@ struct PairingView: View {
             }
             if config.e2e { e2eHook }
         }
+        // Leaving the pairing screen ends a pairing in progress: its approval is asked only here, so the other device
+        // would otherwise wait at «Esperando la confirmación…» until the window closed (fix round 3).
+        .onDisappear { if SyncText.pairingInProgress(state.pairing) { perform(.cancelPairing) } }
     }
 
     private var options: some View {
@@ -410,6 +421,7 @@ struct PairingView: View {
                     .foregroundStyle(.secondary)
                     .accessibilityIdentifier(SyncAccessibilityID.pairExpiry)
             }
+            if config.codePairing { Text(SyncText.qrForMac).font(.callout).foregroundStyle(.secondary) }
             Text(SyncText.pairingIsSafe).font(.callout).foregroundStyle(.secondary)
             cancelButton
         }
@@ -419,7 +431,7 @@ struct PairingView: View {
     private func approve(peerName: String, platform: SyncPlatform) -> some View {
         VStack(alignment: .leading, spacing: 14) {
             Title("¿Vincular \(peerName)?")
-            Text("\(peerName) (\(SyncText.platformName(platform))) quiere vincularse con este dispositivo. Aprobalo solo si es tuyo y lo tenés delante.")
+            Text(SyncText.pairingRequest(peerName, platform: platform))
             Text(SyncText.pairingIsSafe).font(.callout).foregroundStyle(.secondary)
             HStack {
                 Spacer()
@@ -642,10 +654,13 @@ struct SelectionView: View {
         let anySelected = items.contains(where: \.selected)
         let blocked = anySelected && !p.canApprove
         let expands = SyncSelectionLogic.needsReview(p, granted: granted)
-        Title(p.approvedLocally && !p.approvedRemotely ? "Confirmar en \(device.name)" : "Qué sincronizar")
+        // `approvedLocally` on a draft: this device already approved the peer's proposal and only a round is missing.
+        // Saving again would stack a new proposal on the approved one, so the primary button is off (as on Android).
+        let approvedHere = p.approvedLocally && !p.approvedRemotely
+        Title("Qué sincronizar")
         Text("Ambos dispositivos podrán editar, restaurar y eliminar lo seleccionado. Quitar el acceso conserva las copias locales.")
-        if p.approvedLocally && !p.approvedRemotely {
-            NoticeView(text: "Esperando la aprobación en \(device.name). Abrí \(config.appName) en \(device.name) y aprobá la misma selección.")
+        if approvedHere {
+            NoticeView(text: SyncText.approvedHereNotice(device.name))
                 .accessibilityIdentifier(SyncAccessibilityID.selectionWaiting)
         }
         if !p.incoming.isEmpty {
@@ -663,6 +678,8 @@ struct SelectionView: View {
             Group {
                 if blocked {
                     Button("Sin espacio") {}.disabled(true)
+                } else if approvedHere {
+                    Button("Guardar") {}.disabled(true)
                 } else if !anySelected {
                     Button("Guardar sin sincronizar") { saveEmpty() }
                 } else if expands {
@@ -815,7 +832,7 @@ struct SelectionView: View {
         Task { @MainActor in
             await service.perform(.revokeAll(peer: pin))
             await service.perform(.cancelSelection(peer: pin))
-            carriedNotice = SyncText.emptyScope
+            carriedNotice = granted.isEmpty ? SyncText.emptyScopeNewPair(device.name) : SyncText.emptyScope
             route = .status(pin.string)
         }
     }

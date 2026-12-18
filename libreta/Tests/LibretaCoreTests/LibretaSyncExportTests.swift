@@ -224,4 +224,34 @@ final class LibretaSyncExportTests: XCTestCase {
         XCTAssertEqual(library.kind, .library)
         XCTAssertEqual(try exporter.documents(in: [.init(id: library.id, recursive: true)]).count, 6)
     }
+    /// Fix round 3: a round and «Qué sincronizar» both met a new folder; the one whose insert lost failed with
+    /// `mappingConflict` («Editar» opened nothing on Android). The loser now takes the winner's mapping.
+    func testLogicalTakesAConcurrentMapping() throws {
+        let fx = try LibretaSyncFixture(home: home)
+        let racing = RacingIDMap()
+        let exporter = LibretaSyncExporter(store: fx.store, ids: racing, allocator: .sequence())
+        let loose = try fx.run.ref(.string("@loose"))
+        let winner = LibretaSyncIDAllocator.derived("winner")
+        racing.raceOnce = (LibretaSyncKind.notebook, loose, winner)
+        XCTAssertEqual(try exporter.logical(document: .notebook, loose), winner)
+        XCTAssertEqual(try exporter.logical(document: .notebook, loose), winner)
+    }
+}
+
+/// Maps `raceOnce` itself right before the first insert, as another thread would between the lookup and the insert.
+private final class RacingIDMap: LibretaSyncIDMap {
+    let inner = LibretaMemoryIDMap()
+    var raceOnce: (String, String, WireUUID)?
+    func logicalID(kind: String, local: String) throws -> WireUUID? { try inner.logicalID(kind: kind, local: local) }
+    func localID(kind: String, logical: WireUUID) throws -> String? { try inner.localID(kind: kind, logical: logical) }
+    func map(kind: String, local: String, logical: WireUUID) throws {
+        if let (k, l, w) = raceOnce {
+            raceOnce = nil
+            try inner.map(kind: k, local: l, logical: w)
+        }
+        if let existing = try inner.logicalID(kind: kind, local: local), existing != logical {
+            throw SyncStoreError(.mappingConflict, "mochila_sync_mappings")
+        }
+        try inner.map(kind: kind, local: local, logical: logical)
+    }
 }

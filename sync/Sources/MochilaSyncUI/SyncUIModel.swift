@@ -96,6 +96,24 @@ public struct SyncUIConfig {
 /// The Spanish strings of the sync screens, as pure functions (tested in MochilaSyncUITests).
 public enum SyncText {
     /// «Mac», «iPad», «iPhone», «Android», «otro dispositivo».
+    /// A pairing that still needs this screen (a QR on show, a connection, a code or an approval to answer).
+    public static func pairingInProgress(_ p: SyncPairingState) -> Bool {
+        switch p {
+        case .idle, .paired, .failed: false
+        case .showingQR, .scanning, .connecting, .comparingCode, .approvingPeer, .awaitingPeer: true
+        }
+    }
+
+    /// «iPad quiere vincularse…»; the platform is named only when the device's name does not already say it.
+    public static func pairingRequest(_ peerName: String, platform: SyncPlatform) -> String {
+        let p = platformName(platform)
+        let who = peerName.caseInsensitiveCompare(p) == .orderedSame ? peerName : "\(peerName) (\(p))"
+        return "\(who) quiere vincularse con este dispositivo. Aprobalo solo si es tuyo y lo tenés delante."
+    }
+
+    /// Under the QR: a Mac has no camera, so a QR shown for a Mac is a dead end without this.
+    public static let qrForMac = "Si el otro dispositivo es una Mac, mostrá el código en la Mac o usá «Comparar código de verificación»."
+
     public static func platformName(_ p: SyncPlatform) -> String {
         switch p {
         case .mac: "Mac"
@@ -140,12 +158,22 @@ public enum SyncText {
         switch d.status {
         case .syncing: return "Sincronizando…"
         case .pending: return "Cambios pendientes"
-        case .upToDate: return paused ? "Sincronización en pausa" : "Al día con \(d.name)"
+        case .upToDate:
+            if paused { return "Sincronización en pausa" }
+            // An open «Revisar versiones» waits on this user: the pair is not current until they decide.
+            return d.synchronized.contains(where: \.inReview) ? "Revisar versiones con \(d.name)" : "Al día con \(d.name)"
         case .unreachable: return "\(d.name) está sin conexión"
-        case .awaitingApproval: return "Confirmar en \(d.name)"
+        case .awaitingApproval: return d.approvedHere ? approvedHereTitle(d.name) : "Confirmar en \(d.name)"
         case .noSelection: return "\(d.name) vinculado"
         case .error(let e): return e.code == .unsupportedType ? "Actualización necesaria" : "Revisá \(d.name)"
         }
+    }
+
+    /// This device approved the peer's proposal after its round ended: only a round is missing.
+    public static func approvedHereTitle(_ name: String) -> String { "Aprobado · se aplica al próximo encuentro con \(name)" }
+    public static let approvedHereDetail = "Se aplica cuando ambas apps estén abiertas en la misma red."
+    public static func approvedHereNotice(_ name: String) -> String {
+        "Ya aprobaste esta selección. Se aplica al próximo encuentro con \(name)."
     }
 
     /// The line under the status title. `noun` names the app's documents («libreta», «tablero»).
@@ -154,7 +182,7 @@ public enum SyncText {
         switch d.status {
         case .syncing: return "Mantené ambas apps abiertas."
         case .noSelection: return "Elegí contenido para empezar."
-        case .awaitingApproval: return "Abrí la app en \(d.name) y aprobá la selección."
+        case .awaitingApproval: return d.approvedHere ? approvedHereDetail : "Abrí la app en \(d.name) y aprobá la selección."
         case .pending(let n):
             return n == 1 ? "1 \(noun.one) espera el próximo encuentro." : "\(n) \(noun.many) esperan el próximo encuentro."
         case .error(let e): return e.message
@@ -241,6 +269,11 @@ public enum SyncText {
     public static let libraryDetail = "Incluye contenido nuevo"
 
     public static let emptyScope = "Sin acceso a documentos. Las copias locales se conservan."
+    /// «Guardar sin sincronizar» with nothing granted yet (a new pair): the other device may still wait for this one to
+    /// choose, and only its user can choose from there instead.
+    public static func emptyScopeNewPair(_ name: String) -> String {
+        "No se sincroniza nada con \(name). Si preferís elegir desde \(name), tocá «\(chooseHere)» allí."
+    }
     public static let noAccess = "Sin acceso a documentos"
     public static let individualScope = "Selección individual"
     public static let completed = "Sincronización completada."

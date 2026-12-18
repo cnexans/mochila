@@ -106,10 +106,13 @@ public struct SyncDeviceSummary: Equatable, Sendable, Identifiable {
     public var proposed: [SyncSelectionItem]
     /// The documents of the active grant this device holds, each with whether it waits for the next encounter.
     public var synchronized: [SyncDocumentLine]
+    /// `.awaitingApproval` because this device approved the peer's proposal after its round ended: nothing is asked
+    /// of either user, the next round applies it («Aprobado · se aplica al próximo encuentro con …»).
+    public var approvedHere: Bool
 
     public init(pin: SHA256Hex, name: String, platform: SyncPlatform, status: Status, lastContact: Date?,
                 documents: Int, scope: [SyncSelectionItem] = [], proposed: [SyncSelectionItem] = [],
-                synchronized: [SyncDocumentLine] = []) {
+                synchronized: [SyncDocumentLine] = [], approvedHere: Bool = false) {
         self.pin = pin
         self.name = name
         self.platform = platform
@@ -119,6 +122,7 @@ public struct SyncDeviceSummary: Equatable, Sendable, Identifiable {
         self.scope = scope
         self.proposed = proposed
         self.synchronized = synchronized
+        self.approvedHere = approvedHere
     }
 }
 

@@ -225,7 +225,11 @@ public final class SyncController: SyncService {
     public func networkChanged(available: Bool) { engine?.handle(.networkChanged(available: available)) }
 
     /// A local write settled (the host's store notification); the engine debounces a round.
-    public func localWrite() { engine?.handle(.durableWrite) }
+    public func localWrite() {
+        engine?.handle(.durableWrite)
+        // An open «Qué sincronizar» draft takes the roots that write created (fix round 3).
+        if state.proposals.contains(where: { !Self.isPeerProposal($0) }) { refresh() }
+    }
 
     // MARK: SyncService
 
@@ -357,6 +361,10 @@ public final class SyncController: SyncService {
             let names = SyncDisplayNames.names(peers)
             let roots = (try? adapter?.roots()) ?? []
             s.devices = peers.map { device($0, store: store, name: names[$0.pin], roots: roots) }
+            for i in s.proposals.indices where !Self.isPeerProposal(s.proposals[i]) {
+                let merged = Self.mergeRoots(s.proposals[i].outgoing, roots: roots)
+                if merged != s.proposals[i].outgoing { s.proposals[i].outgoing = merged }
+            }
             (s.reviews, s.trash, s.synced) = ledgers(store: store, peers: peers, names: names)
             s.outOfSelection = adapter.flatMap { try? SyncOutOfSelection.compute(store: store, adapter: $0) } ?? [:]
         } else {
@@ -377,7 +385,9 @@ public final class SyncController: SyncService {
         let documents = docs.count
         let roots = roots ?? ((try? adapter?.roots()) ?? [])
         let active = grant?.state == .active ? grant : nil
-        let pendingGrant = ((try? store.grants(peer: peer.pin)) ?? []).last { $0.state == .proposed }
+        let live = (try? store.grants(peer: peer.pin)) ?? []
+        let pendingGrant = live.last { $0.state == .proposed }
+        let approvedHere = live.contains { $0.state == .approvedLocally }
         let waitingDocs = active == nil ? [] : Self.pendingSet(docs, peer: peer.pin, store: store, adapter: adapter)
         let lines = docs.compactMap { doc -> SyncDocumentLine? in
             // Containers (folders, the library) are listed by the scope line, not as documents; a folder that is also a
@@ -419,7 +429,8 @@ public final class SyncController: SyncService {
         return SyncDeviceSummary(pin: peer.pin, name: name ?? peer.name, platform: peer.platform, status: status,
                                  lastContact: peer.lastContact, documents: documents,
                                  scope: scopeItems(active.map { $0.outgoing + $0.incoming } ?? [], roots: roots),
-                                 proposed: scopeItems(pendingGrant?.outgoing ?? [], roots: roots), synchronized: lines)
+                                 proposed: scopeItems(pendingGrant?.outgoing ?? [], roots: roots), synchronized: lines,
+                                 approvedHere: approvedHere)
     }
 
     /// Granted roots as selection items, named and typed from the local tree when present.
@@ -919,6 +930,39 @@ public final class SyncController: SyncService {
         return (local, remote)
     }
 
+    /// The peer's proposal awaiting this user's answer (read-only), as opposed to this device's own draft.
+    static func isPeerProposal(_ p: SyncProposalState) -> Bool { p.approvedRemotely && !p.approvedLocally }
+
+    /// A selection action that changed nothing, with why (diagnostics only; the screen shows the state that refused it).
+    private func selectionRefused(_ peer: SHA256Hex, _ reason: String) {
+        dependencies.diagnostics.record("selection", [("peer", .peer(peer)), ("refused", .code(reason))])
+    }
+
+    /// An open draft is not a snapshot: folders and documents created while it is open (the agent CLI, MCP, another
+    /// window) join it, unticked unless a ticked folder covers them, and deleted ones leave it; the user's ticks stay.
+    static func mergeRoots(_ draft: [SyncSelectionItem], roots: [SyncRoot]) -> [SyncSelectionItem] {
+        guard !roots.isEmpty else { return draft }
+        let byID = Dictionary(draft.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+        let parents = Dictionary(roots.map { ($0.id, $0.parent) }, uniquingKeysWith: { a, _ in a })
+        func covered(_ id: WireUUID) -> Bool {
+            var next = parents[id] ?? nil
+            var seen = Set<WireUUID>()
+            while let n = next, seen.insert(n).inserted {
+                if let d = byID[n] { return d.selected }
+                next = parents[n] ?? nil
+            }
+            return false
+        }
+        return roots.map { r in
+            if var d = byID[r.id] {
+                (d.title, d.parent, d.bytes) = (r.title, r.parent, r.bytes)
+                return d
+            }
+            return SyncSelectionItem(id: r.id, kind: r.kind, title: r.title, parent: r.parent, bytes: r.bytes,
+                                     selected: covered(r.id))
+        }
+    }
+
     private func setProposal(_ p: SyncProposalState) {
         var p = p
         (p.local, p.remote) = capacity(p)
@@ -926,7 +970,9 @@ public final class SyncController: SyncService {
     }
 
     private func edit(peer: SHA256Hex) {
-        guard decisions[peer] == nil, offers[peer] == nil, let store, let peerRow = try? store.peer(pin: peer) else { return }
+        // The peer's proposal on screen is answered first («Aprobar» / «Rechazar»); a draft already open is kept.
+        guard decisions[peer] == nil, offers[peer] == nil else { return selectionRefused(peer, "peerProposal") }
+        guard let store, let peerRow = try? store.peer(pin: peer) else { return selectionRefused(peer, "unknownPeer") }
         // «Elegir desde este dispositivo»: the user stops waiting and proposes from here (concurrent proposals are
         // serialized by the lower pin).
         if state.awaitingProposal.remove(peer) != nil { updateAwaitingRounds() }
@@ -944,8 +990,11 @@ public final class SyncController: SyncService {
     }
 
     private func toggle(peer: SHA256Hex, item: WireUUID, incoming: Bool) {
-        // A proposal from the peer is approved or declined as a whole (both screens confirm the exact selection).
-        guard decisions[peer] == nil, offers[peer] == nil, var p = state.proposals.first(where: { $0.peer == peer }) else { return }
+        // A proposal from the peer is approved or declined as a whole (both screens confirm the exact selection); this
+        // device's own draft always takes the tick, whatever round runs meanwhile (fix round 3: a tick was dropped
+        // silently while a round triggered by a write was in flight).
+        guard var p = state.proposals.first(where: { $0.peer == peer }) else { return selectionRefused(peer, "noDraft") }
+        guard !Self.isPeerProposal(p) else { return selectionRefused(peer, "peerProposal") }
         if incoming {
             if let i = p.incoming.firstIndex(where: { $0.id == item }) { p.incoming[i].selected.toggle() }
         } else if let i = p.outgoing.firstIndex(where: { $0.id == item }) {
@@ -1240,9 +1289,6 @@ public final class SyncController: SyncService {
     func decide(_ proposal: SyncScopeProposal) async -> Bool {
         guard let store, let peer = try? store.peer(pin: proposal.peer) else { return false }
         if declined.contains(proposal.epoch) { return false }
-        decisions.removeValue(forKey: proposal.peer)?.resume(returning: false)
-        offers[proposal.peer] = proposal
-        if state.awaitingProposal.remove(proposal.peer) != nil { updateAwaitingRounds() }
         let item = { (e: SyncMessage.RootEntry) in
             // ROOTS discloses each root's size, so this device checks its own space before approving (PRD «Before the
             // first transfer»): a download that does not fit keeps «Sin espacio» and cannot be approved.
@@ -1251,6 +1297,11 @@ public final class SyncController: SyncService {
         let localRoots = (try? adapter?.roots()) ?? []
         // The engine already rejects a kind that differs from the local root (PROTOCOL); never show one either.
         guard let incoming = Self.incomingItems(proposal.incoming, local: localRoots) else { return false }
+        // Only a proposal that is shown is parked in `offers` (fix round 3: one that could not be shown stayed there,
+        // and every tick and «Editar» of the draft on screen was refused).
+        decisions.removeValue(forKey: proposal.peer)?.resume(returning: false)
+        offers[proposal.peer] = proposal
+        if state.awaitingProposal.remove(proposal.peer) != nil { updateAwaitingRounds() }
         // PRD «Existing libraries»: preview look-alikes before linking; they stay separate unless the user links them.
         let duplicates = SyncDuplicates.suspected(local: localRoots, remote: proposal.incoming)
         setProposal(SyncProposalState(peer: proposal.peer, peerName: peer.name, outgoing: proposal.outgoing.map(item),

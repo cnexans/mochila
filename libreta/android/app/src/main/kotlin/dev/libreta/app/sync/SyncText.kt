@@ -34,12 +34,39 @@ object SyncText {
 
     /** Pairing states, Apple's words: the code comparison and the wait for the other device's confirmation. */
     fun pairTitle(peerName: String?) = peerName?.let { "Vincular $it" } ?: PAIR
+
+    /** A pairing that still needs this screen (a QR on show, a connection, a code or an approval to answer). */
+    fun pairingInProgress(p: dev.mochila.sync.SyncPairingState) = when (p) {
+        dev.mochila.sync.SyncPairingState.Idle, is dev.mochila.sync.SyncPairingState.Paired, is dev.mochila.sync.SyncPairingState.Failed -> false
+        else -> true
+    }
+
+    /** The pairing screen's title per state, Apple's SyncScreen titles (ui/README.md «Textos comunes»). */
+    fun pairingTitle(p: dev.mochila.sync.SyncPairingState, scanning: Boolean): String = when (p) {
+        is dev.mochila.sync.SyncPairingState.ShowingQr -> SHOW_QR_TITLE
+        dev.mochila.sync.SyncPairingState.Scanning -> SCAN_QR
+        is dev.mochila.sync.SyncPairingState.ApprovingPeer -> "¿Vincular ${p.peerName}?"
+        is dev.mochila.sync.SyncPairingState.ComparingCode -> pairTitle(p.peerName)
+        is dev.mochila.sync.SyncPairingState.AwaitingPeer -> pairTitle(p.peerName)
+        else -> if (scanning) SCAN_QR else PAIR
+    }
+    const val SHOW_QR_TITLE = "Escaneá este código"
+
+    /** «iPad quiere vincularse…»; the platform is named only when the device's name does not already say it. */
+    fun pairingRequest(peerName: String, platform: String) =
+        (if (peerName.equals(platform, ignoreCase = true)) peerName else "$peerName ($platform)") +
+            " quiere vincularse con este dispositivo. Aprobalo solo si es tuyo y lo tenés delante."
+
+    /** Under the QR: a Mac has no camera, so a QR shown for a Mac is a dead end without this. */
+    const val QR_FOR_MAC = "Si el otro dispositivo es una Mac, mostrá el código en la Mac o usá «Comparar código de verificación»."
     const val CODES_MATCH = "Comprobá que los códigos coincidan en ambos dispositivos."
     fun awaitingPeer(peerName: String) = "Esperando la confirmación en $peerName…"
 
-    /** This device approved and waits for the peer (Apple: «Confirmar en iPad» and its notice). */
-    fun selectionTitle(p: SyncProposalState) = if (waitingRemote(p)) "Confirmar en ${p.peerName}" else "Qué sincronizar"
-    fun waitingRemoteNotice(peerName: String) = "Esperando la aprobación en $peerName. Abrí $APP en $peerName y aprobá la misma selección."
+    /** This device already approved the peer's proposal and waits for a round (Apple: the same title and notice). */
+    fun selectionTitle(@Suppress("UNUSED_PARAMETER") p: SyncProposalState) = "Qué sincronizar"
+    fun waitingRemoteNotice(peerName: String) = "Ya aprobaste esta selección. Se aplica al próximo encuentro con $peerName."
+    fun approvedHereTitle(name: String) = "Aprobado · se aplica al próximo encuentro con $name"
+    const val APPROVED_HERE_DETAIL = "Se aplica cuando ambas apps estén abiertas en la misma red."
     const val PAIR_BODY = "Abrí «$TITLE → $PAIR» en $APP en el otro dispositivo. Conectá ambos a la misma red o al punto de acceso de tu teléfono."
 
     /** Pairing words shared with Apple's SyncScreen (ui/README.md «Textos comunes»: same words on both platforms). */
@@ -100,7 +127,7 @@ object SyncText {
     fun statusDetail(d: SyncDeviceSummary, nowMillis: Long): String = when (val s = d.status) {
         is SyncDeviceSummary.Status.Syncing -> "Mantené ambas apps abiertas."
         SyncDeviceSummary.Status.NoSelection -> "Elegí contenido para empezar."
-        SyncDeviceSummary.Status.AwaitingApproval -> "Abrí la app en ${d.name} y aprobá la selección."
+        SyncDeviceSummary.Status.AwaitingApproval -> if (d.approvedHere) APPROVED_HERE_DETAIL else "Abrí la app en ${d.name} y aprobá la selección."
         is SyncDeviceSummary.Status.Pending ->
             if (s.documents == 1) "${documents(1)} espera el próximo encuentro." else "${documents(s.documents)} esperan el próximo encuentro."
         is SyncDeviceSummary.Status.Error -> s.error.message
@@ -109,12 +136,17 @@ object SyncText {
 
     /** The heading of a device's page (prototype «overview»). */
     fun headline(d: SyncDeviceSummary, paused: Boolean): String = when (d.status) {
-        SyncDeviceSummary.Status.UpToDate -> if (paused) "Sincronización en pausa" else "Al día con ${d.name}"
+        // An open «Revisar versiones» waits on this user: the pair is not current until they decide (Apple twin).
+        SyncDeviceSummary.Status.UpToDate -> when {
+            paused -> "Sincronización en pausa"
+            d.synchronized.any { it.inReview } -> "Revisar versiones con ${d.name}"
+            else -> "Al día con ${d.name}"
+        }
         is SyncDeviceSummary.Status.Syncing -> "Sincronizando…"
         // As the prototype and Apple: pending changes win over the pause in the title.
         is SyncDeviceSummary.Status.Pending -> "Cambios pendientes"
         SyncDeviceSummary.Status.Unreachable -> "${d.name} está sin conexión"
-        SyncDeviceSummary.Status.AwaitingApproval -> "Confirmar en ${d.name}"
+        SyncDeviceSummary.Status.AwaitingApproval -> if (d.approvedHere) approvedHereTitle(d.name) else "Confirmar en ${d.name}"
         SyncDeviceSummary.Status.NoSelection -> "${d.name} vinculado"
         // Same as Apple's SyncText.statusTitle: only a type the app cannot read asks for an update.
         is SyncDeviceSummary.Status.Error ->
@@ -169,6 +201,8 @@ object SyncText {
 
     const val NO_ACCESS = "Sin acceso a documentos"
     const val EMPTY_SCOPE = "Sin acceso a documentos. Las copias locales se conservan."
+    /** «Guardar sin sincronizar» with nothing granted yet (a new pair): the other device may still wait for this one. */
+    fun emptyScopeNewPair(name: String) = "No se sincroniza nada con $name. Si preferís elegir desde $name, tocá «Elegir desde este dispositivo» allí."
     const val COMPLETED = "Sincronización completada."
 
     /** «Contenido sincronizado» as the prototype names it: «Toda la biblioteca», the one folder, «Selección individual». */
@@ -219,7 +253,7 @@ object SyncText {
     /** The scanner fallback; code pairing is offered only while it is enabled. */
     fun scannerUnavailable(codePairing: Boolean) =
         "Este dispositivo no puede escanear códigos QR. Mostrá el código QR en este dispositivo y escanealo desde el otro" +
-            (if (codePairing) ", o usá «$COMPARE_CODE»." else ".")
+            (if (codePairing) ", o usá «Comparar código de verificación»." else ".")
 
     fun percent(bytes: Long, of: Long): Int = if (of <= 0) 0 else ((bytes * 100) / of).toInt().coerceIn(0, 100)
 

@@ -287,7 +287,7 @@ class SyncController(
             SyncServiceAction.CancelPairing -> cancelPairing()
             is SyncServiceAction.ToggleSelection -> synchronized(lock) {
                 // A proposal from the peer is approved or rejected as a whole: only this device's drafts change.
-                val p = drafts[action.peer] ?: return@synchronized
+                val p = drafts[action.peer] ?: return@synchronized selectionRefused(action.peer, if (action.peer in offers) "peerProposal" else "noDraft")
                 fun flip(items: List<SyncSelectionItem>) = items.map { if (it.id == action.item) it.copy(selected = !it.selected) else it }
                 drafts[action.peer] = withCapacity(if (action.incoming) p.copy(incoming = flip(p.incoming)) else p.copy(outgoing = flip(p.outgoing)))
             }
@@ -295,8 +295,17 @@ class SyncController(
             is SyncServiceAction.CancelSelection -> reject(action.peer)
             is SyncServiceAction.EditSelection -> {
                 val r = running ?: return
-                if (synchronized(lock) { action.peer in offers }) return
-                val draft = draft(r, action.peer) ?: return
+                // The peer's proposal on screen is answered first («Aprobar» / «Rechazar»).
+                if (synchronized(lock) { action.peer in offers }) return selectionRefused(action.peer, "peerProposal")
+                // A read that fails while a round writes (fix round 3: a new root's mapping raced the round) is tried
+                // again once; a second failure names its cause in diagnostics and asks to try again, never «La
+                // sincronización se interrumpió», which is about transfers.
+                val draft = runCatching { draft(r, action.peer) }.recoverCatching { delay(200); draft(r, action.peer) }
+                    .getOrElse { e ->
+                        selectionRefused(action.peer, e::class.simpleName ?: "error")
+                        addError(SyncUserError(code = SyncUserError.Code.TRANSFER_FAILED, peer = action.peer, message = SELECTION_FAILED))
+                        return
+                    } ?: return selectionRefused(action.peer, "unknownPeer")
                 // «Elegir desde este dispositivo»: the user stops waiting and proposes from here (concurrent proposals
                 // are serialized by the lower pin).
                 synchronized(lock) {
@@ -429,6 +438,8 @@ class SyncController(
             if (now != last) {
                 last = now
                 r.engine.handle(SyncLifecycleEvent.DurableWrite)
+                // An open «Qué sincronizar» draft takes the roots that write created.
+                if (synchronized(lock) { drafts.isNotEmpty() }) refresh()
             }
         }
     }
@@ -889,7 +900,10 @@ class SyncController(
                 runCatching { r.adapter.title(root.id) }.getOrNull() ?: "Documento", null, 0, true,
             )
         }
-        return withCapacity(SyncProposalState(peer, p.name, outgoing, incoming, null, null, approvedLocally = false, approvedRemotely = false))
+        // A draft over a proposal this device already approved (it waits for a round) cannot be saved again on top of
+        // it: the screen says it is approved and disables «Guardar» (Swift twin).
+        val approved = grant?.state == SyncGrantState.APPROVED_LOCALLY
+        return withCapacity(SyncProposalState(peer, p.name, outgoing, incoming, null, null, approvedLocally = approved, approvedRemotely = false))
     }
 
     /** The peer's proposal awaiting this user's decision: what it offers comes in, the active outgoing stays. */
@@ -1064,6 +1078,11 @@ class SyncController(
 
     private fun addError(e: SyncUserError) = synchronized(lock) { errors += e }
 
+    /** A selection action that changed nothing, with why (diagnostics only; the screen shows the state that refused it). */
+    private fun selectionRefused(peer: Sha256Hex, reason: String) {
+        env.diagnostics.record("selection", "peer" to SyncDiagnosticValue.Peer(peer), "refused" to SyncDiagnosticValue.Code(reason))
+    }
+
     /** Rebuilds [state] from the store and the transient round, pairing and selection state. */
     fun refresh() {
         val r = running
@@ -1071,6 +1090,11 @@ class SyncController(
         val paused = env.settings.paused()
         val stored = if (r != null && consent) runCatching { snapshot(r) }.getOrNull() else null
         synchronized(lock) {
+            // An open draft is not a snapshot: roots created while it is open join it and the user's ticks stay.
+            if (stored != null) for ((peer, d) in drafts.entries.toList()) {
+                val merged = mergeRoots(d.outgoing, stored.roots)
+                if (merged != d.outgoing) drafts[peer] = d.copy(outgoing = merged)
+            }
             val proposals = drafts.values.toList() + offers.values.mapNotNull { proposalFor(it) }
             flow.value = SyncServiceState(
                 consent = if (consent) SyncConsentState.ON else SyncConsentState.OFF,
@@ -1099,6 +1123,7 @@ class SyncController(
         val trash: List<SyncTrashItem>,
         val synced: Set<WireUuid>,
         val outOfSelection: Map<WireUuid, Sha256Hex>,
+        val roots: List<SyncRoot>,
     )
 
     /** The running adapter once consent is on (null before): apps map their local IDs through it, e.g. Lienzo's wireId. */
@@ -1155,6 +1180,7 @@ class SyncController(
                 scope = scopeItems(active?.let { it.outgoing + it.incoming } ?: emptyList()),
                 proposed = scopeItems(grants.lastOrNull { it.state == SyncGrantState.PROPOSED }?.outgoing ?: emptyList()),
                 synchronized = lines,
+                approvedHere = grants.any { it.state == SyncGrantState.APPROVED_LOCALLY },
             )
         }
         val reviews = r.store.reviews().filter { it.state != SyncReviewRecord.State.RESOLVED }.map { v ->
@@ -1174,10 +1200,37 @@ class SyncController(
             SyncTrashItem(m.doc, r.adapter.title(m.doc) ?: "Documento", author?.let { authors[it] }, m.receivedAtMillis, m.expiresAtMillis, m.affected.size)
         }
         val outOfSelection = runCatching { SyncOutOfSelection.compute(r.store, r.adapter) }.getOrDefault(emptyMap())
-        return Snapshot(devices, reviews, trash, synced, outOfSelection)
+        return Snapshot(devices, reviews, trash, synced, outOfSelection, roots)
     }
 
     companion object {
+        /** Shown when «Editar» could not read the library (a second attempt failed too). */
+        const val SELECTION_FAILED = "No se pudo abrir «Qué sincronizar». Probá de nuevo."
+
+        /**
+         * Merges the library's current roots into an open draft: new ones join unticked unless a ticked folder covers
+         * them, deleted ones leave, the user's ticks stay. An empty read (a failure) keeps the draft. Swift twin:
+         * SyncController.mergeRoots.
+         */
+        fun mergeRoots(draft: List<SyncSelectionItem>, roots: List<SyncRoot>): List<SyncSelectionItem> {
+            if (roots.isEmpty()) return draft
+            val byId = draft.associateBy { it.id }
+            val parents = roots.associate { it.id to it.parent }
+            fun covered(id: WireUuid): Boolean {
+                var next = parents[id]
+                val seen = HashSet<WireUuid>()
+                while (next != null && seen.add(next)) {
+                    byId[next]?.let { return it.selected }
+                    next = parents[next]
+                }
+                return false
+            }
+            return roots.map { r ->
+                byId[r.id]?.copy(title = r.title, parent = r.parent, bytes = r.bytes)
+                    ?: SyncSelectionItem(r.id, r.kind, r.title, r.parent, r.bytes, covered(r.id))
+            }
+        }
+
         const val ALSO_HERE = "también en este dispositivo: se sincroniza en ambos sentidos"
 
         /** The path an adapter's `restore` throws (INVALID_OBJECT) when the document is no longer held here. */

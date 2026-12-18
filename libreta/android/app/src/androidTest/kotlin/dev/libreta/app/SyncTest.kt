@@ -12,6 +12,7 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -94,7 +95,6 @@ class SyncTest {
         compose.onNodeWithTag("sync.sas").assertTextContains("482 913")
         click("sync.sas.reject")
         compose.onNodeWithTag("sync.pair.failed").assertIsDisplayed()
-        click("sync.pair.restart")
         click("sync.pair.code")
         click("sync.sas.accept")
         // As Apple: a confirmed pairing moves on to «Qué sincronizar» by itself (fix round 2).
@@ -215,9 +215,23 @@ class SyncTest {
         assertTrue(fake.state.value.reviews.isEmpty())
     }
 
+    /** Fix round 3: the app bar names the screen, and the Papelera is not repeated under one device. */
+    @Test
+    fun theDevicesListLeavesItsTitleToTheAppBar() {
+        show(Scenario.TRASH, SyncRoute.Devices)
+        assertTrue(compose.onAllNodesWithText("Mis dispositivos").fetchSemanticsNodes().isEmpty())
+    }
+
+    @Test
+    fun noPapeleraUnderADevice() {
+        show(Scenario.TRASH, SyncRoute.Device(FakeSyncService.IPAD))
+        assertTrue(compose.onAllNodesWithTag("sync.restore").fetchSemanticsNodes().isEmpty())
+    }
+
     @Test
     fun syncedDeletionsRestore() {
-        val fake = show(Scenario.TRASH, SyncRoute.Device(FakeSyncService.IPAD))
+        // The synchronized Papelera is on the devices list, not under one device (fix round 3).
+        val fake = show(Scenario.TRASH, SyncRoute.Devices)
         compose.onNodeWithText("Eliminado en iPad · Quedan 29 días").performScrollTo().assertIsDisplayed()
         click("sync.restore")
         compose.waitForIdle()

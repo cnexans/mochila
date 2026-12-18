@@ -116,6 +116,14 @@ class SyncTextTest {
         assertEquals("Revisá iPad", SyncText.headline(err(dev.mochila.sync.SyncUserError.Code.NO_SPACE), false))
         assertEquals("Actualización necesaria", SyncText.headline(err(dev.mochila.sync.SyncUserError.Code.UNSUPPORTED_TYPE), false))
         assertEquals("Confirmar en iPad", SyncText.headline(base.copy(status = SyncDeviceSummary.Status.AwaitingApproval), false))
+        // Fix round 3: this device approved the peer's proposal after its round ended; only a round is missing.
+        val approved = base.copy(status = SyncDeviceSummary.Status.AwaitingApproval, approvedHere = true)
+        assertEquals("Aprobado · se aplica al próximo encuentro con iPad", SyncText.headline(approved, false))
+        assertEquals("Se aplica cuando ambas apps estén abiertas en la misma red.", SyncText.statusDetail(approved, 0))
+        // An open «Revisar versiones» is not «Al día».
+        val line = dev.mochila.sync.SyncDocumentLine(dev.mochila.sync.WireUuid.random(), "E2E Conflicto", false, inReview = true)
+        assertEquals("Revisar versiones con iPad", SyncText.headline(base.copy(synchronized = listOf(line)), false))
+        assertEquals("Al día con iPad", SyncText.headline(base.copy(synchronized = listOf(line.copy(inReview = false))), false))
     }
 
     @Test
@@ -183,11 +191,35 @@ class SyncTextTest {
     fun sameWordsAsAppleForConsentPairingAndNarrowing() {
         assertEquals("Lienzo puede sincronizar tu biblioteca con tus otros dispositivos en la misma red local o en el punto de acceso de tu teléfono. Sin cuentas ni nube.", SyncText.CONSENT_BODY)
         assertEquals("Esperando la confirmación en iPad…", SyncText.awaitingPeer("iPad"))
-        assertEquals("Esperando la aprobación en iPad. Abrí Lienzo en iPad y aprobá la misma selección.", SyncText.waitingRemoteNotice("iPad"))
+        assertEquals("Ya aprobaste esta selección. Se aplica al próximo encuentro con iPad.", SyncText.waitingRemoteNotice("iPad"))
         val p = state(Scenario.PROPOSAL_READY).proposals.single()
         assertEquals("Guardar", SyncText.approveLabel(p, (p.incoming + p.outgoing).map { it.id }.toSet()))
         assertEquals("Revisar acceso", SyncText.approveLabel(p, emptySet()))
         assertEquals("Libres 20,5 GB", "Libres " + SyncText.freeFigure(20_587))
         assertEquals("Biblioteca local de este dispositivo\nVinculá un dispositivo para sincronizar", SyncText.footer(state(Scenario.NO_DEVICES)))
     }
+
+    /** Fix round 3: Apple's pairing titles, the platform named once, a way out of a QR shown for a Mac. */
+    @Test
+    fun pairingUsesAppleTitlesAndNamesThePlatformOnce() {
+        assertEquals("Vincular dispositivo", SyncText.pairingTitle(dev.mochila.sync.SyncPairingState.Idle, scanning = false))
+        assertEquals("Escanear código QR", SyncText.pairingTitle(dev.mochila.sync.SyncPairingState.Idle, scanning = true))
+        assertEquals("Escaneá este código", SyncText.pairingTitle(dev.mochila.sync.SyncPairingState.ShowingQr("x", 0), scanning = false))
+        assertEquals("¿Vincular iPad?", SyncText.pairingTitle(dev.mochila.sync.SyncPairingState.ApprovingPeer("iPad", dev.mochila.sync.SyncPlatform.IPAD), scanning = false))
+        assertEquals("iPad quiere vincularse con este dispositivo. Aprobalo solo si es tuyo y lo tenés delante.", SyncText.pairingRequest("iPad", "iPad"))
+        assertEquals("Mi Mac (Mac) quiere vincularse con este dispositivo. Aprobalo solo si es tuyo y lo tenés delante.", SyncText.pairingRequest("Mi Mac", "Mac"))
+        assertEquals("Si el otro dispositivo es una Mac, mostrá el código en la Mac o usá «Comparar código de verificación».", SyncText.QR_FOR_MAC)
+        assertTrue(SyncText.pairingInProgress(dev.mochila.sync.SyncPairingState.ApprovingPeer("iPad", dev.mochila.sync.SyncPlatform.IPAD)))
+        assertFalse(SyncText.pairingInProgress(dev.mochila.sync.SyncPairingState.Idle))
+    }
+
+    /** Fix round 3: saving nothing for a new pair says the other device can choose instead (Apple twin). */
+    @Test
+    fun anEmptyFirstSelectionPointsToTheOtherDevice() {
+        assertEquals(
+            "No se sincroniza nada con iPad. Si preferís elegir desde iPad, tocá «Elegir desde este dispositivo» allí.",
+            SyncText.emptyScopeNewPair("iPad"),
+        )
+    }
 }
+
