@@ -139,6 +139,9 @@ property `mochila.sync.e2e`, set by the step test before the activity starts).
   the item an earlier build stored makes SecurityAgent ask «… quiere usar información confidencial…», a modal prompt
   that blocks the app's main thread (the step times out at «enable»). A throwaway library also gets a fresh identity.
 - **Free space**: `--free-mb N` sets `MOCHILA_SYNC_FREE_MB` / `mochila.sync.freeMB`.
+- **Device name** (Mac side): `MOCHILA_SYNC_DEVICE_NAME=Mac de prueba` replaces the computer name the Mac app gives its
+  peers, so the iPad and Android screenshots («Al día con …», device rows, the review subtitle) never show this Mac's
+  name; the simulators and emulators already use generic names.
 - **Identity across a restart** (Apple sides): `MOCHILA_SYNC_KEY_DIR` names a folder next to the throwaway library
   where the app keeps its sync key, so the offline-conflict restart keeps the pairing (a UI-test launch otherwise
   keeps the key in memory and comes back as a device with a changed key).

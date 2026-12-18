@@ -11,6 +11,8 @@ import MochilaSyncNet
 ///   emulator behind NAT), remembered for every trusted peer;
 /// - `MOCHILA_SYNC_PORT=<n>`: a fixed listener port, so the harness can forward it;
 /// - `MOCHILA_SYNC_FREE_MB=<n>`: the free space this device reports (the screens read the same variable);
+/// - `MOCHILA_SYNC_DEVICE_NAME=<name>`: the name this device gives its peers instead of the computer name (the
+///   harness uses «Mac de prueba», so peer screenshots and logs never carry the real Mac's name);
 /// - `MOCHILA_SYNC_DIAGNOSTICS=<file>`: append the redacted diagnostics lines to this file;
 /// - `MOCHILA_SYNC_KEY_DIR=<dir>`: keep the device identity in this folder instead of memory, so the app restarted by
 ///   the harness (the offline-conflict restart) keeps its pairing; without it a UI-test launch gets a new key and the
@@ -42,6 +44,7 @@ enum SyncE2EHooks {
            let port = UInt16(text[text.index(after: colon)...]) {
             deps.peerEndpoint = SyncEndpoint(host: String(text[..<colon]), port: port)
         }
+        if let name = env["MOCHILA_SYNC_DEVICE_NAME"], !name.isEmpty { deps.deviceName = name }
         if let mb = env["MOCHILA_SYNC_FREE_MB"].flatMap(Int.init) {
             deps.freeSpace = SyncFreeSpaceOverride(base: deps.freeSpace, override: mb * 1_000_000)
         }

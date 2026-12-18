@@ -241,6 +241,11 @@ def host_names() -> list[str]:
     return out
 
 
+# The name the e2e Mac app gives its peers (Debug hook MOCHILA_SYNC_DEVICE_NAME): artifacts are kept next to the docs
+# of a public repository, so the iPad and Android screenshots must not show this Mac's computer name.
+E2E_MAC_NAME = "Mac de prueba"
+
+
 def redact_names(text: str) -> str:
     for name in sorted(_NAMES, key=len, reverse=True):
         text = text.replace(name, "<device>")
@@ -2678,6 +2683,8 @@ class Runner:
                         env["peerEndpoint"] = format_endpoint(*dial)
                 if self.args.free_mb:
                     env["freeMB"] = self.args.free_mb
+                if platform_of(side.role) == "mac":  # the peer's screens and logs show this, never the real computer name
+                    env["deviceName"] = E2E_MAC_NAME
                 started.append(side)  # before start: an interrupt during start still kills its driver
                 side.start(env)
             scenario(ctx)

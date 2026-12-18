@@ -1077,6 +1077,26 @@ class FakeScenarioTests(unittest.TestCase):
         self.assertEqual(checks["ipad-ipad/ab revoked by B: B unchanged after A edits"], "pass")
         shutil.rmtree(art)
 
+    def test_the_mac_side_gets_a_fake_device_name(self):
+        """Peers show and log the Mac's device name; the harness passes «Mac de prueba» (MOCHILA_SYNC_DEVICE_NAME) so
+        no artifact carries the real computer name. Other sides keep their own generic names."""
+        seen = {}
+        original = o.FakeSide.start
+
+        def start(side, config):
+            seen[side.role] = dict(config)
+            original(side, config)
+
+        o.FakeSide.start = start
+        try:
+            code, out, art = run("--app", "lienzo", "--pairs", "mac-android", "--directions", "ab")
+        finally:
+            o.FakeSide.start = original
+        self.assertEqual(code, 0, out)
+        self.assertEqual(seen["mac"].get("deviceName"), "Mac de prueba")
+        self.assertNotIn("deviceName", seen["android"])
+        shutil.rmtree(art)
+
     def test_the_summary_is_written_after_every_pair_and_marks_an_aborted_run(self):
         original = o.scenario
         seen = []

@@ -16,7 +16,8 @@ import UIKit
 ///
 /// Test-environment substitutes (Debug builds, `MOCHILA_SYNC_E2E=1`, never product behavior): the QR payload is read
 /// from the QR's accessibility value and a scanned payload is typed into `sync.e2e.qrInput`; the controller reads
-/// `MOCHILA_SYNC_PORT`, `MOCHILA_SYNC_ENDPOINT`, `MOCHILA_SYNC_FREE_MB` and `MOCHILA_SYNC_DIAGNOSTICS`.
+/// `MOCHILA_SYNC_PORT`, `MOCHILA_SYNC_ENDPOINT`, `MOCHILA_SYNC_FREE_MB`, `MOCHILA_SYNC_DEVICE_NAME` and
+/// `MOCHILA_SYNC_DIAGNOSTICS`.
 @MainActor
 final class SyncE2ESession {
     struct Failure: Error, CustomStringConvertible {
@@ -59,7 +60,7 @@ final class SyncE2ESession {
         env[homeKey] = setting("home")
         env["MOCHILA_SYNC_E2E"] = "1"
         let hooks = ["port": "MOCHILA_SYNC_PORT", "endpoint": "MOCHILA_SYNC_ENDPOINT", "peerEndpoint": "MOCHILA_SYNC_PEER_ENDPOINT",
-                     "freeMB": "MOCHILA_SYNC_FREE_MB",
+                     "freeMB": "MOCHILA_SYNC_FREE_MB", "deviceName": "MOCHILA_SYNC_DEVICE_NAME",
                      "diagnostics": "MOCHILA_SYNC_DIAGNOSTICS"]
         for (key, name) in hooks { if let v = setting(key) { env[name] = v } }
         // The identity outlives a relaunch (the offline-conflict restart), as the Keychain does for a real app.

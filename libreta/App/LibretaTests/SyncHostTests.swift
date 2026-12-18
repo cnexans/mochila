@@ -52,7 +52,7 @@ final class SyncHostTests: XCTestCase {
     func testE2EHooksOnlyUnderTheFlag() throws {
         let library = try TempLibrary()
         let env = ["MOCHILA_SYNC_PORT": "5599", "MOCHILA_SYNC_ENDPOINT": "10.0.2.2:6000", "MOCHILA_SYNC_FREE_MB": "60",
-                   "MOCHILA_SYNC_PEER_ENDPOINT": "127.0.0.1:6001"]
+                   "MOCHILA_SYNC_PEER_ENDPOINT": "127.0.0.1:6001", "MOCHILA_SYNC_DEVICE_NAME": "Mac de prueba"]
         let off = SyncAppHost.dependencies(environment: env, store: library.store, probe: SyncEditorProbe(),
                                            deviceName: "Mac", platform: .mac)
         XCTAssertEqual(off.lifecycle.listenPort, 0)
@@ -65,6 +65,8 @@ final class SyncHostTests: XCTestCase {
         XCTAssertEqual(deps.qrEndpoint(1), SyncEndpoint(host: "10.0.2.2", port: 6000))
         XCTAssertEqual(deps.peerEndpoint, SyncEndpoint(host: "127.0.0.1", port: 6001))
         XCTAssertEqual(try deps.freeSpace.freeBytes(), 60_000_000)
+        XCTAssertEqual(deps.deviceName, "Mac de prueba", "the harness never shows peers the real computer name")
+        XCTAssertEqual(off.deviceName, "Mac")
         // The identity is a file of the library, not the login keychain (no SecurityAgent prompt after a rebuild).
         XCTAssertTrue((off.identity as? SyncKeyStorageIdentityProvider)?.storage is SyncKeychainKeyStorage)
         let file = try XCTUnwrap((deps.identity as? SyncKeyStorageIdentityProvider)?.storage as? SyncFileKeyStorage)
