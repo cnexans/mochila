@@ -92,11 +92,20 @@ class LibretaSyncExporter(
         return out
     }
 
-    /** The logical ID of a native row, allocated and mapped on first use. */
+    /**
+     * The logical ID of a native row, allocated and mapped on first use. A round and the UI («Qué sincronizar») can
+     * both meet a new folder or notebook at once: when another caller mapped it between the lookup and the insert, its
+     * mapping wins (fix round 3: the loser's MAPPING_CONFLICT failed «Editar» or the round).
+     */
     fun logical(kind: String, local: String): WireUuid {
         ids.logicalId(kind, local)?.let { return it }
         val l = allocator.allocate()
-        ids.map(kind, local, l)
+        try {
+            ids.map(kind, local, l)
+        } catch (e: Exception) {
+            ids.logicalId(kind, local)?.let { return it }
+            throw e
+        }
         return l
     }
 
