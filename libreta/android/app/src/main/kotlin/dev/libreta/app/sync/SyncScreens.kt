@@ -170,7 +170,7 @@ private fun Body(text: String, modifier: Modifier = Modifier) {
 
 @Composable
 private fun Consent(state: SyncServiceState, perform: (SyncServiceAction) -> Unit) {
-    Title(SyncText.TITLE)
+    // The app bar already reads «Mis dispositivos» (fix round 3: the page repeated it).
     Text(SyncText.CONSENT_BODY, style = MaterialTheme.typography.bodyMedium)
     Body(SyncText.CONSENT_DETAIL)
     if (state.consent == SyncConsentState.PERMISSION_DENIED) {
@@ -192,7 +192,7 @@ private fun Devices(service: SyncService, state: SyncServiceState, perform: (Syn
     var resolvedNotice by remember { mutableStateOf<String?>(null) }
     val reviewScope = rememberCoroutineScope()
     val now = nowMillis()
-    Title(SyncText.TITLE)
+    // The app bar already reads «Mis dispositivos» (fix round 3: the page repeated it).
     if (state.consent == SyncConsentState.PERMISSION_DENIED) {
         // Without the OS permission the devices and «Desactivar sincronización» stay reachable.
         Notice(SyncUserError.Code.PERMISSION_DENIED.defaultMessage, Modifier.testTag("sync.permissionDenied"))
@@ -328,7 +328,8 @@ private fun Device(
     if (status !is SyncDeviceSummary.Status.Syncing) AutoSyncRow(state.paused, perform)
     // Matched by pin: two devices can share a name.
     for (r in state.reviews.filter { r -> r.peer?.let { it == d.pin } ?: (r.peerName == d.name) }) ReviewCard(r, now) { c -> scope.launch { resolveReview(service, r, c)?.let { notice = it } } }
-    SyncTrashSection(service, nowMillis)
+    // The synchronized Papelera lists every device's deletions: it lives in the Papelera (Libreta) or on the devices
+    // list (Lienzo), as on Apple, never under one device without a header (fix round 3).
     notice?.let { Notice(it, Modifier.testTag("sync.notice")) }
     val retry = status is SyncDeviceSummary.Status.Unreachable ||
         (status is SyncDeviceSummary.Status.Error && status.error.code == SyncUserError.Code.UNSUPPORTED_TYPE)
