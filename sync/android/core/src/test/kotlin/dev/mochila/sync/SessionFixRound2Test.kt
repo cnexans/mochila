@@ -127,4 +127,21 @@ class SessionFixRound2Test {
         assertEquals(0L, b.stagedBytes())
         assertEquals(emptyList<SyncPendingTransfer>(), b.store.pendingTransfers(a.pin))
     }
+
+    @Test
+    fun replacingAPeersKeyDropsItsNonFinalReceiptsSoTheSamePlanIsDecidedAgain() {
+        a.trust(b)
+        val held = SyncIds.label("plan:held")
+        val done = SyncIds.label("plan:done")
+        val doc = SyncIds.label("doc:x")
+        val head = SyncIds.label("rev:x")
+        val hash = Sha256Hex.digest(byteArrayOf(1))
+        a.store.saveReceipt(SyncStoredReceipt(held, b.pin, doc, head, hash, SyncReceiptOutcome.Conflict(listOf(SyncIds.label("rev:mine"), head)), 0))
+        a.store.saveReceipt(SyncStoredReceipt(done, b.pin, doc, SyncIds.label("rev:y"), hash, SyncReceiptOutcome.Committed, 0))
+        val newPin = Sha256Hex.digest("b-new-key".toByteArray())
+        a.store.trust(SyncPeer(newPin, SyncIds.label("installation:b"), "b", SyncPlatform.MAC, 0))
+        assertNull("a conflict is not final: the plan is decided again", a.store.receipt(held))
+        assertEquals("committed stays final", SyncReceiptOutcome.Committed, a.store.receipt(done)?.outcome)
+        a.store.saveReceipt(SyncStoredReceipt(held, newPin, doc, head, hash, SyncReceiptOutcome.Committed, 0))
+    }
 }

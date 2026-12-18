@@ -134,6 +134,8 @@ class SqlSyncStore(override val sql: SyncSql) : SyncStore {
         sql.execute("DELETE FROM mochila_sync_pending WHERE peer = ?", p)
         sql.execute("DELETE FROM mochila_sync_acks WHERE peer = ?", p)
         sql.execute("DELETE FROM mochila_sync_scope_exits WHERE peer = ?", p)
+        // Non-final receipts are decided again when the plan returns under the new pin (Swift twin).
+        sql.execute("DELETE FROM mochila_sync_receipts WHERE peer = ? AND outcome IN ('conflict', 'rejected')", p)
     }
 
     override fun recordContact(pin: Sha256Hex, atMillis: Long) {

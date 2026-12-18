@@ -160,6 +160,10 @@ public final class SQLSyncStore: SyncStore {
         try sql.execute("DELETE FROM mochila_sync_pending WHERE peer = ?", p)
         try sql.execute("DELETE FROM mochila_sync_acks WHERE peer = ?", p)
         try sql.execute("DELETE FROM mochila_sync_scope_exits WHERE peer = ?", p)
+        // Non-final receipts (conflict, rejected) are decided again when the plan returns; the plan ID derives from
+        // the sender's installation, so after a key change the same plan arrives under the new pin and an old row
+        // would refuse it forever (INVALID_OBJECT). Committed and stored receipts stay final.
+        try sql.execute("DELETE FROM mochila_sync_receipts WHERE peer = ? AND outcome IN ('conflict', 'rejected')", p)
     }
 
     public func recordContact(pin: SHA256Hex, at: Date) throws {

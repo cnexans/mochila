@@ -134,3 +134,25 @@ extension SessionFixRound2Tests {
         XCTAssertEqual(try b.store.pendingTransfers(peer: a.pin), [])
     }
 }
+
+extension SessionFixRound2Tests {
+    // MARK: A key change keeps held plans retryable
+
+    func testReplacingAPeersKeyDropsItsNonFinalReceiptsSoTheSamePlanIsDecidedAgain() throws {
+        try a.trust(b)
+        let held = SyncIDs.label("plan:held"), done = SyncIDs.label("plan:done")
+        let doc = SyncIDs.label("doc:x"), head = SyncIDs.label("rev:x"), hash = SHA256Hex.digest(of: Data([1]))
+        try a.store.saveReceipt(SyncStoredReceipt(plan: held, peer: b.pin, doc: doc, head: head, manifestHash: hash,
+                                                  outcome: .conflict(heads: [SyncIDs.label("rev:mine"), head]), at: Date()))
+        try a.store.saveReceipt(SyncStoredReceipt(plan: done, peer: b.pin, doc: doc, head: SyncIDs.label("rev:y"), manifestHash: hash,
+                                                  outcome: .committed, at: Date()))
+        // B re-pairs with a new key (same installation): trust replaces the old pin.
+        let newPin = SHA256Hex.digest(of: Data("b-new-key".utf8))
+        try a.store.trust(SyncPeer(pin: newPin, installation: SyncIDs.label("installation:b"), name: "b", platform: .mac,
+                                   pairedAt: Date(timeIntervalSince1970: 0)))
+        XCTAssertNil(try a.store.receipt(plan: held), "a conflict is not final: the plan is decided again")
+        XCTAssertEqual(try a.store.receipt(plan: done)?.outcome, .committed, "committed stays final")
+        XCTAssertNoThrow(try a.store.saveReceipt(SyncStoredReceipt(plan: held, peer: newPin, doc: doc, head: head, manifestHash: hash,
+                                                                   outcome: .committed, at: Date())))
+    }
+}
