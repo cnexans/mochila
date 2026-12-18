@@ -292,6 +292,27 @@ class TreeChangeTest {
         assertEquals("ok", b.store.integrityCheck())
     }
 
+    /** Twin of testDeletingTheDetachedCopyLeavesTheSourceBoardAlone (review round 3). */
+    @Test
+    fun deletingTheDetachedCopyLeavesTheSourceBoardAlone() {
+        seed()
+        a.store.write(Actor.USER) { it.createBoard("H") }
+        a.service.propose(b.pin, listOf(SyncMessage.SubscribeRoot(logical(a, "P"), true)))
+        run(a, b)
+        assertEquals(setOf("P", "C"), live(b))
+        val c = a.local(logical(a, "C"))!!
+        val h = a.local(logical(a, "H"))!!
+        a.store.write(Actor.USER) { it.moveBoard(c, h) }
+        run(a, b)
+        val cb = b.local(logical(a, "C"))!!
+        assertEquals(null, b.store.board(cb)?.parentId)
+        b.store.write(Actor.USER) { it.deleteBoard(cb) }
+        assertClean("after B deletes its detached copy")
+        assertTrue("A's board C is not trashed by B's local deletion", "C" in live(a))
+        assertEquals("A's board C stays under its private parent", h, a.store.board(c)?.parentId)
+        assertFalse("C" in live(b))
+    }
+
     /** Twin of testMoveBackIntoTheSharedSubtreeAfterAScopeExit. */
     @Test
     fun moveBackIntoTheSharedSubtreeAfterAScopeExit() {

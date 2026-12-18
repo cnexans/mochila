@@ -725,12 +725,26 @@ final class SessionRunner {
     /// An adapter stops listing a deleted document, or one that left the shared selection (a Lienzo board moved under
     /// an unselected parent), under its roots; the deletion or exit must still be compared and sent (and the peer's
     /// revisions for it compared, not refused as outside the scope), on both sides of the pair.
+    ///
+    /// Review round 3: a deletion whose revision last acknowledged by this peer is an `exit` is left out. The document
+    /// left the pair's scope at that exit, so deleting the detached copy (or the original under its private parent)
+    /// stays local (RFC «Lienzo moves across grants», source only). The exit head itself stays in scope, so a later
+    /// move back into the selection still fast-forwards from it.
     func deletedShared() throws -> Set<WireUUID> {
         let rows = try store.sql.query("""
             SELECT a.doc AS doc FROM mochila_sync_acks a JOIN mochila_sync_heads h ON h.doc = a.doc
-            JOIN mochila_sync_revisions r ON r.doc = h.doc AND r.rev = h.rev WHERE a.peer = ? AND r.kind IN ('delete', 'exit')
+            JOIN mochila_sync_revisions r ON r.doc = h.doc AND r.rev = h.rev
+            LEFT JOIN mochila_sync_revisions k ON k.doc = a.doc AND k.rev = a.rev
+            WHERE a.peer = ? AND (r.kind = 'exit' OR (r.kind = 'delete' AND (k.kind IS NULL OR k.kind != 'exit')))
             """, [.text(peer.string)])
         return Set(rows.compactMap { $0.text("doc").flatMap(WireUUID.init) })
+    }
+
+    /// A deletion or exit recorded for a document the adapter never held (WIRE «Reconciliation» 1): only the engine
+    /// knows it. It is not «held outside the scope» for any peer.
+    func engineOnlyDeletion(_ doc: WireUUID) throws -> Bool {
+        guard let h = try store.heads(doc: doc).first, h.kind == .delete || h.kind == .exit else { return false }
+        return try adapter.title(doc: doc) == nil
     }
 
     /// Each root of `list` is named in `other`, recursive there whenever it is recursive here (a peer can never widen
@@ -801,7 +815,16 @@ final class SessionRunner {
             guard count <= config.maxPeerEntries else { throw SessionStop.send(.protocolViolation) }
             for e in h.entries where theirHeads[e.doc] == nil {
                 // A document this device holds outside the scope is ignored: never compared, sent or accepted.
-                if !scopeDocs.contains(e.doc), try !store.heads(doc: e.doc).isEmpty { continue }
+                if !scopeDocs.contains(e.doc), try !store.heads(doc: e.doc).isEmpty {
+                    // Review round 3: a deletion this device recorded without ever holding the document (relayed by a
+                    // third device) is no held document. The peer advertises it inside the agreed roots, so it holds
+                    // that revision: recorded as acknowledged, the deletion joins this pair's scope from the next round
+                    // and is offered as a fast-forward instead of the peer's copy being refused every round.
+                    if try couldAdmitNew(e.doc), try engineOnlyDeletion(e.doc) {
+                        try store.setAcknowledgedHead(peer: peer, doc: e.doc, rev: e.rev)
+                    }
+                    continue
+                }
                 theirHeads[e.doc] = e
             }
             done = h.last
@@ -1394,6 +1417,13 @@ final class SessionRunner {
     private func applyLocked(_ p: SyncMessage.Plan, _ staged: SyncStagedRevision, _ manifest: SyncManifest,
                              _ manifestBytes: Data, _ receipt: SyncStoredReceipt,
                              roots: [SyncMessage.SubscribeRoot]) throws -> SyncApplyOutcome {
+        // A deletion or exit names no root to recheck after the apply: the document must be in the pair scope captured
+        // for this round, and must not have left the selection here already (local head an exit). The peer can never
+        // trash or move a document that is outside the selection on this device (review round 3; RFC «Lienzo moves
+        // across grants», source only; PRD «Moving out», «Recheck authorization at commit»).
+        if manifest.root == nil, try !scopeDocs.contains(p.doc) || store.heads(doc: p.doc).first?.kind == .exit {
+            throw OutOfScope()
+        }
         // Whatever the adapter wrote before declining rolls back with the transaction (no partial publication).
         guard try adapter.apply(staged, expectedHead: p.base) == .applied else { throw NotApplied() }
         if manifest.root != nil, try !adapter.documents(in: roots).contains(p.doc) { throw OutOfScope() }

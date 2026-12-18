@@ -656,10 +656,21 @@ internal class SessionRunner(
      * for it compared, not refused as outside the scope), on both sides of the pair (twin of SessionEngine.swift).
      */
     internal fun deletedShared(): Set<WireUuid> = store.sql.query(
+        // Review round 3: a deletion whose revision last acknowledged by this peer is an exit stays local (the document
+        // left the pair's scope at that exit); the exit head itself stays in scope so a move back fast-forwards from it.
         "SELECT a.doc AS doc FROM mochila_sync_acks a JOIN mochila_sync_heads h ON h.doc = a.doc " +
-            "JOIN mochila_sync_revisions r ON r.doc = h.doc AND r.rev = h.rev WHERE a.peer = ? AND r.kind IN ('delete', 'exit')",
+            "JOIN mochila_sync_revisions r ON r.doc = h.doc AND r.rev = h.rev " +
+            "LEFT JOIN mochila_sync_revisions k ON k.doc = a.doc AND k.rev = a.rev " +
+            "WHERE a.peer = ? AND (r.kind = 'exit' OR (r.kind = 'delete' AND (k.kind IS NULL OR k.kind != 'exit')))",
         listOf(SyncSqlValue.Text(peer.value)),
     ).mapNotNull { it.text("doc")?.let(WireUuid::parse) }.toSet()
+
+    /** A deletion or exit recorded for a document the adapter never held: only the engine knows it (twin of Swift). */
+    private fun engineOnlyDeletion(doc: WireUuid): Boolean {
+        val h = store.heads(doc).firstOrNull() ?: return false
+        if (h.kind != SyncHeadKind.DELETE && h.kind != SyncHeadKind.EXIT) return false
+        return adapter.title(doc) == null
+    }
 
 
     /**
@@ -833,7 +844,12 @@ internal class SessionRunner(
             if (count > config.maxPeerEntries) throw SessionStop.Send(SyncErrorCode.PROTOCOL)
             for (e in h.entries) {
                 if (theirHeads.containsKey(e.doc)) continue
-                if (e.doc !in scopeDocs && store.heads(e.doc).isNotEmpty()) continue
+                if (e.doc !in scopeDocs && store.heads(e.doc).isNotEmpty()) {
+                    // Review round 3: a deletion recorded without ever holding the document is no held document; the
+                    // peer holds the advertised revision, so the deletion joins this pair's scope from the next round.
+                    if (couldAdmitNew(e.doc) && engineOnlyDeletion(e.doc)) store.setAcknowledgedHead(peer, e.doc, e.rev)
+                    continue
+                }
                 theirHeads[e.doc] = e
             }
             done = h.last
@@ -1293,6 +1309,11 @@ internal class SessionRunner(
                     // Documents a local edit already changed since the capture are never recorded as side effects.
                     val edited = dirty.filter { !onlySideEffects(it) }.toSet()
                     val before = adapter.generation()
+                    // A deletion or exit names no root to recheck after the apply: the document must be in this round's
+                    // pair scope and must not have left the selection here already (review round 3).
+                    if (manifest.root == null && (p.doc !in scopeDocs || store.heads(p.doc).firstOrNull()?.kind == SyncHeadKind.EXIT)) {
+                        throw OutOfScope()
+                    }
                     // Whatever the adapter wrote before declining rolls back with the transaction (no partial publication).
                     if (adapter.apply(staged, p.base) != SyncApplyOutcome.APPLIED) throw NotApplied()
                     // Read the feed before the generation: reading it may mark documents under a new generation (a

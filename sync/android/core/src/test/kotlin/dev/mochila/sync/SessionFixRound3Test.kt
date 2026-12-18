@@ -66,4 +66,58 @@ class SessionFixRound3Test {
         assertNull(a.activeGrant(b))
         assertNull(b.activeGrant(a))
     }
+
+    private fun deletedFlag(p: TestPeer, doc: WireUuid): Long? =
+        p.sql.query("SELECT deleted FROM fake_docs WHERE doc = ?", listOf(SyncSqlValue.Text(doc.value))).firstOrNull()?.long("deleted")
+
+    @Test
+    fun aDeletionRecordedWithoutHoldingTheDocumentReachesAThirdDevice() = runBlocking {
+        val c = TestPeer("c", root)
+        Sessions.grantAll(a, b)
+        Sessions.grantAll(a, c, SyncIds.label("epoch:ac"), listOf(b.library))
+        Sessions.grantAll(b, c, SyncIds.label("epoch:bc"))
+        val x = b.doc("x")
+        b.adapter.createDoc(x, "X")
+        Sessions.run(b, c)
+        assertNotNull(c.adapter.snapshot(x))
+        b.adapter.deleteDoc(x)
+        Sessions.run(a, b)
+        assertEquals(SyncHeadKind.DELETE, a.store.heads(x).firstOrNull()?.kind)
+        assertNull("A never held X", a.adapter.title(x))
+        repeat(2) {
+            val r = Sessions.run(a, c)
+            assertEquals(SyncSessionSummary.End.Done, r.a.end)
+            assertEquals(SyncSessionSummary.End.Done, r.b.end)
+        }
+        assertEquals(SyncHeadKind.DELETE, c.store.heads(x).firstOrNull()?.kind)
+        assertEquals(1L, deletedFlag(c, x))
+        val again = Sessions.run(a, c)
+        assertTrue(again.a.received.isEmpty() && again.a.sent.isEmpty())
+    }
+
+    @Test
+    fun aDeletionOnTopOfALocalExitIsRefusedAtCommit() = runBlocking {
+        Sessions.grantAll(a, b)
+        val x = a.doc("x")
+        a.adapter.createDoc(x, "X")
+        Sessions.run(a, b)
+        val head = a.store.heads(x).first()
+        val exit = SyncManifest(app = "fake", doc = x, rev = SyncIds.label("rev:exit"), author = a.store.installation(),
+            parents = listOf(head.rev), kind = SyncHeadKind.EXIT, root = null, records = emptyList(), affected = listOf(x), group = null)
+        val bytes = SyncManifestCodec.encode(exit)
+        val digest = Sha256Hex.digest(bytes)
+        for (p in listOf(a, b)) {
+            p.store.saveRevision(SyncStoredRevision(x, exit.rev, exit.parents, digest, SyncHeadKind.EXIT, exit.author))
+            p.store.saveManifest(bytes, digest)
+            p.store.setHead(x, exit.rev)
+        }
+        b.store.setAcknowledgedHead(a.pin, x, head.rev) // a peer that ignores the exit
+        b.adapter.deleteDoc(x)
+        val r = Sessions.run(b, a)
+        assertEquals(SyncSessionSummary.End.Done, r.a.end)
+        assertEquals(SyncSessionSummary.End.Done, r.b.end)
+        assertEquals("A keeps its exit", exit.rev, a.store.heads(x).first().rev)
+        assertEquals("A's document is not trashed", 0L, deletedFlag(a, x))
+        assertTrue((r.a.sent.values + r.b.received.values).contains(SyncReceiptOutcome.Rejected(SyncErrorCode.INVALID_OBJECT)))
+    }
 }

@@ -233,6 +233,26 @@ final class TreeChangeTests: XCTestCase {
         XCTAssertEqual(try b.store.integrityCheck(), "ok")
     }
 
+    /// Review round 3: after the scope exit, B deletes its detached copy of C. The deletion stays on B (source only):
+    /// A's board C, now under A's private board H, stays live there and every round stays clean.
+    func testDeletingTheDetachedCopyLeavesTheSourceBoardAlone() async throws {
+        try seed()
+        try a.store.write(actor: Actor.user) { w in _ = try w.createBoard(title: "H") }
+        try a.service.propose(peer: b.pin, roots: [SyncMessage.SubscribeRoot(id: try logical(a, "P"), recursive: true)])
+        _ = await run(a, b)
+        XCTAssertEqual(try live(b), ["P", "C"])
+        let c = try XCTUnwrap(a.local(logical(a, "C"))), h = try XCTUnwrap(a.local(logical(a, "H")))
+        try a.store.write(actor: Actor.user) { _ = try $0.moveBoard(c, toParent: h) }
+        _ = await run(a, b)
+        let cb = try XCTUnwrap(b.local(logical(a, "C")))
+        XCTAssertNil(try b.store.board(cb)?.parentId)
+        try b.store.write(actor: Actor.user) { _ = try $0.deleteBoard(cb) }
+        await assertClean("after B deletes its detached copy")
+        XCTAssertTrue(try live(a).contains("C"), "A's board C is not trashed by B's local deletion")
+        XCTAssertEqual(try a.store.board(c)?.parentId, h, "A's board C stays under its private parent")
+        XCTAssertFalse(try live(b).contains("C"))
+    }
+
     /// Back in scope after an exit: A moves C from H back under P; B places C under P again and receives the edits A
     /// made while C was outside the selection.
     func testMoveBackIntoTheSharedSubtreeAfterAScopeExit() async throws {
