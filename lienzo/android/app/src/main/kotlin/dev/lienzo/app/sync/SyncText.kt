@@ -200,6 +200,8 @@ object SyncText {
 
     const val NO_ACCESS = "Sin acceso a documentos"
     const val EMPTY_SCOPE = "Sin acceso a documentos. Las copias locales se conservan."
+    /** «Guardar sin sincronizar» with nothing granted yet (a new pair): the other device may still wait for this one. */
+    fun emptyScopeNewPair(name: String) = "No se sincroniza nada con $name. Si preferís elegir desde $name, tocá «Elegir desde este dispositivo» allí."
     const val COMPLETED = "Sincronización completada."
 
     /** «Contenido sincronizado» as the prototype names it: «Toda la biblioteca», the one folder, «Selección individual». */

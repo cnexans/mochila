@@ -832,7 +832,7 @@ struct SelectionView: View {
         Task { @MainActor in
             await service.perform(.revokeAll(peer: pin))
             await service.perform(.cancelSelection(peer: pin))
-            carriedNotice = SyncText.emptyScope
+            carriedNotice = granted.isEmpty ? SyncText.emptyScopeNewPair(device.name) : SyncText.emptyScope
             route = .status(pin.string)
         }
     }

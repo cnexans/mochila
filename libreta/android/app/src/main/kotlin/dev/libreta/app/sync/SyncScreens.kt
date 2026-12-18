@@ -524,7 +524,10 @@ private fun SelectionButtons(p: SyncProposalState, granted: Set<dev.mochila.sync
             // directly and says what that keeps.
             {
                 when {
-                    empty -> { perform(SyncServiceAction.ApproveSelection(p.peer)); onNotice(SyncText.EMPTY_SCOPE) }
+                    empty -> {
+                        perform(SyncServiceAction.ApproveSelection(p.peer))
+                        onNotice(if (granted.isEmpty()) SyncText.emptyScopeNewPair(p.peerName) else SyncText.EMPTY_SCOPE)
+                    }
                     SyncText.needsReview(p, granted) -> reviewing = true
                     else -> perform(SyncServiceAction.ApproveSelection(p.peer))
                 }

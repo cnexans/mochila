@@ -320,5 +320,14 @@ class SyncTextTest {
         assertTrue(SyncText.pairingInProgress(dev.mochila.sync.SyncPairingState.ApprovingPeer("iPad", dev.mochila.sync.SyncPlatform.IPAD)))
         assertFalse(SyncText.pairingInProgress(dev.mochila.sync.SyncPairingState.Idle))
     }
+
+    /** Fix round 3: saving nothing for a new pair says the other device can choose instead (Apple twin). */
+    @Test
+    fun anEmptyFirstSelectionPointsToTheOtherDevice() {
+        assertEquals(
+            "No se sincroniza nada con iPad. Si preferís elegir desde iPad, tocá «Elegir desde este dispositivo» allí.",
+            SyncText.emptyScopeNewPair("iPad"),
+        )
+    }
 }
 

@@ -314,6 +314,12 @@ final class SyncUITests: XCTestCase {
         XCTAssertFalse(SyncText.pairingInProgress(.failed(SyncUserError(code: .pairingExpired))))
     }
 
+    /// Fix round 3: saving nothing for a new pair says the other device can choose instead (Kotlin twin).
+    func testAnEmptyFirstSelectionPointsToTheOtherDevice() {
+        XCTAssertEqual(SyncText.emptyScopeNewPair("iPad"),
+                       "No se sincroniza nada con iPad. Si preferís elegir desde iPad, tocá «Elegir desde este dispositivo» allí.")
+    }
+
     /// Fix round 3: a device page does not repeat as a card the error its status already shows.
     func testADevicePageShowsItsStatusErrorOnce() {
         let pin = FakeSyncService.ipad

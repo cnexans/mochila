@@ -269,6 +269,11 @@ public enum SyncText {
     public static let libraryDetail = "Incluye contenido nuevo"
 
     public static let emptyScope = "Sin acceso a documentos. Las copias locales se conservan."
+    /// «Guardar sin sincronizar» with nothing granted yet (a new pair): the other device may still wait for this one to
+    /// choose, and only its user can choose from there instead.
+    public static func emptyScopeNewPair(_ name: String) -> String {
+        "No se sincroniza nada con \(name). Si preferís elegir desde \(name), tocá «\(chooseHere)» allí."
+    }
     public static let noAccess = "Sin acceso a documentos"
     public static let individualScope = "Selección individual"
     public static let completed = "Sincronización completada."
