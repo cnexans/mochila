@@ -143,6 +143,19 @@ final class ReviewLedgerTests: XCTestCase {
         }
     }
 
+    /// Review round 3: a review plan once answered CONFLICT (the relation was not divergent then) is decided again when
+    /// it returns with the same ID; the old CONFLICT receipt is not replayed and the review input is stored.
+    func testAConflictReceiptIsNotReplayedForAReviewPlan() throws {
+        let review = try conflict()
+        let (plan, staged) = try b.branch(doc, for: a)
+        try a.store.saveReceipt(SyncStoredReceipt(plan: plan.id, peer: b.pin, doc: doc, head: plan.head,
+                                                  manifestHash: plan.manifestHash,
+                                                  outcome: .conflict(heads: [review.localHead, plan.head]), at: a.clock))
+        XCTAssertEqual(try a.reviews.storeRemoteInput(plan: plan, revision: staged).outcome, .stored)
+        XCTAssertEqual(try a.store.review(id: review.id)?.state, .ready)
+        XCTAssertEqual(try a.store.receipt(plan: plan.id)?.outcome, .stored)
+    }
+
     func testInterruptedWantBranchResumesAtTheNextEncounter() throws {
         let review = try conflict()
         let (plan, staged) = try b.branch(doc, for: a)

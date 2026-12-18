@@ -80,7 +80,10 @@ public final class SyncReviewLedger {
     /// this document; it is kept with the revision, so this device can serve it to a third device (relay duty).
     public func storeRemoteInput(plan: SyncMessage.Plan, revision: SyncStagedRevision,
                                  history: [SyncRevisionRecord] = []) throws -> SyncStoredReceipt {
-        if let stored = try SyncReceiptCheck.replay(plan, peer: revision.peer, stored: store.receipt(plan: plan.id)) {
+        // Only final receipts replay (WIRE «Session engine» 10): a plan once answered CONFLICT or rejected is decided
+        // again, so a review that opens later for the same pair of heads stores its input (review round 3).
+        if let stored = try SyncReceiptCheck.replay(plan, peer: revision.peer, stored: store.receipt(plan: plan.id)),
+           stored.outcome == .committed || stored.outcome == .stored {
             return stored
         }
         guard plan.mode == .review, revision.manifest.doc == plan.doc, revision.manifest.rev == plan.head,

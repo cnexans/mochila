@@ -62,7 +62,10 @@ class SyncReviewLedger(
         revision: SyncStagedRevision,
         history: List<SyncRevisionRecord> = emptyList(),
     ): SyncStoredReceipt {
-        SyncReceiptCheck.replay(plan, revision.peer, store.receipt(plan.id))?.let { return it }
+        // Only final receipts replay (WIRE «Session engine» 10): CONFLICT or rejected is decided again (review round 3).
+        SyncReceiptCheck.replay(plan, revision.peer, store.receipt(plan.id))
+            ?.takeIf { it.outcome == SyncReceiptOutcome.Committed || it.outcome == SyncReceiptOutcome.Stored }
+            ?.let { return it }
         if (plan.mode != SyncPlanMode.REVIEW || revision.manifest.doc != plan.doc || revision.manifest.rev != plan.head ||
             revision.digest != plan.manifestHash || !revision.staging.contains(revision.digest)
         ) {

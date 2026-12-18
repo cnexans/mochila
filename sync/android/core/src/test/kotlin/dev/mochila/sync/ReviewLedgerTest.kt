@@ -67,6 +67,18 @@ class ReviewLedgerTest {
         assertThrows(SyncReconcileException.InvalidReviewPlan::class.java) { a.reviews.storeRemoteInput(applyMode, staged) }
     }
 
+    /** Review round 3 (twin): a CONFLICT receipt is not replayed for a review plan; the input is stored. */
+    @Test
+    fun aConflictReceiptIsNotReplayedForAReviewPlan() {
+        val review = conflict()
+        val (plan, staged) = b.branch(doc, a)
+        a.store.saveReceipt(SyncStoredReceipt(plan.id, b.pin, doc, plan.head, plan.manifestHash,
+            SyncReceiptOutcome.Conflict(listOf(review.localHead, plan.head)), a.clock))
+        assertEquals(SyncReceiptOutcome.Stored, a.reviews.storeRemoteInput(plan, staged).outcome)
+        assertEquals(SyncReviewRecord.State.READY, a.store.review(review.id)?.state)
+        assertEquals(SyncReceiptOutcome.Stored, a.store.receipt(plan.id)?.outcome)
+    }
+
     @Test
     fun interruptedWantBranchResumesAtTheNextEncounter() {
         val review = conflict()
