@@ -726,9 +726,7 @@ final class SessionRunner {
     /// a root to recursive through a narrowing), or is a non-recursive document inside `other`'s expansion here.
     /// A recursive root is never judged through this device's own documents.
     func covered(_ list: [SyncMessage.SubscribeRoot], by other: [SyncMessage.SubscribeRoot]) throws -> Bool {
-        if Self.coveredByName(list, by: other) { return true }
-        let docs = Set(try adapter.documents(in: other))
-        return list.allSatisfy { Self.coveredByName([$0], by: other) || (!$0.recursive && docs.contains($0.id)) }
+        try SyncScopeCoverage.covered(list, by: other, adapter: adapter)
     }
 
     static func coveredByName(_ list: [SyncMessage.SubscribeRoot], by other: [SyncMessage.SubscribeRoot]) -> Bool {
@@ -1443,5 +1441,25 @@ final class SessionRunner {
             }
         }
         throw PlanFailure(code: .invalidObject)
+    }
+}
+
+/// The engine's narrowing rule, shared with the hosts so a selection change the UI applies at once as a narrowing is
+/// exactly one the peer's engine accepts as one (Kotlin twin: `SyncScopeCoverage`).
+public enum SyncScopeCoverage {
+    /// Each root of `list` is named in `other`, recursive there whenever it is recursive here (a root can never widen
+    /// to recursive through a narrowing), or is a non-recursive document inside `other`'s expansion on this device
+    /// (a shared folder narrowed to some of its documents). A recursive root is never judged through local documents.
+    public static func covered(_ list: [SyncMessage.SubscribeRoot], by other: [SyncMessage.SubscribeRoot],
+                               adapter: SyncAdapter) throws -> Bool {
+        if SessionRunner.coveredByName(list, by: other) { return true }
+        let docs = Set(try adapter.documents(in: other))
+        return list.allSatisfy { SessionRunner.coveredByName([$0], by: other) || (!$0.recursive && docs.contains($0.id)) }
+    }
+
+    /// True when the new selection only narrows `grant` (both directions), so it applies at once without approval.
+    public static func narrows(outgoing: [SyncMessage.SubscribeRoot], incoming: [SyncMessage.SubscribeRoot],
+                               from grant: SyncGrant, adapter: SyncAdapter) throws -> Bool {
+        try covered(outgoing, by: grant.outgoing, adapter: adapter) && covered(incoming, by: grant.incoming, adapter: adapter)
     }
 }

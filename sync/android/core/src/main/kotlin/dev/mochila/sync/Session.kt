@@ -683,11 +683,8 @@ internal class SessionRunner(
                 a0 != null && (theirs.approved == a0.epoch || theirs.proposal?.first == a0.epoch) -> proceed = true
                 a0 != null -> {
                     val mine = effective(a0)
-                    fun covered(list: List<SyncMessage.SubscribeRoot>, other: List<SyncMessage.SubscribeRoot>): Boolean {
-                        if (coveredByName(list, other)) return true
-                        val docs = adapter.documents(other).toSet()
-                        return list.all { coveredByName(listOf(it), other) || (!it.recursive && it.id in docs) }
-                    }
+                    fun covered(list: List<SyncMessage.SubscribeRoot>, other: List<SyncMessage.SubscribeRoot>): Boolean =
+                        SyncScopeCoverage.covered(list, other, adapter)
                     val mineCovered = covered(mine, t.second)
                     val theirsCovered = covered(t.second, mine)
                     if (mineCovered && (!theirsCovered || a0.epoch < t.first)) {
@@ -1386,4 +1383,24 @@ internal class SessionRunner(
         }
         throw PlanFailure(SyncErrorCode.INVALID_OBJECT)
     }
+}
+
+/**
+ * The engine's narrowing rule, shared with the hosts so a selection change the UI applies at once as a narrowing is
+ * exactly one the peer's engine accepts as one (Swift twin `SyncScopeCoverage`).
+ */
+object SyncScopeCoverage {
+    /**
+     * Each root of [list] is named in [other], recursive there whenever it is recursive here, or is a non-recursive
+     * document inside [other]'s expansion on this device (a shared folder narrowed to some of its documents).
+     */
+    fun covered(list: List<SyncMessage.SubscribeRoot>, other: List<SyncMessage.SubscribeRoot>, adapter: SyncAdapter): Boolean {
+        if (SessionRunner.coveredByName(list, other)) return true
+        val docs = adapter.documents(other).toSet()
+        return list.all { SessionRunner.coveredByName(listOf(it), other) || (!it.recursive && it.id in docs) }
+    }
+
+    /** True when the new selection only narrows [grant] (both directions), so it applies at once without approval. */
+    fun narrows(outgoing: List<SyncMessage.SubscribeRoot>, incoming: List<SyncMessage.SubscribeRoot>, grant: SyncGrant, adapter: SyncAdapter): Boolean =
+        covered(outgoing, grant.outgoing, adapter) && covered(incoming, grant.incoming, adapter)
 }

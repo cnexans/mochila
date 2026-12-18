@@ -221,6 +221,39 @@ class SyncControllerLedgerTest {
         }
     }
 
+    /** F-148 (fix round 2, Swift twin `testNarrowingAFolderToOneOfItsDocumentsTakesEffectImmediately`). */
+    @Test
+    fun narrowingAFolderToOneOfItsDocumentsTakesEffectImmediately() = runBlocking {
+        val mac = RealSide("Mac")
+        val phone = RealSide("Pixel")
+        val kept = WireUuid.random()
+        val dropped = WireUuid.random()
+        mac.adapter.createDoc(kept, "Queda")
+        mac.adapter.createDoc(dropped, "Sale")
+        val (macPin, phonePin) = pair(mac, phone)
+        val library = mac.adapter.library
+        mac.controller.perform(SyncServiceAction.ToggleSelection(phonePin, library, incoming = false))
+        mac.controller.perform(SyncServiceAction.ApproveSelection(phonePin))
+        waitUntil("incoming proposal") { phone.state.proposals.any { it.peer == macPin && it.incoming.isNotEmpty() } }
+        phone.controller.perform(SyncServiceAction.ApproveSelection(macPin))
+        waitUntil("documents received", 20_000) { phone.adapter.allDocs().toSet() == setOf(kept, dropped) }
+        waitUntil("active") { mac.store.grant(phonePin)?.state == SyncGrantState.ACTIVE }
+        assertEquals(listOf(SyncMessage.SubscribeRoot(library, true)), mac.store.grant(phonePin)!!.outgoing)
+
+        mac.controller.perform(SyncServiceAction.EditSelection(phonePin))
+        for (item in mac.state.proposals.single().outgoing.filter { it.selected && it.id != kept }) {
+            mac.controller.perform(SyncServiceAction.ToggleSelection(phonePin, item.id, incoming = false))
+        }
+        assertEquals(listOf(kept), mac.state.proposals.single().outgoing.filter { it.selected }.map { it.id })
+        mac.controller.perform(SyncServiceAction.ApproveSelection(phonePin))
+        val active = mac.store.grants(phonePin).single { it.state == SyncGrantState.ACTIVE }
+        assertEquals("in effect at once", listOf(SyncMessage.SubscribeRoot(kept, false)), active.outgoing)
+        assertTrue("no approval is awaited", mac.store.grants(phonePin).none { it.state == SyncGrantState.PROPOSED })
+        waitUntil("the peer adopts the narrowing", 20_000) {
+            phone.store.grants(macPin).firstOrNull { it.state == SyncGrantState.ACTIVE }?.epoch == active.epoch
+        }
+    }
+
     /** PRD: either side can revoke access immediately; narrowing needs no remote approval; expanding does. */
     @Test
     fun narrowingTakesEffectAtOnceAndAnEmptySelectionRevokes() = runBlocking {

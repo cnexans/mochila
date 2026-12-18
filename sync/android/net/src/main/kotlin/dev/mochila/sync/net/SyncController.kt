@@ -39,6 +39,7 @@ import dev.mochila.sync.SyncPlatform
 import dev.mochila.sync.SyncProposalState
 import dev.mochila.sync.SyncReviewItem
 import dev.mochila.sync.SyncReviewLedger
+import dev.mochila.sync.SyncScopeCoverage
 import dev.mochila.sync.SyncReviewRecord
 import dev.mochila.sync.SyncRoot
 import dev.mochila.sync.SyncRootKind
@@ -995,8 +996,10 @@ class SyncController(
     private fun save(r: Running, peer: Sha256Hex, outgoing: List<SyncMessage.SubscribeRoot>, incoming: List<SyncMessage.SubscribeRoot>) {
         val now = env.nowMillis()
         val current = r.store.grants(peer).firstOrNull { it.state == SyncGrantState.ACTIVE }
-        val narrows = current != null &&
-            current.outgoing.map { it.id }.containsAll(outgoing.map { it.id }) && current.incoming.map { it.id }.containsAll(incoming.map { it.id })
+        // By coverage, as the peer's engine judges it: a folder narrowed to some of its documents is a narrowing too
+        // (F-148), not an expansion that waits for approval while the peer keeps the whole folder (Swift twin).
+        val narrows = current != null && (runCatching { SyncScopeCoverage.narrows(outgoing, incoming, current, r.adapter) }.getOrNull()
+            ?: (current.outgoing.map { it.id }.containsAll(outgoing.map { it.id }) && current.incoming.map { it.id }.containsAll(incoming.map { it.id })))
         r.store.transaction {
             val open = r.store.grants(peer).filter {
                 it.state == SyncGrantState.PROPOSED || it.state == SyncGrantState.APPROVED_LOCALLY ||

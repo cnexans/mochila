@@ -947,8 +947,13 @@ public final class SyncController: SyncService {
         }
         let outgoing = roots(p.outgoing), incoming = roots(p.incoming)
         let current = (try? store.grants(peer: peer))?.first { $0.state == .active }
-        let narrows = current.map { Set(outgoing.map(\.id)).isSubset(of: Set($0.outgoing.map(\.id)))
-            && Set(incoming.map(\.id)).isSubset(of: Set($0.incoming.map(\.id))) } ?? false
+        // By coverage, as the peer's engine judges it: a folder narrowed to some of its documents is a narrowing too
+        // (F-148), not an expansion that waits for approval while the peer keeps the whole folder.
+        let narrows = current.map { cur in
+            adapter.flatMap { try? SyncScopeCoverage.narrows(outgoing: outgoing, incoming: incoming, from: cur, adapter: $0) }
+                ?? (Set(outgoing.map(\.id)).isSubset(of: Set(cur.outgoing.map(\.id)))
+                    && Set(incoming.map(\.id)).isSubset(of: Set(cur.incoming.map(\.id))))
+        } ?? false
         do {
             if outgoing.isEmpty && incoming.isEmpty {
                 revoke(peer: peer)
