@@ -781,9 +781,9 @@ nothing more, so a dead host costs one request, not page + browser retry + favic
 the user's own URL is on the user's network, no request goes to a private host (redirects, meta refresh, og:image, icons →
 refused as `.blocked` without a request) and `HTTPRequest.allowPrivateNetwork` is false, so network transports also refuse hosts
 that RESOLVE to a private address. The user's URL is on the user's network when it is private by itself
-(`NetworkAddress.isPrivateURL`, e.g. `http://192.168.1.20/panel`, `http://nas.local/`) or when its host RESOLVES to a private
+(`NetworkAddress.isPrivateURL`, e.g. `http://10.0.0.20/panel`, `http://nas.local/`) or when its host RESOLVES to a private
 address: the previewer asks `transport.resolveHost(host, timeout: min(timeout, time left))` once, before the first request, and
-an answer whose EVERY address is private (an intranet name, `nas.example.com` → 192.168.1.10, a Tailscale name → 100.64/10)
+an answer whose EVERY address is private (an intranet name, `nas.example.com` → 10.0.0.20, a Tailscale name → 100.64/10)
 allows the private network for that whole preview. A mixed answer (a public address and 127.0.0.1: what an attacker's DNS can
 return) keeps the guard, and so does no answer (nil or empty: unknown host, a transport without a resolver). Steps:
 
