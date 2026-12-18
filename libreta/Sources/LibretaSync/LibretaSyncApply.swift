@@ -248,7 +248,23 @@ public final class LibretaSyncApplier {
             // round (STALE_BASE). Marks already present stay, so concurrent local work is still captured.
             try store.syncUntracked {
                 switch m.kind {
-                case .delete, .exit:
+                case .exit:
+                    // Scope exit (RFC «Moves across grants», row «Source only»): the document left the sender's
+                    // selection. It stays here, detached to the local root, never trashed.
+                    guard let (kind, local) = try exporter.native(doc: m.doc) else { return }
+                    switch kind {
+                    case .folder:
+                        if let f = try store.folder(local), f.deletedAt == nil, f.parentId != nil {
+                            try store.moveFolder(local, to: nil)
+                            change.folders.append(local)
+                        }
+                    case .notebook:
+                        if let n = try store.notebook(local), n.deletedAt == nil, n.folderId != nil {
+                            try place(notebook: local, in: nil)
+                            change.notebooks.append(local)
+                        }
+                    }
+                case .delete:
                     guard let (kind, local) = try exporter.native(doc: m.doc) else { return }
                     switch kind {
                     case .folder:

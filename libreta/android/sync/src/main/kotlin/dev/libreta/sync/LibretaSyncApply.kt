@@ -290,6 +290,21 @@ class LibretaSyncApplier(val exporter: LibretaSyncExporter, var probe: LibretaDi
         try {
             // Untracked: the received revision or writes implied by it, never a local edit (Swift twin documents why).
             store.syncUntracked {
+                if (decoded == null && m.kind == SyncHeadKind.EXIT) {
+                    // Scope exit: the document left the sender's selection; it stays here, detached to the root (Swift twin).
+                    val (kind, local) = exporter.native(m.doc) ?: return@syncUntracked
+                    when (kind) {
+                        SyncDocumentKind.FOLDER -> store.folder(local)?.takeIf { it.deletedAt == null && it.parentId != null }?.let {
+                            store.moveFolder(local, null)
+                            folders += local
+                        }
+                        SyncDocumentKind.NOTEBOOK -> store.notebook(local)?.takeIf { it.deletedAt == null && it.folderId != null }?.let {
+                            place(local, null)
+                            notebooks += local
+                        }
+                    }
+                    return@syncUntracked
+                }
                 if (decoded == null) {
                     val (kind, local) = exporter.native(m.doc) ?: return@syncUntracked
                     when (kind) {
