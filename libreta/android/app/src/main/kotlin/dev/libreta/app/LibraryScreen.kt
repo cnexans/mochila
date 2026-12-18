@@ -632,7 +632,7 @@ private fun TrashView(vm: AppViewModel, state: LibraryState, onDialog: (LibraryD
             }
         }
         if (synced.consent == dev.mochila.sync.SyncConsentState.ON && synced.trash.isNotEmpty()) {
-            item { TrashSection("Eliminado en otros dispositivos") }
+            item { TrashSection(dev.libreta.app.sync.SyncStateText.SYNCED_TRASH_HEADER) }
             item { dev.libreta.app.sync.SyncTrashSection(vm.sync) }
         }
         if (trash.notebooks.isNotEmpty()) item { TrashSection("Libretas") }

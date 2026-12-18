@@ -52,6 +52,13 @@ class LibretaSyncApplier(val exporter: LibretaSyncExporter, var probe: LibretaDi
     private val ids: LibretaSyncIdMap get() = exporter.ids
     private val listeners = java.util.concurrent.CopyOnWriteArrayList<(LibretaSyncChange) -> Unit>()
 
+    /**
+     * The documents a received placement may name for the revision's sender ([LibretaSyncAdapter.pairScope]): a received
+     * `parentId`/`folderId` outside it is ignored like a redacted one, so a peer can never move a shared document into a
+     * folder it was not given. Null (the applier alone, in tests): every live folder is accepted. Swift twin `scope`.
+     */
+    @Volatile var scope: ((Sha256Hex) -> Set<WireUuid>)? = null
+
     fun addListener(listener: (LibretaSyncChange) -> Unit) { listeners += listener }
     fun removeListener(listener: (LibretaSyncChange) -> Unit) { listeners -= listener }
 
@@ -188,16 +195,25 @@ class LibretaSyncApplier(val exporter: LibretaSyncExporter, var probe: LibretaDi
      * would hard-delete it with that folder): like `restoreNotebook`/`restoreFolder`, it goes to the root and waits for
      * that folder in `libreta_sync_pending_parents`, so a later revival of the folder by a peer adopts it.
      */
-    private fun parent(wire: WireUuid?, current: String?, kind: SyncDocumentKind, child: String): String? {
-        // On every call, not cached: DDL is transactional, so a table created by an apply that rolled back is gone.
-        sql.execute(LibretaSyncExporter.PENDING_SCHEMA, emptyList())
-        sql.execute(
-            "DELETE FROM libreta_sync_pending_parents WHERE kind = ? AND native_id = ?",
-            listOf(SyncSqlValue.Text(kind.raw), SyncSqlValue.Text(child)),
-        )
-        if (wire == LibretaSyncExporter.LIBRARY_ID) return null
+    private fun parent(received: WireUuid?, current: String?, kind: SyncDocumentKind, child: String, allowed: Set<WireUuid>?): String? {
+        clearWaiting(kind, child)
+        if (received == LibretaSyncExporter.LIBRARY_ID) return null
+        // A folder this pair does not share is ignored like a redacted parent: the current placement stays.
+        val wire = received?.takeUnless { w ->
+            allowed != null && w !in allowed && ids.localId(LibretaSyncKind.FOLDER, w) != null
+        }
         if (wire != null) {
-            ids.localId(LibretaSyncKind.FOLDER, wire)?.let { l -> if (store.folder(l)?.let { it.deletedAt == null } == true) return l }
+            ids.localId(LibretaSyncKind.FOLDER, wire)?.let { l ->
+                if (store.folder(l)?.let { it.deletedAt == null } == true) {
+                    // F-095: concurrent folder moves that would form a cycle: the received move loses here and the current
+                    // placement stays, re-exported as a new local revision (Swift twin documents it).
+                    if (kind == SyncDocumentKind.FOLDER && (l == child || isInside(l, child))) {
+                        markDirty(kind, child)
+                        return current
+                    }
+                    return l
+                }
+            }
         }
         // Redacted (null) or not live here: the current placement stays when that folder is live; otherwise the root.
         val live = current?.let { store.folder(it) }?.let { it.deletedAt == null } == true
@@ -209,6 +225,66 @@ class LibretaSyncApplier(val exporter: LibretaSyncExporter, var probe: LibretaDi
             )
         }
         return if (live) current else null
+    }
+
+    private fun clearWaiting(kind: SyncDocumentKind, child: String) {
+        // On every call, not cached: DDL is transactional, so a table created by an apply that rolled back is gone.
+        sql.execute(LibretaSyncExporter.PENDING_SCHEMA, emptyList())
+        sql.execute(
+            "DELETE FROM libreta_sync_pending_parents WHERE kind = ? AND native_id = ?",
+            listOf(SyncSqlValue.Text(kind.raw), SyncSqlValue.Text(child)),
+        )
+    }
+
+    /** True when the live folder [id] is [folder] or lies below it. */
+    private fun isInside(id: String, folder: String): Boolean {
+        var current: String? = id
+        var steps = 0
+        while (current != null && steps < 4096) {
+            if (current == folder) return true
+            current = store.folder(current)?.parentId
+            steps += 1
+        }
+        return false
+    }
+
+    /** Marks a document changed outside the untracked apply, so the next capture exports its local state. */
+    private fun markDirty(kind: SyncDocumentKind, local: String) {
+        sql.execute(
+            """
+            INSERT INTO sync_dirty (doc_kind, native_id, generation) VALUES (?, ?, (SELECT value FROM sync_generation) + 1)
+            ON CONFLICT (doc_kind, native_id) DO UPDATE SET generation = excluded.generation
+            """.trimIndent(),
+            listOf(SyncSqlValue.Text(kind.raw), SyncSqlValue.Text(local)),
+        )
+    }
+
+    /**
+     * A received scope exit (RFC «Send a scope exit … Preserve detached local content»): the document stays and is never
+     * trashed. When it still sits inside the sender's selection it is detached to the library root; one whose parent
+     * already left (the children of an exited folder) keeps its place. Swift twin `detach`.
+     */
+    private fun detach(doc: WireUuid, allowed: Set<WireUuid>?, notebooks: MutableList<String>, folders: MutableList<String>) {
+        val (kind, local) = exporter.native(doc) ?: return
+        clearWaiting(kind, local)
+        fun shared(parent: String): Boolean =
+            allowed == null || ids.logicalId(LibretaSyncKind.FOLDER, parent)?.let { it in allowed } == true
+        when (kind) {
+            SyncDocumentKind.NOTEBOOK -> {
+                val n = store.notebook(local)?.takeIf { it.deletedAt == null } ?: return
+                val f = n.folderId ?: return
+                if (!shared(f)) return
+                place(local, null)
+                notebooks += local
+            }
+            SyncDocumentKind.FOLDER -> {
+                val f = store.folder(local)?.takeIf { it.deletedAt == null } ?: return
+                val p = f.parentId ?: return
+                if (!shared(p)) return
+                store.moveFolder(local, null)
+                folders += local
+            }
+        }
     }
 
     /**
@@ -279,7 +355,10 @@ class LibretaSyncApplier(val exporter: LibretaSyncExporter, var probe: LibretaDi
     }
 
     /** One store write that joins the caller's transaction; invalid content throws [SyncAdapterException] and writes nothing. */
-    fun apply(revision: SyncStagedRevision): SyncApplyOutcome {
+    fun apply(revision: SyncStagedRevision): SyncApplyOutcome = apply(revision, unrestricted = false)
+
+    /** [unrestricted]: a placement this device chose itself (a «Conservar ambas» copy), not checked against [scope]. */
+    internal fun apply(revision: SyncStagedRevision, unrestricted: Boolean): SyncApplyOutcome {
         val m = revision.manifest
         exporter.native(m.doc)?.let { (kind, local) ->
             if (kind == SyncDocumentKind.NOTEBOOK && probe?.hasUnsavedEdits(local) == true) return SyncApplyOutcome.DEFERRED
@@ -287,22 +366,12 @@ class LibretaSyncApplier(val exporter: LibretaSyncExporter, var probe: LibretaDi
         val notebooks = ArrayList<String>()
         val folders = ArrayList<String>()
         val decoded = if (m.kind == SyncHeadKind.DELETE || m.kind == SyncHeadKind.EXIT) null else decode(revision)
+        val allowed = if (unrestricted) null else scope?.invoke(revision.peer)
         try {
             // Untracked: the received revision or writes implied by it, never a local edit (Swift twin documents why).
             store.syncUntracked {
-                if (decoded == null && m.kind == SyncHeadKind.EXIT) {
-                    // Scope exit: the document left the sender's selection; it stays here, detached to the root (Swift twin).
-                    val (kind, local) = exporter.native(m.doc) ?: return@syncUntracked
-                    when (kind) {
-                        SyncDocumentKind.FOLDER -> store.folder(local)?.takeIf { it.deletedAt == null && it.parentId != null }?.let {
-                            store.moveFolder(local, null)
-                            folders += local
-                        }
-                        SyncDocumentKind.NOTEBOOK -> store.notebook(local)?.takeIf { it.deletedAt == null && it.folderId != null }?.let {
-                            place(local, null)
-                            notebooks += local
-                        }
-                    }
+                if (m.kind == SyncHeadKind.EXIT) {
+                    detach(m.doc, allowed, notebooks, folders)
                     return@syncUntracked
                 }
                 if (decoded == null) {
@@ -319,7 +388,7 @@ class LibretaSyncApplier(val exporter: LibretaSyncExporter, var probe: LibretaDi
                 when (decoded.kind) {
                     SyncDocumentKind.FOLDER -> {
                         val id = native(LibretaSyncKind.FOLDER, m.doc)
-                        val parent = parent(decoded.folderParent, store.folder(id)?.parentId, SyncDocumentKind.FOLDER, id)
+                        val parent = parent(decoded.folderParent, store.folder(id)?.parentId, SyncDocumentKind.FOLDER, id, allowed)
                         store.syncApplyFolder(id, decoded.folderTitle, parent)
                         folders += id
                         adoptWaiting(m.doc, id, notebooks, folders)
@@ -329,7 +398,7 @@ class LibretaSyncApplier(val exporter: LibretaSyncExporter, var probe: LibretaDi
                         val root = decoded.notebookJson!!
                         val folder = parent(
                             root["folderId"]?.stringValue?.let { WireUuid.parse(it) }, store.notebook(nbId)?.folderId,
-                            SyncDocumentKind.NOTEBOOK, nbId,
+                            SyncDocumentKind.NOTEBOOK, nbId, allowed,
                         )
                         val nbJson = JsonValue.Obj(
                             LinkedHashMap((translated(root, mapOf("id" to nbId)) as JsonValue.Obj).fields).also {

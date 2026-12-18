@@ -202,6 +202,18 @@ final class LibretaSyncReviewTests: XCTestCase {
         XCTAssertEqual(try a.store.syncLiveDocuments().1.count, notebooks)
     }
 
+    /// WIRE «Review storage» 2: «Conservar ambas» creates the copy in the same folder as the original here, not where
+    /// the received record placed it (redacted, or another folder).
+    func testKeepBothPlacesTheCopyBesideTheOriginal() throws {
+        let (a, _, doc, _, _) = try conflict()
+        let original = try XCTUnwrap(a.notebook(doc))
+        let other = try a.store.createFolder(title: "Otra")
+        _ = try a.store.moveNotebook(original.id, to: other.id)
+        let review = try XCTUnwrap(a.ledger.pending().first)
+        let fork = try XCTUnwrap(try a.ledger.resolve(id: review.id, choice: .keepBoth, visibility: a.all).fork)
+        XCTAssertEqual(try a.notebook(fork.doc)?.folderId, other.id)
+    }
+
     /// The engine fetches only objects the adapter does not hold, so a divergent revision usually arrives without the
     /// records both versions share. The real adapter stores the review input from staging plus what it holds (fix round 2).
     func testReviewInputWithoutRecordsThisDeviceHoldsIsStoredAndResolves() throws {

@@ -338,6 +338,15 @@ final class SyncUITests: XCTestCase {
         let board = SyncStateText.subtreeDeletion(app: "lienzo", title: "Tesis", documents: 1)
         XCTAssertEqual(board.title, "¿Mover el tablero «Tesis» a la Papelera?")
         XCTAssertTrue(board.message.contains("sus tarjetas y 1 subtablero"))
+        // Agreement with the container, and no subfolders invented for an empty folder.
+        XCTAssertTrue(folder.message.contains("que la incluye en su selección. Cada uno la conserva"))
+        XCTAssertTrue(board.message.contains("que lo incluye en su selección. Cada uno lo conserva"))
+        let empty = SyncStateText.subtreeDeletion(app: "libreta", title: "Vacía", documents: 0).message
+        XCTAssertTrue(empty.contains("también se mueve lo que contiene"))
+        XCTAssertFalse(empty.contains("subcarpetas"))
+        XCTAssertEqual(SyncStateText.subtreeSyncNote(app: "libreta"),
+                       "Esta carpeta se sincroniza: la eliminación llega a cada dispositivo que la incluye en su selección. Cada uno la conserva 30 días en la Papelera y se puede restaurar.")
+        XCTAssertTrue(SyncStateText.subtreeSyncNote(app: "lienzo").contains("que los incluye en su selección. Cada uno los conserva"))
     }
 
     /// The Papelera section renders with and without items.

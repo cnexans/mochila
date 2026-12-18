@@ -143,24 +143,28 @@ public enum SyncStateText {
 
     /// Appended to an existing delete confirmation (Lienzo's board alert) when the item is synchronized.
     public static func subtreeSyncNote(app: String) -> String {
-        let what = app == "lienzo" ? "Este tablero y sus subtableros se sincronizan" : "Esta carpeta se sincroniza"
-        return "\(what): la eliminación llega a cada dispositivo que los incluye en su selección. Cada uno los conserva 30 días en la Papelera y se pueden restaurar."
+        if app == "lienzo" {
+            return "Este tablero y sus subtableros se sincronizan: la eliminación llega a cada dispositivo que los incluye en su selección. Cada uno los conserva 30 días en la Papelera y se pueden restaurar."
+        }
+        return "Esta carpeta se sincroniza: la eliminación llega a cada dispositivo que la incluye en su selección. Cada uno la conserva 30 días en la Papelera y se puede restaurar."
     }
 
     /// The confirmation before deleting a synchronized folder (Libreta) or board (Lienzo) with its subtree.
     public static func subtreeDeletion(app: String, title: String, documents: Int) -> (title: String, message: String) {
         let lienzo = app == "lienzo"
         let container = lienzo ? "el tablero" : "la carpeta"
-        let contents: String
+        // The pronouns agree with the container: «la carpeta … la incluye … la conserva», «el tablero … lo incluye».
+        let pronoun = lienzo ? "lo" : "la"
+        let moved: String
         if lienzo {
-            contents = documents == 0 ? "sus tarjetas" : documents == 1 ? "sus tarjetas y 1 subtablero"
-                : "sus tarjetas y \(documents) subtableros"
+            moved = documents == 0 ? "también se mueven sus tarjetas" : documents == 1 ? "también se mueven sus tarjetas y 1 subtablero"
+                : "también se mueven sus tarjetas y \(documents) subtableros"
         } else {
-            contents = documents == 0 ? "sus subcarpetas" : documents == 1 ? "1 libreta y sus subcarpetas"
-                : "\(documents) libretas y sus subcarpetas"
+            moved = documents == 0 ? "también se mueve lo que contiene" : documents == 1 ? "también se mueven 1 libreta y sus subcarpetas"
+                : "también se mueven \(documents) libretas y sus subcarpetas"
         }
         return ("¿Mover \(container) «\(title)» a la Papelera?",
-                "Se sincroniza con tus dispositivos: también se mueven \(contents) en cada dispositivo que la incluye en su selección. Cada uno lo conserva 30 días en la Papelera y se puede restaurar.")
+                "Se sincroniza con tus dispositivos: \(moved) en cada dispositivo que \(pronoun) incluye en su selección. Cada uno \(pronoun) conserva 30 días en la Papelera y se puede restaurar.")
     }
 }
 

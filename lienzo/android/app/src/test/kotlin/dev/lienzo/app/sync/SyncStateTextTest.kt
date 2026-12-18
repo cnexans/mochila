@@ -109,5 +109,6 @@ class SyncStateTextTest {
         val (title, message) = SyncStateText.subtreeDeletion("Tesis", 1)
         assertEquals("¿Mover el tablero «Tesis» a la Papelera?", title)
         assertTrue(message.contains("sus tarjetas y 1 subtablero"))
+        assertTrue(message, message.contains("que lo incluye en su selección. Cada uno lo conserva"))
     }
 }

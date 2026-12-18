@@ -1,5 +1,8 @@
 package dev.libreta.app
 
+import androidx.core.content.ContextCompat
+import android.content.pm.PackageManager
+import android.Manifest
 import android.content.ClipData
 import android.content.Intent
 import android.graphics.Bitmap
@@ -66,6 +69,8 @@ class MainActivity : ComponentActivity() {
     private lateinit var openPdf: ActivityResultLauncher<Array<String>>
     private lateinit var pickMedia: ActivityResultLauncher<PickVisualMediaRequest>
     private lateinit var takePicture: ActivityResultLauncher<Uri>
+    private lateinit var requestCamera: ActivityResultLauncher<String>
+    private var onCameraPermission: ((Boolean) -> Unit)? = null
     private lateinit var createDocument: ActivityResultLauncher<String>
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -83,6 +88,10 @@ class MainActivity : ComponentActivity() {
             onPhoto = null
             pendingPhoto = null
         }
+        requestCamera = registerForActivityResult(ActivityResultContracts.RequestPermission(), registry) { ok ->
+            onCameraPermission?.invoke(ok)
+            onCameraPermission = null
+        }
         createDocument = registerForActivityResult(ActivityResultContracts.CreateDocument(Exports.LIBRETA_MIME), registry) { uri ->
             val id = saveNotebook
             if (uri != null && id != null) vm.exportLibretaTo(id, uri)
@@ -94,14 +103,21 @@ class MainActivity : ComponentActivity() {
             importLibreta = { openDocument.launch(arrayOf(Exports.LIBRETA_MIME, "application/octet-stream", "application/json")) },
             pickImage = { cb -> onImage = cb; pickMedia.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
             takePhoto = { cb ->
-                runCatching {
-                    val dir = File(cacheDir, "camera").apply { mkdirs() }
-                    val f = File(dir, "foto-${System.currentTimeMillis()}.jpg")
-                    val uri = FileProvider.getUriForFile(this, "$packageName.files", f)
-                    pendingPhoto = uri
-                    onPhoto = cb
-                    takePicture.launch(uri)
-                }.onFailure { vm.message("No hay una cámara disponible") }
+                PhotoCapture.start(
+                    granted = ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED,
+                    request = { result -> onCameraPermission = result; requestCamera.launch(Manifest.permission.CAMERA) },
+                    launch = {
+                        runCatching {
+                            val dir = File(cacheDir, "camera").apply { mkdirs() }
+                            val f = File(dir, "foto-${System.currentTimeMillis()}.jpg")
+                            val uri = FileProvider.getUriForFile(this, "$packageName.files", f)
+                            pendingPhoto = uri
+                            onPhoto = cb
+                            takePicture.launch(uri)
+                        }.onFailure { vm.message("No hay una cámara disponible") }
+                    },
+                    denied = { vm.message(PhotoCapture.DENIED_MESSAGE) },
+                )
             },
             pickPdf = { cb -> onPdf = cb; openPdf.launch(arrayOf("application/pdf")) },
             share = ::share,

@@ -6,6 +6,7 @@ import dev.libreta.core.conformance.Conformance
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Before
 import org.junit.Test
@@ -52,7 +53,9 @@ class SyncIncomingAssetTest {
         val asset = store.asset(id) ?: return fail("not stored")
         assertEquals(AssetInspector.pdfPageCount(bytes), asset.pageCount)
         assertEquals(bytes.size.toLong(), asset.byteSize)
-        assertFalse("moved into the library", file.exists())
+        assertTrue("linked into the library", store.assetFile(id).isFile)
+        // The staged file stays until the engine's commit removes it, so a rolled-back write can be retried.
+        assertTrue("still staged", file.exists())
     }
 
     @Test

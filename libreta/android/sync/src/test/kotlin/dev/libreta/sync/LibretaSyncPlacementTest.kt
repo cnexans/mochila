@@ -7,12 +7,19 @@ import dev.libreta.core.allFolders
 import dev.libreta.core.createFolder
 import dev.libreta.core.createNotebook
 import dev.libreta.core.folder
+import dev.libreta.core.moveFolder
 import dev.libreta.core.moveNotebook
 import dev.libreta.core.notebook
 import dev.libreta.core.restoreNotebook
 import dev.libreta.core.runMaintenance
 import dev.libreta.core.trashFolder
+import dev.libreta.core.JsonValue
+import dev.libreta.core.SyncDocumentKind
+import dev.mochila.sync.SqlSyncStore
 import dev.mochila.sync.SyncGrantState
+import dev.mochila.sync.SyncHeadKind
+import dev.mochila.sync.SyncVisibility
+import dev.mochila.sync.WireUuid
 import dev.mochila.sync.SyncMemoryTransport
 import dev.mochila.sync.SyncMessage
 import dev.mochila.sync.SyncReceiptOutcome
@@ -79,6 +86,123 @@ class LibretaSyncPlacementTest {
     }
 
     private fun folder(lib: SyncLibrary, title: String): Folder? = lib.store.allFolders().firstOrNull { it.title == title && it.deletedAt == null }
+
+    /**
+     * The app builds [LibretaSyncAdapter] directly (SyncServices.openAdapter) and never sets `scope`: export must still
+     * widen visibility with the active grants read from the library, so a notebook in a granted folder keeps its
+     * `folderId` and a subfolder its `parentId` (regression: both exported null in the apps). Swift twin
+     * `testAdapterBuiltLikeTheAppsWidensWithActiveGrants`.
+     */
+    @Test fun adapterBuiltLikeTheAppWidensWithActiveGrants() {
+        val a = lib("a")
+        val b = lib("b")
+        pair(a, b)
+        val f = a.store.createFolder("Facultad")
+        val g = a.store.createFolder("Física", f.id)
+        val n = a.store.createNotebook(title = "Óptica", folderId = g.id)
+        share(listOf(a.service.rootOfFolder(f.id)), a, b)
+
+        val sql = LibretaSyncSql(a.store)
+        val app = LibretaSyncAdapter(a.store, sql, SyncStoreIdMap(SqlSyncStore(sql)))
+        assertNull("the app never sets it", app.scope)
+        app.enable()
+        fun rootField(doc: WireUuid, key: String): String? {
+            val r = app.export(doc, WireUuid.random(), emptyList(), WireUuid.random(), SyncVisibility(setOf(doc)))
+            return JsonValue.parse(r.records.getValue(r.manifest.records.first { it.id == doc }.hash))[key]?.stringValue
+        }
+        val ex = a.service.adapter.exporter
+        val fl = ex.logical(SyncDocumentKind.FOLDER, f.id)
+        val gl = ex.logical(SyncDocumentKind.FOLDER, g.id)
+        val nl = ex.logical(SyncDocumentKind.NOTEBOOK, n.id)
+        assertEquals(gl.value, rootField(nl, "folderId"))
+        assertEquals(fl.value, rootField(gl, "parentId"))
+        assertNull("the granted folder's own parent (the library) stays redacted", rootField(fl, "parentId"))
+        assertEquals(a.service.scopeDocuments(), app.grantScope())
+
+        a.store.moveNotebook(n.id, f.id)
+        run(a, b)
+        assertEquals(folder(b, "Facultad")?.id, b.notebooks("Óptica").first().folderId)
+    }
+
+    /** Swift twin `testMovingOutOfASharedFolderSendsAScopeExit`. */
+    @Test fun movingOutOfASharedFolderSendsAScopeExit() {
+        val a = lib("a")
+        val b = lib("b")
+        pair(a, b)
+        val f = a.store.createFolder("Compartida")
+        val g = a.store.createFolder("Sub", f.id)
+        val n = a.store.createNotebook(title = "Sale", folderId = f.id)
+        val m = a.store.createNotebook(title = "Dentro de Sub", folderId = g.id)
+        a.store.createNotebook(title = "Vuelve", folderId = f.id)
+        a.addStroke(n)
+        share(listOf(a.service.rootOfFolder(f.id)), a, b)
+        val fb = folder(b, "Compartida")!!
+        val gb = folder(b, "Sub")!!
+        val nb = b.notebooks("Sale").first()
+        assertEquals(fb.id, nb.folderId)
+
+        a.store.moveNotebook(n.id, null)
+        run(a, b)
+        val doc = a.service.adapter.exporter.logical(SyncDocumentKind.NOTEBOOK, n.id)
+        assertEquals(SyncHeadKind.EXIT, a.service.engine.heads(doc).first().kind)
+        assertEquals(SyncHeadKind.EXIT, b.service.engine.heads(doc).first().kind)
+        assertNull("an exit never trashes", b.store.notebook(nb.id)?.deletedAt)
+        assertNull("no longer shown inside the shared folder", b.store.notebook(nb.id)?.folderId)
+        assertEquals(1, b.elementCount(nb))
+
+        a.addStroke(n, x = 60.0)
+        b.addStroke(nb, x = 90.0)
+        repeat(2) {
+            val (x, y) = run(a, b)
+            assertTrue("edits after the exit stay local", x.sent.isEmpty() && y.sent.isEmpty())
+        }
+        assertEquals(2, a.elementCount(n))
+        assertEquals(2, b.elementCount(nb))
+
+        a.store.moveFolder(g.id, null)
+        run(a, b)
+        assertNull(b.store.folder(gb.id)?.deletedAt)
+        assertNull(b.store.folder(gb.id)?.parentId)
+        assertEquals(gb.id, b.notebooks("Dentro de Sub").first().folderId)
+        assertEquals(g.id, a.store.notebook(m.id)?.folderId)
+
+        val vb = b.notebooks("Vuelve").first()
+        b.store.moveNotebook(vb.id, null)
+        run(b, a)
+        val va = a.notebooks("Vuelve").first()
+        assertNull(va.deletedAt)
+        assertNull(va.folderId)
+        assertTrue(a.service.engine.reviews().isEmpty() && b.service.engine.reviews().isEmpty())
+        assertEquals("ok", a.store.integrityCheck())
+        assertEquals("ok", b.store.integrityCheck())
+    }
+
+    /** F-095, Swift twin `testConcurrentCycleFormingFolderMovesConverge`. */
+    @Test fun concurrentCycleFormingFolderMovesConverge() {
+        val a = lib("a")
+        val b = lib("b")
+        pair(a, b)
+        val p = a.store.createFolder("Padre")
+        val x = a.store.createFolder("X", p.id)
+        val y = a.store.createFolder("Y", p.id)
+        share(listOf(a.service.rootOfFolder(p.id)), a, b)
+        val xb = folder(b, "X")!!
+        val yb = folder(b, "Y")!!
+        val pb = folder(b, "Padre")!!
+
+        a.store.moveFolder(x.id, y.id)
+        b.store.moveFolder(yb.id, xb.id)
+        repeat(2) { run(a, b) }
+        val (l1, l2) = run(a, b)
+        assertTrue("converged", l1.sent.isEmpty() && l2.sent.isEmpty())
+        assertEquals(p.id, a.store.folder(x.id)?.parentId)
+        assertEquals(p.id, a.store.folder(y.id)?.parentId)
+        assertEquals(pb.id, b.store.folder(xb.id)?.parentId)
+        assertEquals(pb.id, b.store.folder(yb.id)?.parentId)
+        assertTrue(a.service.engine.reviews().isEmpty() && b.service.engine.reviews().isEmpty())
+        assertEquals("ok", a.store.integrityCheck())
+        assertEquals("ok", b.store.integrityCheck())
+    }
 
     @Test fun recursiveFolderGrantKeepsPlacement() {
         val a = lib("a")

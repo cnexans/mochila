@@ -22,6 +22,11 @@ public final class LibretaSyncApplier {
 
     public let exporter: LibretaSyncExporter
     public weak var probe: LibretaDirtyEditorProbe?
+    /// The documents a received placement may name for the revision's sender (`LibretaSyncAdapter.pairScope`): a
+    /// received `parentId`/`folderId` outside it is ignored like a redacted one, so a peer can never move a shared
+    /// document into a folder it was not given (where it would silently leave the selection). Nil (the applier alone,
+    /// in tests): every live folder is accepted.
+    public var scope: ((SHA256Hex) throws -> Set<WireUUID>)?
     public var store: LibretaStore { exporter.store }
     private var ids: LibretaSyncIDMap { exporter.ids }
 
@@ -154,12 +159,22 @@ public final class LibretaSyncApplier {
     /// The applied document is live, so it never stays in a folder that is missing or in the local trash (the trash
     /// purge would hard-delete it with that folder): like `restoreNotebook`/`restoreFolder`, it goes to the root and
     /// waits for that folder in `libreta_sync_pending_parents`, so a later revival of the folder by a peer adopts it.
-    private func parent(_ wire: WireUUID?, current: String?, kind: SyncDocumentKind, child: String) throws -> String? {
-        // On every call, not cached: DDL is transactional, so a table created by an apply that rolled back is gone.
-        try sql.execute(LibretaSyncExporter.pendingSchema, [])
-        try sql.execute("DELETE FROM libreta_sync_pending_parents WHERE kind = ? AND native_id = ?", [.text(kind.rawValue), .text(child)])
-        if wire == LibretaSyncExporter.libraryID { return nil }
+    private func parent(_ received: WireUUID?, current: String?, kind: SyncDocumentKind, child: String,
+                        allowed: Set<WireUUID>?) throws -> String? {
+        try clearWaiting(kind, child)
+        if received == LibretaSyncExporter.libraryID { return nil }
+        // A folder this pair does not share is ignored like a redacted parent: the current placement stays.
+        var wire = received
+        if let w = wire, let allowed, !allowed.contains(w), try ids.localID(kind: LibretaSyncKind.folder, logical: w) != nil { wire = nil }
         if let wire, let l = try ids.localID(kind: LibretaSyncKind.folder, logical: wire), let f = try store.folder(l), f.deletedAt == nil {
+            // F-095: concurrent folder moves that would form a cycle (A moved X under Y while B moved Y under X). The
+            // received move loses here and the current placement stays, re-exported as a new local revision
+            // (`markDirty`); the peer does the same with this device's move, so both converge on the placements they
+            // had before the two moves, instead of refusing the revision in every round.
+            if kind == .folder, try l == child || isInside(l, folder: child) {
+                try markDirty(kind, child)
+                return current
+            }
             return l
         }
         // Redacted (null) or not live here: the current placement stays when that folder is live; otherwise the root.
@@ -170,6 +185,55 @@ public final class LibretaSyncApplier {
                             [.text(kind.rawValue), .text(child), .text(waiting.string)])
         }
         return live ? current : nil
+    }
+
+    private func clearWaiting(_ kind: SyncDocumentKind, _ child: String) throws {
+        // On every call, not cached: DDL is transactional, so a table created by an apply that rolled back is gone.
+        try sql.execute(LibretaSyncExporter.pendingSchema, [])
+        try sql.execute("DELETE FROM libreta_sync_pending_parents WHERE kind = ? AND native_id = ?", [.text(kind.rawValue), .text(child)])
+    }
+
+    /// True when the live folder `id` is `folder` or lies below it.
+    private func isInside(_ id: String, folder: String) throws -> Bool {
+        var current: String? = id, steps = 0
+        while let c = current, steps < 4096 {
+            if c == folder { return true }
+            current = try store.folder(c)?.parentId
+            steps += 1
+        }
+        return false
+    }
+
+    /// Marks a document changed outside the untracked apply, so the next capture exports its local state as a new
+    /// revision (the same mark `LibretaSyncAdapter.markScopeChange` writes).
+    private func markDirty(_ kind: SyncDocumentKind, _ local: String) throws {
+        try sql.execute("""
+            INSERT INTO sync_dirty (doc_kind, native_id, generation) VALUES (?, ?, (SELECT value FROM sync_generation) + 1)
+            ON CONFLICT (doc_kind, native_id) DO UPDATE SET generation = excluded.generation
+            """, [.text(kind.rawValue), .text(local)])
+    }
+
+    /// A received scope exit (RFC «Send a scope exit … Preserve detached local content»): the document stays here and
+    /// is never trashed. When it still sits inside the sender's selection (its parent is shared with that peer), it is
+    /// detached to the library root, so it leaves the selection here too and later edits on either side stay local; a
+    /// document whose parent already left (the children of an exited folder) keeps its place.
+    private func detach(_ doc: WireUUID, allowed: Set<WireUUID>?, change: inout LibretaSyncChange) throws {
+        guard let (kind, local) = try exporter.native(doc: doc) else { return }
+        try clearWaiting(kind, local)
+        func shared(_ parent: String) throws -> Bool {
+            guard let allowed else { return true }
+            return try ids.logicalID(kind: LibretaSyncKind.folder, local: parent).map(allowed.contains) ?? false
+        }
+        switch kind {
+        case .notebook:
+            guard let n = try store.notebook(local), n.deletedAt == nil, let f = n.folderId, try shared(f) else { return }
+            try place(notebook: local, in: nil)
+            change.notebooks.append(local)
+        case .folder:
+            guard let f = try store.folder(local), f.deletedAt == nil, let p = f.parentId, try shared(p) else { return }
+            _ = try store.moveFolder(local, to: nil)
+            change.folders.append(local)
+        }
     }
 
     /// Moves the children that were waiting for the folder `logical` (now live as `folder`) under it.
@@ -234,13 +298,17 @@ public final class LibretaSyncApplier {
 
     /// Writes the revision in one store write that joins the caller's transaction (engine mappings, history and
     /// receipt commit with it). Invalid content throws `SyncAdapterError` and writes nothing.
-    public func apply(_ revision: SyncStagedRevision) throws -> SyncApplyOutcome {
+    public func apply(_ revision: SyncStagedRevision) throws -> SyncApplyOutcome { try apply(revision, unrestricted: false) }
+
+    /// `unrestricted`: a placement this device chose itself (a «Conservar ambas» copy), not checked against `scope`.
+    func apply(_ revision: SyncStagedRevision, unrestricted: Bool) throws -> SyncApplyOutcome {
         let m = revision.manifest
         if let (kind, local) = try exporter.native(doc: m.doc), kind == .notebook, probe?.hasUnsavedEdits(notebookId: local) ?? false {
             return .deferred
         }
         var change = LibretaSyncChange(notebooks: [], folders: [])
         let decoded: Decoded? = m.kind == .delete || m.kind == .exit ? nil : try decode(revision)
+        let allowed = unrestricted ? nil : try scope?(revision.peer)
         do {
             // Untracked: everything written here is the received revision or implied by it (adopting a waiting
             // notebook, detaching a deleted folder's children), never a local edit. The engine rechecks the generation
@@ -249,21 +317,7 @@ public final class LibretaSyncApplier {
             try store.syncUntracked {
                 switch m.kind {
                 case .exit:
-                    // Scope exit (RFC «Moves across grants», row «Source only»): the document left the sender's
-                    // selection. It stays here, detached to the local root, never trashed.
-                    guard let (kind, local) = try exporter.native(doc: m.doc) else { return }
-                    switch kind {
-                    case .folder:
-                        if let f = try store.folder(local), f.deletedAt == nil, f.parentId != nil {
-                            try store.moveFolder(local, to: nil)
-                            change.folders.append(local)
-                        }
-                    case .notebook:
-                        if let n = try store.notebook(local), n.deletedAt == nil, n.folderId != nil {
-                            try place(notebook: local, in: nil)
-                            change.notebooks.append(local)
-                        }
-                    }
+                    try detach(m.doc, allowed: allowed, change: &change)
                 case .delete:
                     guard let (kind, local) = try exporter.native(doc: m.doc) else { return }
                     switch kind {
@@ -277,7 +331,8 @@ public final class LibretaSyncApplier {
                     switch d.kind {
                     case .folder:
                         let id = try native(LibretaSyncKind.folder, m.doc)
-                        let parent = try parent(d.folder!.parent, current: try store.folder(id)?.parentId, kind: .folder, child: id)
+                        let parent = try parent(d.folder!.parent, current: try store.folder(id)?.parentId, kind: .folder, child: id,
+                                                allowed: allowed)
                         try store.syncApplyFolder(id: id, title: d.folder!.title, parentId: parent)
                         change.folders.append(id)
                         try adoptWaiting(m.doc, folder: id, change: &change)
@@ -285,7 +340,8 @@ public final class LibretaSyncApplier {
                         let nbID = try native(LibretaSyncKind.notebook, m.doc)
                         var nbJSON = Self.translated(d.notebookJSON!, ["id": nbID])
                         let folder = try parent(d.notebookJSON!["folderId"]?.stringValue.flatMap(WireUUID.init),
-                                                current: try store.notebook(nbID)?.folderId, kind: .notebook, child: nbID)
+                                                current: try store.notebook(nbID)?.folderId, kind: .notebook, child: nbID,
+                                                allowed: allowed)
                         if var o = nbJSON.objectValue {
                             o["folderId"] = folder.map(JSONValue.string) ?? .null
                             nbJSON = .object(o)

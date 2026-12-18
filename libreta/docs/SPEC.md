@@ -1457,9 +1457,11 @@ target real behavior ([CHANGES](../../docs/2026/12-15-sincronizacion-local/CHANG
   has the page in its Papelera): ties are accepted and ordered by page id, and restoring a page whose key a live page
   now holds re-keys it right after that page.
 - **Known limits.** `libreta_sync_objects` is collected on enable and after each purge (fix-2): payloads no
-  current head, plan or open review references are deleted. A receiver reads each verified staged object into memory,
-  which costs about 440 MB of RSS for a 200 MB PDF on Swift. Code (SAS) pairing has only in-process tests; comparing
-  codes between two physical devices is a manual check.
+  current head, plan or open review references are deleted. A receiver holds only manifests in memory: the engine hashes
+  staged assets in 1 MiB chunks, the apply checks each asset through a memory map (no heap copy) and links it into
+  the library (the peak for a 200 MB PDF is to be measured on devices,
+  MANUAL-DEVICE-TESTS §11). Code (SAS) pairing has only in-process tests; comparing codes between two physical devices
+  is a manual check.
 - **CLI.** `libreta sync enable|identity|pair|grant|approve|serve|connect|status|revoke|forget`. The CLI keeps its own
   key in a 0600 file. `make sync-test`, `make sync-interop` (Swift CLI with Kotlin over 127.0.0.1 TLS) and the opt-in
   `make sync-perf` cover it. `make sync-e2e` runs the same-network simulator harness by hand.
