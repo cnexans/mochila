@@ -72,6 +72,7 @@ import dev.mochila.sync.SyncPlatform
 import dev.mochila.sync.SyncProposalState
 import dev.mochila.sync.SyncRootKind
 import dev.mochila.sync.SyncSelectionItem
+import dev.mochila.sync.SyncSelectionLogic
 import dev.mochila.sync.SyncService
 import dev.mochila.sync.SyncServiceAction
 import dev.mochila.sync.SyncServiceState
@@ -440,10 +441,11 @@ private fun Approval(p: SyncProposalState, perform: (SyncServiceAction) -> Unit)
 /** Rows without a toggle; the semantics keep the selected state so tests read the exact selection. */
 @Composable
 private fun ReadOnlyItems(items: List<SyncSelectionItem>, incoming: Boolean) {
-    val depths = remember(items) { SyncText.depths(items) }
-    for (item in items) {
+    // Tree order: a child under its parent, whatever order the adapter listed them in (Apple SyncSelectionLogic).
+    val ordered = remember(items) { SyncSelectionLogic.ordered(items) }
+    for ((item, depth) in ordered) {
         Row(
-            Modifier.fillMaxWidth().padding(start = (24 * (depths[item.id] ?: 0)).dp, top = 4.dp, bottom = 4.dp)
+            Modifier.fillMaxWidth().padding(start = (24 * depth).dp, top = 4.dp, bottom = 4.dp)
                 .semantics(mergeDescendants = true) { toggleableState = ToggleableState(item.selected) }
                 .testTag("sync.item.${if (incoming) "in" else "out"}.${item.title}"),
             verticalAlignment = Alignment.CenterVertically,
@@ -536,13 +538,13 @@ private fun Duplicates(p: SyncProposalState, perform: (SyncServiceAction) -> Uni
 
 @Composable
 private fun SelectionItems(p: SyncProposalState, items: List<SyncSelectionItem>, incoming: Boolean, perform: (SyncServiceAction) -> Unit) {
-    val depths = remember(items) { SyncText.depths(items) }
+    val ordered = remember(items) { SyncSelectionLogic.ordered(items) }
     if (incoming && items.none { it.kind == SyncRootKind.LIBRARY } && items.size > 1) {
         // Selects every item offered now; only a library root covers future content (as on Apple).
-        val all = items.all { it.selected }
+        val all = SyncSelectionLogic.allSelected(items)
         Row(
             Modifier.fillMaxWidth().toggleable(all, role = Role.Checkbox) {
-                for (i in items) if (i.selected == all) perform(SyncServiceAction.ToggleSelection(p.peer, i.id, incoming))
+                for (id in SyncSelectionLogic.togglesForAll(items)) perform(SyncServiceAction.ToggleSelection(p.peer, id, incoming))
             }.testTag("sync.selectAll"),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -555,12 +557,15 @@ private fun SelectionItems(p: SyncProposalState, items: List<SyncSelectionItem>,
             }
         }
     }
-    for (item in items) {
+    for ((item, depth) in ordered) {
         val tag = "sync.item.${if (incoming) "in" else "out"}.${item.title}"
-        // One focusable checkbox per row for TalkBack: the row toggles, the checkbox only draws the state.
+        // One focusable checkbox per row for TalkBack: the row toggles, the checkbox only draws the state. A folder or
+        // board covers its subtree: ticking it ticks its children, unticking a child unticks its ancestors (F-149).
         Row(
-            Modifier.fillMaxWidth().padding(start = (24 * (depths[item.id] ?: 0)).dp)
-                .toggleable(item.selected, role = Role.Checkbox) { perform(SyncServiceAction.ToggleSelection(p.peer, item.id, incoming)) }
+            Modifier.fillMaxWidth().padding(start = (24 * depth).dp)
+                .toggleable(item.selected, role = Role.Checkbox) {
+                    for (id in SyncSelectionLogic.toggles(item.id, items)) perform(SyncServiceAction.ToggleSelection(p.peer, id, incoming))
+                }
                 .testTag(tag),
             verticalAlignment = Alignment.CenterVertically,
         ) {
