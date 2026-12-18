@@ -131,11 +131,20 @@ fun LibretaStore.syncNotebookBytes(id: String): Long = read {
         """.trimIndent(),
         id,
     )?.long("n") ?: 0L
+    // Asset IDs from the JSON columns only: decoding every element (stroke blobs included) made ROOTS and the selection
+    // screen read the whole library. Only image elements carry an asset.
     val assets = sortedSetOf<String>()
     notebook(id)?.cover?.imageAssetId?.let { assets.add(it) }
-    for (p in pages(id)) {
-        p.background.assetId?.let { assets.add(it) }
-        for (e in elements(p.id)) e.content.assetId?.let { assets.add(it) }
+    for (r in db.query(
+        """
+        SELECT background_json AS j FROM pages WHERE notebook_id = ? AND deleted_at IS NULL AND background_json IS NOT NULL
+        UNION ALL
+        SELECT e.data_json AS j FROM elements e JOIN pages p ON p.id = e.page_id
+        WHERE p.notebook_id = ? AND p.deleted_at IS NULL AND e.kind = 'image'
+        """.trimIndent(),
+        id, id,
+    )) {
+        r.string("j")?.let { j -> runCatching { JsonValue.parse(j) }.getOrNull()?.get("assetId")?.stringValue }?.let { assets.add(it) }
     }
     rows + assets.sumOf { asset(it)?.byteSize ?: 0L }
 }
