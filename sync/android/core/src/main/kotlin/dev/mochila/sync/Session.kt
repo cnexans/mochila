@@ -510,7 +510,8 @@ internal class SessionRunner(
 
         /** The ancestry walk of new documents asks for at most historyBudget times this many revisions per round. */
         const val NEW_ANCESTRY_FACTOR = 4
-        private val CAPTURE_LOCK = Any()
+        /** Serializes capture, apply and trash maintenance in this process. */
+        internal val CAPTURE_LOCK = Any()
 
         /** Saturating sum of announced object lengths: a hostile total never wraps. */
         fun total(objects: List<SyncMessage.ObjectEntry>): Long = objects.fold(0L) { a, o -> SyncDefaultCapacityEstimator.add(a, o.bytes) }

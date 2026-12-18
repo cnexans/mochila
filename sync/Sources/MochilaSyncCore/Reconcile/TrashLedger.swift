@@ -85,11 +85,12 @@ public final class SyncTrashLedger {
         let t = now()
         var purged: [WireUUID] = []
         for var marker in try trashed() where marker.restorable && t >= marker.expiresAt && !pinned.contains(marker.doc) {
-            try store.transaction {
+            // Serialized with session capture and apply (the host runs it beside rounds, off the main thread).
+            try SessionRunner.captureLock.withLock { try store.transaction {
                 try adapter.purge(doc: marker.doc)
                 marker.restorable = false
                 try store.saveTrashMarker(marker)
-            }
+            } }
             purged.append(marker.doc)
         }
         return purged

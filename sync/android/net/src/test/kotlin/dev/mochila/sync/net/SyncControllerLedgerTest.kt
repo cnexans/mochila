@@ -1,6 +1,7 @@
 package dev.mochila.sync.net
 
 import dev.mochila.sync.Sha256Hex
+import dev.mochila.sync.digest
 import dev.mochila.sync.SqlSyncStore
 import dev.mochila.sync.SyncDeviceSummary
 import dev.mochila.sync.SyncDiscovery
@@ -106,6 +107,31 @@ class SyncControllerLedgerTest {
         waitUntil("incoming proposal") { phone.state.proposals.any { it.peer == macPin && it.incoming.isNotEmpty() } }
         phone.controller.perform(SyncServiceAction.ApproveSelection(macPin))
         waitUntil("documents received", 20_000) { phone.adapter.allDocs() == docs.sorted() }
+    }
+
+    /** Swift twin `testExpiredTrashIsPurgedByTheControllerAndLeavesThePapelera` (fix round 2). */
+    @Test
+    fun expiredTrashIsPurgedByTheControllerAndLeavesThePapelera() = runBlocking {
+        val d = RealSide("Mac")
+        d.controller.perform(SyncServiceAction.SetEnabled(true))
+        val old = WireUuid.random()
+        val fresh = WireUuid.random()
+        d.adapter.createDoc(old, "Vieja")
+        d.adapter.createDoc(fresh, "Nueva")
+        val day = 24L * 60 * 60 * 1000
+        for ((doc, age) in listOf(old to 31L, fresh to 1L)) {
+            val deletion = WireUuid.random()
+            d.store.saveRevision(dev.mochila.sync.SyncStoredRevision(doc, deletion, emptyList(), Sha256Hex.digest(doc.value.toByteArray()),
+                dev.mochila.sync.SyncHeadKind.DELETE, WireUuid.random()))
+            d.store.setHead(doc, deletion)
+            d.store.saveTrashMarker(dev.mochila.sync.SyncTrashMarker(doc, deletion, listOf(doc), System.currentTimeMillis() - age * day, true))
+        }
+        d.controller.refresh()
+        assertEquals("an expired payload is never offered for «Restaurar»", listOf(fresh), d.state.trash.map { it.doc })
+        d.controller.maintainTrash()
+        assertEquals("purged, the marker stays", false, d.store.trashMarkers().first { it.doc == old }.restorable)
+        assertEquals(true, d.store.trashMarkers().first { it.doc == fresh }.restorable)
+        assertEquals(listOf(fresh), d.state.trash.map { it.doc })
     }
 
     @Test

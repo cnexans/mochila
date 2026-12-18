@@ -378,8 +378,30 @@ class SyncController(
             networkAvailable?.let { engine.handle(SyncLifecycleEvent.NetworkChanged(it)) }
             if (foreground) engine.handle(SyncLifecycleEvent.Foreground)
             if (env.changePollMillis > 0) scope.launch { watchGeneration(r) }
+            scope.launch {
+                while (true) {
+                    maintainTrash(r)
+                    delay(24L * 60 * 60 * 1000)
+                }
+            }
             return r
         }
+    }
+
+    /**
+     * PRD/RFC 30-day retention: purges the payloads of synchronized deletions whose retention ended (never while a review
+     * pins the document; markers stay, no longer restorable). Runs on the IO scope at start and daily (Swift twin).
+     */
+    internal fun maintainTrash() {
+        running?.let { maintainTrash(it) }
+    }
+
+    private fun maintainTrash(r: Running) {
+        runCatching {
+            val pinned = SyncReviewLedger(r.store, r.adapter, env.nowMillis).pinnedDocuments()
+            SyncTrashLedger(r.store, r.adapter, env.nowMillis).maintenance(pinned)
+        }
+        refresh()
     }
 
     /** Turns local writes into DurableWrite while exchange is allowed; one cheap query per tick. */
@@ -1097,7 +1119,9 @@ class SyncController(
                 peer = v.peer,
             )
         }
-        val trash = SyncTrashLedger(r.store, r.adapter, env.nowMillis).trashed().filter { it.restorable }.map { m ->
+        // Expired payloads are not restorable even before the maintenance pass marks them (never listed at 0 days).
+        val now = env.nowMillis()
+        val trash = SyncTrashLedger(r.store, r.adapter, env.nowMillis).trashed().filter { it.restorable && now < it.expiresAtMillis }.map { m ->
             // The deletion revision's author: a paired device's installation, or this one (null).
             val author = runCatching { r.store.revision(m.doc, m.deletion)?.author }.getOrNull()
             SyncTrashItem(m.doc, r.adapter.title(m.doc) ?: "Documento", author?.let { authors[it] }, m.receivedAtMillis, m.expiresAtMillis, m.affected.size)

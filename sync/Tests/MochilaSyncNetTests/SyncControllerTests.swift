@@ -772,6 +772,33 @@ final class SyncControllerTests: XCTestCase {
         return (padPin, macPin)
     }
 
+    /// Fix round 2: the 30-day retention runs from the controller. An expired synchronized deletion leaves the
+    /// Papelera at once (never listed at 0 days) and the maintenance pass purges it; a fresh one stays restorable.
+    func testExpiredTrashIsPurgedByTheControllerAndLeavesThePapelera() async throws {
+        let d = try device("Mac", SyncMemoryDiscoveryNetwork())
+        await d.controller.perform(.setEnabled(true))
+        let store = SQLSyncStore(sql: d.sql)
+        let old = WireUUID.random(), fresh = WireUUID.random()
+        try d.adapter.createDoc(old, title: "Vieja")
+        try d.adapter.createDoc(fresh, title: "Nueva")
+        let day: TimeInterval = 86_400
+        for (doc, age) in [(old, 31.0), (fresh, 1.0)] {
+            let deletion = WireUUID.random()
+            try store.saveRevision(SyncStoredRevision(doc: doc, rev: deletion, parents: [], digest: SHA256Hex.digest(of: Data(doc.string.utf8)),
+                                                      kind: .delete, author: .random()))
+            try store.setHead(doc: doc, rev: deletion)
+            try store.saveTrashMarker(SyncTrashMarker(doc: doc, deletion: deletion, affected: [doc],
+                                                      receivedAt: Date().addingTimeInterval(-age * day), restorable: true))
+        }
+        d.controller.refresh()
+        XCTAssertEqual(d.controller.state.trash.map(\.doc), [fresh], "an expired payload is never offered for «Restaurar»")
+        await d.controller.maintainTrash()
+        XCTAssertEqual(try store.trashMarkers().first { $0.doc == old }?.restorable, false, "purged, the marker stays")
+        XCTAssertEqual(try store.trashMarkers().first { $0.doc == fresh }?.restorable, true)
+        XCTAssertEqual(d.controller.state.trash.map(\.doc), [fresh])
+        XCTAssertTrue(d.controller.state.errors.isEmpty)
+    }
+
     /// The real controller (not FakeSyncService) fills «Papelera», «Revisar versiones» and the synced set, and
     /// «Restaurar» and «Aplicar decisión» act on the engine ledgers.
     func testTrashReviewsAndSyncedComeFromTheLedgers() async throws {
