@@ -1131,6 +1131,30 @@ class FakeScenarioTests(unittest.TestCase):
         self.assertTrue(list(art.glob("*/libreta/ipad-ipad/ab/steps/*-ipad-resolve.png")), "the decision is captured")
         shutil.rmtree(art)
 
+    def test_a_folder_share_that_never_settles_is_soft_and_the_conflict_still_runs(self):
+        """Seen on ipad-ipad at 3c4479f: after a nested folder is shared the round never reaches «Al día». That is
+        recorded as a failed folder check; the offline conflict, the decision and the revocation still report."""
+        original = o.FakeSide._step_waitUpToDate
+        calls = {"n": 0}
+
+        def wait(side, a, t):
+            if any(r for r in side.dev.grants.values() if o.FOLDER in r) and not calls["n"]:
+                calls["n"] += 1
+                raise o.HarnessError("still «Cambios pendientes» after 180 s")
+            return original(side, a, t)
+
+        o.FakeSide._step_waitUpToDate = wait
+        try:
+            code, out, art = run("--app", "libreta", "--pairs", "ipad-ipad", "--directions", "ab")
+        finally:
+            o.FakeSide._step_waitUpToDate = original
+        self.assertEqual(code, 1, out)
+        checks = {c["name"]: c["status"] for c in self.summary(art, "libreta")["checks"]}
+        self.assertEqual(checks["ipad-ipad/ab folders: shared, moved, deleted and restored on both sides"], "fail")
+        self.assertEqual(checks["ipad-ipad/ab offline conflict: «Revisar versiones» opens on A"], "pass")
+        self.assertEqual(checks["ipad-ipad/ab revoked by B: B unchanged after A edits"], "pass")
+        shutil.rmtree(art)
+
     def test_a_received_notebook_that_loses_its_folder_fails_placement(self):
         """A receiver that drops a notebook's folder (lands it at the root although the folder is shared) passes the
         content checks of older harness versions; the placement checks catch it."""

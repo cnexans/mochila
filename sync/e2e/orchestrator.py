@@ -1577,6 +1577,16 @@ FOLDER, SUBFOLDER, PLACED = "E2E Carpeta", "E2E Subcarpeta", "E2E Ubicado"
 
 
 def libreta_folder_scenario(ctx: Ctx):
+    """Runs _libreta_folder_scenario; a failed step (e.g. a round that never reaches «Al día») is recorded and the
+    offline conflict, the decision and the revocation still run."""
+    try:
+        _libreta_folder_scenario(ctx)
+    except HarnessError as e:
+        ctx.check("folders: shared, moved, deleted and restored on both sides", False, str(e), e.device or ctx.b.label,
+                  e.step or "folders", soft=True)
+
+
+def _libreta_folder_scenario(ctx: Ctx):
     """RFC «Adapter obligations» (folders and placement), WIRE «Placement» and PRD «Deletion and recovery» for Libreta
     (MANUAL-DEVICE-TESTS 12): A shares a folder with a subfolder and a notebook inside; both libraries must place them
     the same way. A then moves the notebook up one level, the move must reach B; A deletes it, B must hold it in its
