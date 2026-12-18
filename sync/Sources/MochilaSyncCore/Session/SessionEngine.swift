@@ -128,6 +128,9 @@ final class SessionRunner {
     var unavailable: Set<WireUUID> = []
     private var peerPlans: [IncomingPlan] = []
     private var openPlan: IncomingPlan?
+    /// Peer plans for documents held here outside this peer's scope: answered ERROR(INVALID_OBJECT, plan) without
+    /// fetching anything, and left out of the capacity estimate.
+    private var outOfScope: Set<WireUUID> = []
     var peerPlanned = false
     /// True once select() activated a grant in this round.
     var activated = false
@@ -872,8 +875,15 @@ final class SessionRunner {
                   !peerPlans.contains(where: { $0.plan.id == p.id }), !peerPlanned,
                   peerPlans.count < config.maxPeerPlans else { throw bad }
             if !scopeDocs.contains(p.doc) {
-                // Outside this device's agreed scope: a held document, or a new one no agreed root could contain.
-                if try !store.heads(doc: p.doc).isEmpty || !couldAdmitNew(p.doc) { throw SessionStop.send(.unauthorized) }
+                if try !store.heads(doc: p.doc).isEmpty {
+                    // A document held here outside this peer's scope: the sender sees it inside (a move one side has
+                    // not received yet, often through a third device). Refused per plan in the transfer phase, never
+                    // by closing the round, which would block the rest of the shared selection on every later round.
+                    outOfScope.insert(p.id)
+                } else if try !couldAdmitNew(p.doc) {
+                    // A new document no agreed root could contain.
+                    throw SessionStop.send(.unauthorized)
+                }
             }
             openPlan = IncomingPlan(plan: p, objects: [])
         case .objects(let o):
@@ -988,7 +998,7 @@ final class SessionRunner {
     /// Sends the whole batch's estimate (the UI's «Sin espacio» reads it) and decides which incoming plans fit.
     private func capacity() async throws {
         guard let epoch else { return }
-        let costs = peerPlans.map { p in
+        let costs = peerPlans.filter { !outOfScope.contains($0.plan.id) }.map { p in
             SyncPlanCost(plan: p.plan.id, objects: p.objects,
                          apply: SyncApplyCost(scratchBytes: 0, finalCopyBytes: 0, journalBytes: Self.total(p.objects)))
         }
@@ -1117,6 +1127,7 @@ final class SessionRunner {
 
     private func receivePlan(_ ip: IncomingPlan) async throws {
         let p = ip.plan
+        if outOfScope.contains(p.id) { throw PlanFailure(code: .invalidObject) }
         if let r = try store.receipt(plan: p.id) {
             guard r.peer == peer, r.doc == p.doc, r.head == p.head, r.manifestHash == p.manifestHash else {
                 throw PlanFailure(code: .invalidObject)

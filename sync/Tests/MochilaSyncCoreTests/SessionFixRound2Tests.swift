@@ -1,0 +1,68 @@
+import Foundation
+import XCTest
+@testable import MochilaSyncCore
+
+/// Engine regressions from review round 2 (twin of SessionFixRound2Test.kt): out-of-scope plans, deletions never held,
+/// review plans checked against the local relation, revoked selections and re-paired keys.
+final class SessionFixRound2Tests: XCTestCase {
+    var root: URL!
+    var a: TestPeer!
+    var b: TestPeer!
+
+    override func setUpWithError() throws {
+        root = try Sessions.tempRoot()
+        a = try TestPeer("a", root: root)
+        b = try TestPeer("b", root: root)
+    }
+
+    override func tearDownWithError() throws { try? FileManager.default.removeItem(at: root) }
+
+    func seed(_ p: TestPeer, _ label: String, note: String = "hola", image: Data? = nil) throws {
+        let d = p.doc(label)
+        try p.adapter.createDoc(d, title: "Doc " + label)
+        try p.adapter.setNote(d, note: SyncIDs.label("note:" + label), text: note)
+        if let image { try p.adapter.addImage(d, image: SyncIDs.label("image:" + label), bytes: image) }
+    }
+
+    func outcomes(_ s: SyncSessionSummary, _ doc: WireUUID, _ r: Sessions.Result) -> [SyncReceiptOutcome] {
+        let plans = Set(r.all.compactMap { m -> WireUUID? in
+            if case .plan(let p) = m, p.doc == doc { return p.id } else { return nil }
+        })
+        return s.sent.filter { plans.contains($0.key) }.map(\.value) + s.received.filter { plans.contains($0.key) }.map(\.value)
+    }
+
+    // MARK: A held document outside the receiver's scope
+
+    /// Three devices: A↔C and C↔B share everything; A↔B share less on B's side (B moved «relayed» out of the shared
+    /// part, or A has not received a move yet). A plans «relayed» as new to B (B never advertised or acknowledged it),
+    /// B holds it outside its scope for A: the plan is refused on its own and the rest of the round still syncs.
+    func testAPlanForADocumentHeldOutsideTheReceiversScopeIsRefusedWithoutClosingTheRound() async throws {
+        let c = try TestPeer("c", root: root)
+        try seed(a, "shared")
+        try seed(a, "relayed")
+        try Sessions.grantAll(a, c, epoch: SyncIDs.label("epoch:ac"))
+        _ = await Sessions.run(a, c)
+        try Sessions.grantAll(c, b, epoch: SyncIDs.label("epoch:cb"), also: [a.library])
+        _ = await Sessions.run(c, b)
+        XCTAssertNotNil(try b.adapter.snapshot(a.doc("relayed")), "B holds it through C")
+        try a.trust(b)
+        try b.trust(a)
+        let at = Date(timeIntervalSince1970: 0), epoch = SyncIDs.label("epoch:ab")
+        try a.store.saveGrant(SyncGrant(peer: b.pin, epoch: epoch, outgoing: [SyncMessage.SubscribeRoot(id: a.library, recursive: true)],
+                                        incoming: [], state: .active, updatedAt: at))
+        try b.store.saveGrant(SyncGrant(peer: a.pin, epoch: epoch, outgoing: [],
+                                        incoming: [SyncMessage.SubscribeRoot(id: a.doc("shared"), recursive: false)],
+                                        state: .active, updatedAt: at))
+        try a.adapter.setNote(a.doc("shared"), note: SyncIDs.label("note:shared"), text: "editado en A")
+        for (x, y) in [(a!, b!), (b!, a!)] {
+            let r = await Sessions.run(x, y)
+            XCTAssertEqual(r.a.end, .done, "never UNAUTHORIZED for the whole pair")
+            XCTAssertEqual(r.b.end, .done)
+            let relayed = outcomes(r.a, a.doc("relayed"), r) + outcomes(r.b, a.doc("relayed"), r)
+            XCTAssertTrue(relayed.allSatisfy { $0 == .rejected(.invalidObject) }, "\(relayed)")
+        }
+        XCTAssertEqual(try b.adapter.snapshot(a.doc("shared")), try a.adapter.snapshot(a.doc("shared")),
+                       "the shared document still syncs")
+        XCTAssertEqual(try b.store.heads(doc: a.doc("shared")), try a.store.heads(doc: a.doc("shared")))
+    }
+}

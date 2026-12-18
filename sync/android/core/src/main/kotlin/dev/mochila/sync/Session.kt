@@ -147,6 +147,8 @@ internal class SessionRunner(
     private val unavailable = HashSet<WireUuid>()
     private val peerPlans = ArrayList<IncomingPlan>()
     private var openPlan: IncomingPlan? = null
+    /** Peer plans for documents held here outside this peer's scope: refused per plan, left out of capacity. */
+    private val outOfScope = HashSet<WireUuid>()
     private var peerPlanned = false
     /** True once select() activated a grant in this round. */
     private var activated = false
@@ -897,8 +899,11 @@ internal class SessionRunner(
             is SyncMessage.Plan -> {
                 if (openPlan != null || m.epoch != epoch || (m.mode != SyncPlanMode.APPLY && m.base == null) || peerPlans.any { it.plan.id == m.id } || peerPlanned ||
                     peerPlans.size >= config.maxPeerPlans) bad()
-                if (m.doc !in scopeDocs && (store.heads(m.doc).isNotEmpty() || !couldAdmitNew(m.doc))) {
-                    throw SessionStop.Send(SyncErrorCode.UNAUTHORIZED)
+                if (m.doc !in scopeDocs) {
+                    // Held here outside this peer's scope (the sender sees it inside): refused per plan, never by
+                    // closing the round (Swift twin). A new document no agreed root could contain is UNAUTHORIZED.
+                    if (store.heads(m.doc).isNotEmpty()) outOfScope += m.id
+                    else if (!couldAdmitNew(m.doc)) throw SessionStop.Send(SyncErrorCode.UNAUTHORIZED)
                 }
                 openPlan = IncomingPlan(m, ArrayList())
             }
@@ -996,7 +1001,7 @@ internal class SessionRunner(
     /** Sends the whole batch's estimate (the UI's «Sin espacio» reads it) and decides which incoming plans fit. */
     private suspend fun capacity() {
         val epoch = this.epoch ?: return
-        val costs = peerPlans.map { p -> SyncPlanCost(p.plan.id, p.objects, SyncApplyCost(0, 0, total(p.objects))) }
+        val costs = peerPlans.filter { it.plan.id !in outOfScope }.map { p -> SyncPlanCost(p.plan.id, p.objects, SyncApplyCost(0, 0, total(p.objects))) }
         val sizes = HashMap<Sha256Hex, Long>()
         peerPlans.forEach { p -> p.objects.forEach { sizes[it.hash] = it.bytes } }
         val free = ctx.freeSpace.freeBytes()
@@ -1136,6 +1141,7 @@ internal class SessionRunner(
 
     private suspend fun receivePlan(ip: IncomingPlan) {
         val p = ip.plan
+        if (p.id in outOfScope) throw PlanFailure(SyncErrorCode.INVALID_OBJECT)
         store.receipt(p.id)?.let { r ->
             if (r.peer != peer || r.doc != p.doc || r.head != p.head || r.manifestHash != p.manifestHash) throw PlanFailure(SyncErrorCode.INVALID_OBJECT)
             // Committed and stored replay; a conflict or a rejection is decided again against this round's heads
