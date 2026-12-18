@@ -3,8 +3,10 @@ package dev.libreta.sync
 import dev.libreta.core.allFolders
 import dev.libreta.core.createFolder
 import dev.libreta.core.createNotebook
+import dev.libreta.core.elements
 import dev.libreta.core.moveNotebook
 import dev.libreta.core.notebook
+import dev.libreta.core.pages
 import dev.mochila.sync.SyncMemoryTransport
 import dev.mochila.sync.SyncMessage
 import dev.mochila.sync.SyncReceiptOutcome
@@ -77,6 +79,50 @@ class LibretaSyncScopeExitTest {
         assertEquals(2, a.elementCount(n))
         assertEquals(2, b.elementCount(nb))
         assertTrue(b.service.engine.reviews().isEmpty())
+    }
+
+    /** Swift twin `testRelinkingADetachedNotebookKeepsThePeersDetachedEdits` (review fix 3). */
+    @Test fun relinkingADetachedNotebookKeepsThePeersDetachedEdits() {
+        val a = lib("a")
+        val b = lib("b")
+        a.service.trust(b.peer)
+        b.service.trust(a.peer)
+        val f = a.store.createFolder("Facultad")
+        val n = a.store.createNotebook(title = "Álgebra", folderId = f.id)
+        a.addStroke(n)
+        a.service.propose(b.pin, listOf(a.service.rootOfFolder(f.id)))
+        b.service.approve(a.pin)
+        run(a, b)
+        val nb = b.notebooks("Álgebra").single()
+        a.store.moveNotebook(n.id, null)
+        run(a, b)
+        assertNull("detached on B", b.store.notebook(nb.id)?.folderId)
+
+        b.addStroke(nb, x = 90.0)
+        for ((x, y) in listOf(b to a, a to b)) {
+            val r = run(x, y)
+            assertTrue("detached edits stay local", r.first.sent.isEmpty() && r.second.sent.isEmpty())
+        }
+        a.store.moveNotebook(n.id, f.id)
+        a.addStroke(n, x = 150.0)
+        fun xs(l: SyncLibrary, notebook: dev.libreta.core.Notebook) =
+            l.store.pages(notebook.id).flatMap { l.store.elements(it.id) }.map { Math.round(it.bounds.minX).toInt() }.sorted()
+        for ((x, y) in listOf(a to b, b to a, a to b)) {
+            val r = run(x, y)
+            assertEquals(SyncSessionSummary.End.Done, r.first.end)
+            assertEquals(SyncSessionSummary.End.Done, r.second.end)
+        }
+        val kept = xs(b, nb)
+        assertTrue("B's detached edit is never overwritten: $kept", kept.any { Math.abs(it - 90) < 5 })
+        assertTrue("nor merged silently: $kept", kept.none { Math.abs(it - 150) < 5 })
+
+        // B puts its copy back in the shared folder: the divergent versions become a review, nothing is lost.
+        val fb = b.store.allFolders().first { it.title == "Facultad" }
+        b.store.moveNotebook(nb.id, fb.id)
+        for ((x, y) in listOf(b to a, a to b, b to a)) run(x, y)
+        assertTrue("the relink of divergent edits is a review", a.service.engine.reviews().size + b.service.engine.reviews().size > 0)
+        val still = xs(b, nb)
+        assertTrue("$still", still.any { Math.abs(it - 90) < 5 })
     }
 
     @Test fun threeDevicesWithDifferentScopesNeverLockThePair() {

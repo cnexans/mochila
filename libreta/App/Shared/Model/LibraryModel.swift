@@ -36,6 +36,18 @@ struct TrashListing: Hashable {
 
     func hash(into h: inout Hasher) { h.combine(folders); h.combine(notebooks); h.combine(pages) }
 
+    /// The listing without the trashed notebooks and folders in `ids`: the synchronized deletions the Papelera already
+    /// shows once in its sync section, with the retention and «Restaurar» of the sync trash (review fix 3).
+    func hiding(_ ids: Set<String>) -> TrashListing {
+        guard !ids.isEmpty else { return self }
+        var t = self
+        t.folders.removeAll { ids.contains($0.id) }
+        t.notebooks.removeAll { ids.contains($0.id) }
+        return t
+    }
+
+    var count: Int { folders.count + notebooks.count + pages.count }
+
     /// «Página n de «título»» (or «Página de «título»» when the notebook is gone).
     func pageName(_ p: Page) -> String {
         guard let info = pageInfo[p.id] else { return "Página de «»" }
@@ -317,13 +329,14 @@ final class LibraryModel {
     func deleteFolderForever(_ id: String) { run("No se pudo eliminar") { try store.deleteFolderForever(id) } }
     func deletePagesForever(_ ids: [String]) { run("No se pudo eliminar") { try store.deletePagesForever(ids) } }
 
-    /// «Vaciar Papelera».
-    func emptyTrash() {
+    /// «Vaciar Papelera». `keeping`: synchronized deletions, listed in the sync section, which keep their 30-day
+    /// retention and stay restorable from there (review fix 3).
+    func emptyTrash(keeping: Set<String> = []) {
         run("No se pudo vaciar la Papelera") {
             let t = try store.trash()
             if !t.pages.isEmpty { try store.deletePagesForever(t.pages.map(\.id)) }
-            for n in t.notebooks { try store.deleteNotebookForever(n.id) }
-            for f in t.folders { try store.deleteFolderForever(f.id) }
+            for n in t.notebooks where !keeping.contains(n.id) { try store.deleteNotebookForever(n.id) }
+            for f in t.folders where !keeping.contains(f.id) { try store.deleteFolderForever(f.id) }
         }
     }
 

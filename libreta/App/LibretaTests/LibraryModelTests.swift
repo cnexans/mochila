@@ -1,4 +1,6 @@
 import LibretaCore
+import MochilaSyncCore
+import MochilaSyncUI
 import XCTest
 
 /// Library actions (docs/SPEC.md "Library").
@@ -57,6 +59,33 @@ final class LibraryModelTests: XCTestCase {
         model.deleteNotebookForever(nb.id)
         XCTAssertEqual(model.trashCount, 0)
         XCTAssertNil(try lib.store.notebook(nb.id))
+    }
+
+    /// A synchronized deletion is listed once, in the sync section: the local rows hide it and «Vaciar Papelera» keeps
+    /// it for the sync retention, so its «Restaurar» still works (review fix 3).
+    func testSynchronizedDeletionsAreListedOnceAndSurviveEmptyTrash() throws {
+        let synced = try XCTUnwrap(model.createNotebook(title: "Sincronizada", cover: .default, paper: .default))
+        let local = try XCTUnwrap(model.createNotebook(title: "Local", cover: .default, paper: .default))
+        let folder = try XCTUnwrap(model.createFolder(title: "Carpeta sincronizada"))
+        model.trashNotebook(synced.id)
+        model.trashNotebook(local.id)
+        model.trashFolder(folder.id)
+        let host = SyncAppHost(service: FakeSyncService(scenario: .trash, app: "libreta"), config: .libreta(thisDeviceName: "Mac", canScan: false),
+                               wireID: { [synced.id, folder.id].contains($0) ? FakeSyncService.uuid(12) : nil })
+        let hidden = host.syncTrashed(in: model.trash)
+        XCTAssertEqual(hidden, [synced.id, folder.id])
+        let shown = model.trash.hiding(hidden)
+        XCTAssertEqual(shown.notebooks.map(\.id), [local.id])
+        XCTAssertTrue(shown.folders.isEmpty)
+        XCTAssertEqual(shown.count, 1)
+        model.emptyTrash(keeping: hidden)
+        XCTAssertNil(try lib.store.notebook(local.id))
+        XCTAssertNotNil(try lib.store.notebook(synced.id)?.deletedAt, "kept in the trash for the sync retention")
+        XCTAssertNotNil(try lib.store.folder(folder.id)?.deletedAt)
+        // Without sync consent nothing is hidden.
+        let off = SyncAppHost(service: FakeSyncService(scenario: .off, app: "libreta"), config: .libreta(thisDeviceName: "Mac", canScan: false),
+                              wireID: { _ in FakeSyncService.uuid(12) })
+        XCTAssertEqual(off.syncTrashed(in: model.trash), [])
     }
 
     func testSearchListsPageResults() throws {

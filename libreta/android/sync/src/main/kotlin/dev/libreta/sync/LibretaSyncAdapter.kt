@@ -83,6 +83,7 @@ class LibretaSyncAdapter(
         sql.execute(SCHEMA, emptyList())
         sql.execute(SCOPE_SCHEMA, emptyList())
         sql.execute(EXITS_SCHEMA, emptyList())
+        sql.execute(DETACHED_SCHEMA, emptyList())
         sql.execute(LibretaSyncExporter.PENDING_SCHEMA, emptyList())
         if (!store.isSyncTrackingEnabled) store.enableSyncTracking()
         reviews.enable()
@@ -218,7 +219,10 @@ class LibretaSyncAdapter(
             for (doc in stored - current) {
                 if (isLive(doc)) sql.execute("INSERT OR IGNORE INTO libreta_sync_exits (doc) VALUES (?)", listOf(SyncSqlValue.Text(doc.value)))
             }
-            for (doc in current) sql.execute("DELETE FROM libreta_sync_exits WHERE doc = ?", listOf(SyncSqlValue.Text(doc.value)))
+            for (doc in current) {
+                sql.execute("DELETE FROM libreta_sync_exits WHERE doc = ?", listOf(SyncSqlValue.Text(doc.value)))
+                sql.execute("DELETE FROM libreta_sync_detached WHERE doc = ?", listOf(SyncSqlValue.Text(doc.value)))
+            }
             sql.execute("DELETE FROM libreta_sync_scope", emptyList())
             for (doc in current) sql.execute("INSERT INTO libreta_sync_scope (doc) VALUES (?)", listOf(SyncSqlValue.Text(doc.value)))
         }
@@ -249,8 +253,35 @@ class LibretaSyncAdapter(
         for (doc in joined) {
             sql.execute("INSERT OR IGNORE INTO libreta_sync_scope (doc) VALUES (?)", listOf(SyncSqlValue.Text(doc.value)))
             sql.execute("DELETE FROM libreta_sync_exits WHERE doc = ?", listOf(SyncSqlValue.Text(doc.value)))
+            sql.execute("DELETE FROM libreta_sync_detached WHERE doc = ?", listOf(SyncSqlValue.Text(doc.value)))
         }
         for (doc in left) sql.execute("DELETE FROM libreta_sync_scope WHERE doc = ?", listOf(SyncSqlValue.Text(doc.value)))
+    }
+
+    /**
+     * True when [doc], outside the scope since an exit, was edited here after that exit (RFC «Preserve detached local
+     * content and require review of divergent edits on relink»): its edits export as content revisions that stay local
+     * instead of another exit equal to the head, so a peer that relinks the document never fast-forwards over them.
+     * Swift twin `detachedEdits` documents the rules.
+     */
+    internal fun detachedEdits(doc: WireUuid, parents: List<WireUuid>): Boolean {
+        if (sql.query("SELECT doc FROM libreta_sync_detached WHERE doc = ?", listOf(SyncSqlValue.Text(doc.value))).isNotEmpty()) return true
+        val head = parents.firstOrNull() ?: return false
+        if (sql.query("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'mochila_sync_revisions'", emptyList()).isEmpty()) return false
+        val engine = SqlSyncStore(sql)
+        var base = engine.revision(doc, head) ?: return false
+        if (base.kind != SyncHeadKind.EXIT) return false
+        var steps = 0
+        while (base.kind == SyncHeadKind.EXIT && steps < 64) {
+            base = base.parents.firstOrNull()?.let { engine.revision(doc, it) } ?: break
+            steps++
+        }
+        if (base.kind == SyncHeadKind.EXIT || base.kind == SyncHeadKind.DELETE) return false
+        val old = engine.manifest(base.digest)?.let { runCatching { SyncManifestCodec.decode(it, null) }.getOrNull() } ?: return false
+        val now = exporter.export(doc, head, emptyList(), head, SyncVisibility(emptySet()))
+        if (sameContent(old, now) { record(it) }) return false
+        sql.execute("INSERT OR IGNORE INTO libreta_sync_detached (doc) VALUES (?)", listOf(SyncSqlValue.Text(doc.value)))
+        return true
     }
 
     internal fun keep(payloads: Map<Sha256Hex, ByteArray>) {
@@ -287,7 +318,7 @@ class LibretaSyncAdapter(
 
     override fun export(doc: WireUuid, rev: WireUuid, parents: List<WireUuid>, author: WireUuid, visibility: SyncVisibility): SyncExportedRevision {
         val shared = capturedScope ?: currentScope()
-        if (exitsScope(doc, shared)) {
+        if (exitsScope(doc, shared) && !detachedEdits(doc, parents)) {
             // A scope exit without destination metadata (root null, no records, affected [doc]); the peer keeps its copy.
             val manifest = SyncManifest(
                 adapter = 1, app = app, doc = doc, rev = rev, author = author, parents = parents,
@@ -373,6 +404,25 @@ class LibretaSyncAdapter(
         """
         const val SCOPE_SCHEMA = "CREATE TABLE IF NOT EXISTS libreta_sync_scope (doc TEXT PRIMARY KEY NOT NULL)"
         const val EXITS_SCHEMA = "CREATE TABLE IF NOT EXISTS libreta_sync_exits (doc TEXT PRIMARY KEY NOT NULL)"
+        const val DETACHED_SCHEMA = "CREATE TABLE IF NOT EXISTS libreta_sync_detached (doc TEXT PRIMARY KEY NOT NULL)"
+
+        /** Equal records, the root's placement aside (Swift twin `sameContent`); a root payload no longer held differs. */
+        internal fun sameContent(old: SyncManifest, now: SyncExportedRevision, held: (Sha256Hex) -> ByteArray?): Boolean {
+            val m = now.manifest
+            val root = m.root ?: return false
+            if (m.kind == SyncHeadKind.DELETE || old.root != root) return false
+            if (old.records.filter { it.id != root } != m.records.filter { it.id != root }) return false
+            val a = old.records.firstOrNull { it.id == root } ?: return false
+            val b = m.records.firstOrNull { it.id == root } ?: return false
+            if (a.hash == b.hash) return true
+            fun unplaced(data: ByteArray?): String? {
+                val o = data?.let { runCatching { dev.libreta.core.JsonValue.parse(it) }.getOrNull() }?.objectValue ?: return null
+                return dev.libreta.core.CanonicalJson.string(dev.libreta.core.JsonValue.Obj(o - "folderId" - "parentId"))
+            }
+            val x = unplaced(held(a.hash)) ?: return false
+            val y = unplaced(now.records[b.hash]) ?: return false
+            return x == y
+        }
 
         val SUPPORTED_TYPES: List<String> =
             (SyncStructure.entries.map { it.syncTypeID } + ElementKind.entries.map { it.syncTypeID })

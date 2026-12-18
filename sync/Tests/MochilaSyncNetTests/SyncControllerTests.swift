@@ -985,6 +985,25 @@ final class SyncControllerTests: XCTestCase {
         XCTAssertTrue(d.controller.state.errors.isEmpty)
     }
 
+    /// Review fix 3: «Restaurar» on a synchronized deletion whose document is already gone here (deleted for good
+    /// before the sync retention ended) drops the row and says why, instead of «La sincronización se interrumpió…».
+    func testRestoringADocumentGoneHereDropsItsRowAndSaysWhy() async throws {
+        let d = try device("Mac", SyncMemoryDiscoveryNetwork())
+        await d.controller.perform(.setEnabled(true))
+        let store = SQLSyncStore(sql: d.sql)
+        let gone = WireUUID.random(), deletion = WireUUID.random()
+        try store.saveRevision(SyncStoredRevision(doc: gone, rev: deletion, parents: [], digest: SHA256Hex.digest(of: Data(gone.string.utf8)),
+                                                  kind: .delete, author: .random()))
+        try store.setHead(doc: gone, rev: deletion)
+        try store.saveTrashMarker(SyncTrashMarker(doc: gone, deletion: deletion, affected: [gone], receivedAt: Date(), restorable: true))
+        d.controller.refresh()
+        let title = try XCTUnwrap(d.controller.state.trash.first { $0.doc == gone }?.title)
+        await d.controller.perform(.restore(doc: gone))
+        XCTAssertFalse(d.controller.state.trash.contains { $0.doc == gone }, "nothing left to restore: the row goes")
+        XCTAssertEqual(try store.trashMarkers().first { $0.doc == gone }?.restorable, false, "the marker stays")
+        XCTAssertEqual(d.controller.state.errors.map(\.message), [SyncController.goneMessage(title)])
+    }
+
     /// The real controller (not FakeSyncService) fills «Papelera», «Revisar versiones» and the synced set, and
     /// «Restaurar» and «Aplicar decisión» act on the engine ledgers.
     func testTrashReviewsAndSyncedComeFromTheLedgers() async throws {

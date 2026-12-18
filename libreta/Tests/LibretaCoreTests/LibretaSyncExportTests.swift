@@ -93,6 +93,34 @@ final class LibretaSyncExportTests: XCTestCase {
         }
     }
 
+    /// ROOTS sizes read asset IDs from the JSON columns (review fix 3): the same bytes as decoding every element, but a
+    /// stroke row is never decoded (a large handwritten library made the selection screen read every stroke).
+    func testNotebookSizeMatchesTheDecodedSumWithoutDecodingStrokes() throws {
+        let fx = try LibretaSyncFixture(home: home)
+        let s = fx.store
+        let notebooks = try s.syncLiveDocuments().notebooks
+        func decoded(_ id: String) throws -> Int {
+            let rows = try s.db.queryOne("""
+                SELECT IFNULL(SUM(length(e.data_json) + IFNULL(length(e.stroke_blob), 0)), 0) AS n
+                FROM elements e JOIN pages p ON p.id = e.page_id WHERE p.notebook_id = ? AND p.deleted_at IS NULL
+                """, [id])?.int("n") ?? 0
+            var assets = Set<String>()
+            if let a = try s.notebook(id)?.cover.imageAssetId { assets.insert(a) }
+            for p in try s.pages(notebookId: id) {
+                if let a = p.background.assetId { assets.insert(a) }
+                for e in try s.elements(pageId: p.id) { if let a = e.content.assetId { assets.insert(a) } }
+            }
+            return try assets.reduce(rows) { $0 + (try s.asset($1)?.byteSize ?? 0) }
+        }
+        XCTAssertFalse(notebooks.isEmpty)
+        for n in notebooks { XCTAssertEqual(try s.syncNotebookBytes(n.id), try decoded(n.id), n.title) }
+        XCTAssertTrue(try notebooks.contains { try s.syncNotebookBytes($0.id) > 1000 }, "the fixture's PDF and image count")
+        let before = try notebooks.map { try s.syncNotebookBytes($0.id) }
+        // Same length, no longer decodable: the size must not depend on decoding stroke rows.
+        try s.db.run("UPDATE elements SET data_json = '!' || substr(data_json, 2) WHERE kind = 'stroke'")
+        XCTAssertEqual(try notebooks.map { try s.syncNotebookBytes($0.id) }, before)
+    }
+
     func testExportIsStableAndCarriesNoNativeState() throws {
         let fx = try LibretaSyncFixture(home: home)
         let exporter = LibretaSyncExporter(store: fx.store, ids: LibretaMemoryIDMap(), allocator: .sequence())

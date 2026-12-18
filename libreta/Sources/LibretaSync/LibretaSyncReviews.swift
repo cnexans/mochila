@@ -106,7 +106,7 @@ public final class LibretaSyncReviews {
         var localEditedAt: Date?, remoteEditedAt: Date?
         if let native = try exporter.native(doc: review.doc), try isLive(native) {
             let local = try exporter.export(doc: review.doc, rev: review.localHead, parents: [], author: review.localHead, visibility: nil)
-            localSummary = Self.summary(local.manifest)
+            localSummary = Self.summary(local.manifest) { local.records[$0] }
             localEditedAt = Self.editedAt(local.manifest) { local.records[$0] }
         }
         let remoteSummary: String
@@ -118,7 +118,7 @@ public final class LibretaSyncReviews {
             } else if m.kind == .delete {
                 remoteSummary = "Eliminado en el otro dispositivo"
             } else {
-                remoteSummary = Self.summary(m)
+                remoteSummary = Self.summary(m) { try? input.staging.data($0) }
                 remoteEditedAt = Self.editedAt(m) { try? input.staging.data($0) }
                 if title == nil, let root = m.root, let d = m.records.first(where: { $0.id == root }),
                    let j = try? JSONValue.parse(try input.staging.data(d.hash)) {
@@ -142,10 +142,29 @@ public final class LibretaSyncReviews {
         return latest.map { Date(timeIntervalSince1970: Double($0) / 1000) }
     }
 
-    static func summary(_ m: SyncManifest) -> String {
+    /// «3 páginas, 7 elementos · «Teorema 1: ida y vuelta»»: counts plus an excerpt of the latest edited text, so two
+    /// versions with the same page count can be told apart (review fix 3; like Lienzo's «2 tarjetas, 0 conexiones ·
+    /// «…»»). Kotlin twin: `LibretaSyncReviews.summary`.
+    static func summary(_ m: SyncManifest, data: (SHA256Hex) -> Data?) -> String {
         if m.records.contains(where: { $0.type == SyncStructure.folder.syncTypeID }) { return "Carpeta" }
         let pages = m.records.filter { $0.type == SyncStructure.page.syncTypeID }.count
-        return "\(pages) \(pages == 1 ? "página" : "páginas")"
+        let elements = m.records.filter { ElementKind.fromSyncTypeID($0.type) != nil }
+        var out = "\(pages) \(pages == 1 ? "página" : "páginas"), \(elements.count) \(elements.count == 1 ? "elemento" : "elementos")"
+        let texts = elements.filter { $0.type == ElementKind.text.syncTypeID }.compactMap { d -> (Int64, String, String)? in
+            guard let j = data(d.hash).flatMap({ try? JSONValue.parse($0) }), let md = j["data"]?["markdown"]?.stringValue else { return nil }
+            return (j["updatedAt"]?.int64Value ?? 0, d.id.string, md)
+        }
+        if let latest = texts.max(by: { ($0.0, $0.1) < ($1.0, $1.1) }), let e = excerpt(latest.2) { out += " · «\(e)»" }
+        return out
+    }
+
+    /// One line of at most 40 characters, without Markdown marks; nil when nothing is left.
+    static func excerpt(_ markdown: String) -> String? {
+        let marks: Set<Character> = ["*", "_", "#", "`", ">", "~", "[", "]"]
+        let words = String(markdown.filter { !marks.contains($0) }).split(whereSeparator: { $0.isWhitespace || $0.isNewline })
+        let line = words.joined(separator: " ")
+        guard !line.isEmpty else { return nil }
+        return line.count > 40 ? String(line.prefix(39)) + "…" : line
     }
 
     func title(doc: WireUUID) throws -> String? {

@@ -79,7 +79,17 @@ class LibretaSyncApplier(val exporter: LibretaSyncExporter, var probe: LibretaDi
         return v.stringValue?.let { WireUuid.parse(it) } ?: throw fail(path)
     }
 
+    /**
+     * A logical document keeps its kind: a root whose type differs from how this library already maps the document (a
+     * folder here received as a notebook, or the reverse) is refused, so one ID never maps in both namespaces.
+     */
     internal fun decode(revision: SyncStagedRevision): Decoded {
+        val d = decodeRecords(revision)
+        exporter.native(revision.manifest.doc)?.let { (kind, _) -> if (kind != d.kind) throw fail("manifest.root") }
+        return d
+    }
+
+    private fun decodeRecords(revision: SyncStagedRevision): Decoded {
         val m = revision.manifest
         val rootId = m.root
         if (m.app != LibretaSyncExporter.APP || rootId == null) throw fail("manifest.root")

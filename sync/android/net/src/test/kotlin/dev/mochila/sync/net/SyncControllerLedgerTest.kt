@@ -180,6 +180,25 @@ class SyncControllerLedgerTest {
         assertEquals(listOf(fresh), d.state.trash.map { it.doc })
     }
 
+    /** Swift twin `testRestoringADocumentGoneHereDropsItsRowAndSaysWhy` (review fix 3). */
+    @Test
+    fun restoringADocumentGoneHereDropsItsRowAndSaysWhy() = runBlocking {
+        val d = RealSide("Mac")
+        d.controller.perform(SyncServiceAction.SetEnabled(true))
+        val gone = WireUuid.random()
+        val deletion = WireUuid.random()
+        d.store.saveRevision(dev.mochila.sync.SyncStoredRevision(gone, deletion, emptyList(), Sha256Hex.digest(gone.value.toByteArray()),
+            dev.mochila.sync.SyncHeadKind.DELETE, WireUuid.random()))
+        d.store.setHead(gone, deletion)
+        d.store.saveTrashMarker(dev.mochila.sync.SyncTrashMarker(gone, deletion, listOf(gone), System.currentTimeMillis(), true))
+        d.controller.refresh()
+        val title = d.state.trash.single { it.doc == gone }.title
+        d.controller.perform(SyncServiceAction.Restore(gone))
+        assertTrue("nothing left to restore: the row goes", d.state.trash.none { it.doc == gone })
+        assertEquals("the marker stays", false, d.store.trashMarkers().first { it.doc == gone }.restorable)
+        assertEquals(listOf(SyncController.goneMessage(title)), d.state.errors.map { it.message })
+    }
+
     @Test
     fun trashReviewsAndSyncedComeFromTheLedgers() = runBlocking {
         val mac = RealSide("Mac")

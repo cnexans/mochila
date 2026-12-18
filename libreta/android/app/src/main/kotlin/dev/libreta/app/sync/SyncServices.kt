@@ -227,6 +227,17 @@ object SyncServices {
     }
 
     /**
+     * The trashed notebooks and folders of `trash` whose deletion the sync section of the Papelera lists (a restorable
+     * marker): the Papelera shows each once, there, and «Vaciar Papelera» keeps them until the sync retention ends
+     * (review fix 3; Apple `SyncAppHost.syncTrashed(in:)`).
+     */
+    fun syncTrashed(trash: dev.libreta.core.TrashContents, state: dev.mochila.sync.SyncServiceState): Set<String> {
+        if (state.consent != SyncConsentState.ON || state.trash.isEmpty()) return emptySet()
+        val docs = state.trash.map { it.doc }.toSet()
+        return (trash.notebooks.map { it.id } + trash.folders.map { it.id }).filter { id -> wireId(id)?.let { it in docs } ?: false }.toSet()
+    }
+
+    /**
      * The sync/e2e Android driver sets these system properties in the app process before it starts the activity
      * (sync/e2e/README.md «Test-environment substitutes»): `mochila.sync.e2e=1`, `mochila.sync.port`,
      * `mochila.sync.endpoint` (this device's advertised endpoint), `mochila.sync.peerEndpoint` (where the paired device

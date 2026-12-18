@@ -124,11 +124,17 @@ extension LibretaStore {
                 SELECT IFNULL(SUM(length(e.data_json) + IFNULL(length(e.stroke_blob), 0)), 0) AS n
                 FROM elements e JOIN pages p ON p.id = e.page_id WHERE p.notebook_id = ? AND p.deleted_at IS NULL
                 """, [id])?.int("n") ?? 0
+            // Asset IDs from the JSON columns only: decoding every element (stroke blobs included) made ROOTS and the
+            // selection screen read the whole library. Only image elements carry an asset.
             var assets = Set<String>()
             if let n = try notebook(id), let a = n.cover.imageAssetId { assets.insert(a) }
-            for p in try pages(notebookId: id) {
-                if let a = p.background.assetId { assets.insert(a) }
-                for e in try elements(pageId: p.id) { if let a = e.content.assetId { assets.insert(a) } }
+            for r in try db.query("""
+                SELECT background_json AS j FROM pages WHERE notebook_id = ? AND deleted_at IS NULL AND background_json IS NOT NULL
+                UNION ALL
+                SELECT e.data_json AS j FROM elements e JOIN pages p ON p.id = e.page_id
+                WHERE p.notebook_id = ? AND p.deleted_at IS NULL AND e.kind = 'image'
+                """, [id, id]) {
+                if let j = r.string("j"), let a = (try? JSONValue.parse(j))?["assetId"]?.stringValue { assets.insert(a) }
             }
             var bytes = rows
             for a in assets { bytes += try asset(a)?.byteSize ?? 0 }

@@ -319,7 +319,7 @@ public final class SyncFakeAdapter: SyncAdapter {
     /// `fake_docs`; the fake keeps no note payloads after a deletion).
     public func restore(doc: WireUUID) throws {
         guard let row = try sql.query("SELECT title, library FROM fake_docs WHERE doc = ?", [.text(doc.string)]).first else {
-            throw SyncAdapterError(.invalidObject, "doc")
+            throw SyncAdapterError(.invalidObject, "restore.doc")
         }
         try sql.execute("UPDATE fake_docs SET deleted = 0 WHERE doc = ?", [.text(doc.string)])
         try putRecord(doc: doc, id: doc, type: "fake.root.v1",

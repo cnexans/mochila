@@ -48,6 +48,15 @@ final class SyncAppHost {
         return service.state.synced.contains(id)
     }
 
+    /// The trashed notebooks and folders of `listing` whose deletion the sync section of the Papelera lists (a restorable
+    /// marker): the Papelera shows each of them once, there, and «Vaciar Papelera» keeps them until the sync retention
+    /// ends (review fix 3).
+    func syncTrashed(in listing: TrashListing) -> Set<String> {
+        guard service.state.consent == .on, !service.state.trash.isEmpty else { return [] }
+        let docs = Set(service.state.trash.map(\.doc))
+        return Set((listing.notebooks.map(\.id) + listing.folders.map(\.id)).filter { wireID($0).map(docs.contains) ?? false })
+    }
+
     static func make(environment: [String: String] = ProcessInfo.processInfo.environment,
                      store: LibretaStore?) -> SyncAppHost? {
         #if os(macOS)

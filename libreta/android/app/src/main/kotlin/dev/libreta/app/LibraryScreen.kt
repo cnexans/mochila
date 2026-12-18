@@ -7,6 +7,10 @@ import androidx.compose.foundation.clickable
 import dev.libreta.core.notebook
 import dev.libreta.core.page
 import dev.libreta.core.pages
+import dev.libreta.core.deleteFolderForever
+import dev.libreta.core.deleteNotebookForever
+import dev.libreta.core.deletePagesForever
+import dev.libreta.core.trash
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -117,7 +121,8 @@ private sealed class LibraryDialog {
     data class MoveFolder(val folder: Folder) : LibraryDialog()
     data class Cover(val notebook: Notebook) : LibraryDialog()
     data class Export(val notebook: Notebook) : LibraryDialog()
-    data class EmptyTrash(val count: Int) : LibraryDialog()
+    /** `keep`: synchronized deletions, listed in the sync section, which keep their retention (review fix 3). */
+    data class EmptyTrash(val count: Int, val keep: Set<String> = emptySet()) : LibraryDialog()
     /** «Eliminar» on a Papelera row: a permanent deletion, confirmed first (as on Mac and iPad). */
     data class DeleteForever(val confirmation: TrashConfirmation, val delete: () -> Unit) : LibraryDialog()
 }
@@ -286,7 +291,7 @@ fun LibraryScreen(vm: AppViewModel, host: AppHost, snackbar: SnackbarHostState) 
         }
         is LibraryDialog.Export -> ExportNotebookDialog(vm, host, d.notebook) { dialog = null }
         is LibraryDialog.EmptyTrash -> TrashConfirmation.emptyTrash(d.count).let { c ->
-            ConfirmDialog(c.title, c.message, c.button, onDismiss = { dialog = null }, destructive = true) { dialog = null; vm.emptyTrash() }
+            ConfirmDialog(c.title, c.message, c.button, onDismiss = { dialog = null }, destructive = true) { dialog = null; vm.emptyTrash(d.keep) }
         }
         is LibraryDialog.DeleteForever -> ConfirmDialog(
             d.confirmation.title, d.confirmation.message, d.confirmation.button, onDismiss = { dialog = null }, destructive = true,
@@ -594,8 +599,10 @@ private fun SearchResults(vm: AppViewModel, hits: List<SearchHit>) {
  */
 @Composable
 private fun TrashView(vm: AppViewModel, state: LibraryState, onDialog: (LibraryDialog) -> Unit) {
-    val trash = state.trash
     val synced by vm.sync.state.collectAsState()
+    // Synchronized deletions are listed once, in the sync section (review fix 3).
+    val keep = remember(state.trash, synced) { state.trash?.let { dev.libreta.app.sync.SyncServices.syncTrashed(it, synced) } ?: emptySet() }
+    val trash = state.trash?.let { TrashPages.hiding(it, keep) }
     if (trash == null || trash.folders.isEmpty() && trash.notebooks.isEmpty() && trash.pages.isEmpty()) {
         Column(Modifier.padding(16.dp)) {
             if (synced.consent == dev.mochila.sync.SyncConsentState.ON) dev.libreta.app.sync.SyncTrashSection(vm.sync)
@@ -626,7 +633,7 @@ private fun TrashView(vm: AppViewModel, state: LibraryState, onDialog: (LibraryD
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("Lo que está en la Papelera se elimina definitivamente a los 30 días.", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
                 TextButton(
-                    { onDialog(LibraryDialog.EmptyTrash(count)) }, Modifier.testTag("trash.emptyAll"),
+                    { onDialog(LibraryDialog.EmptyTrash(count, keep)) }, Modifier.testTag("trash.emptyAll"),
                     colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
                 ) { Text("Vaciar Papelera") }
             }
@@ -670,6 +677,19 @@ private fun TrashView(vm: AppViewModel, state: LibraryState, onDialog: (LibraryD
 
 /** Former positions of trashed pages. */
 internal object TrashPages {
+    /** The trash without the notebooks and folders in `ids` (the sync section lists them; review fix 3). */
+    fun hiding(trash: dev.libreta.core.TrashContents, ids: Set<String>): dev.libreta.core.TrashContents =
+        if (ids.isEmpty()) trash
+        else trash.copy(folders = trash.folders.filter { it.id !in ids }, notebooks = trash.notebooks.filter { it.id !in ids })
+
+    /** «Vaciar Papelera» without the notebooks and folders in `keep` (synchronized deletions keep their retention). */
+    fun empty(store: dev.libreta.core.LibretaStore, keep: Set<String>) {
+        val t = store.trash()
+        if (t.pages.isNotEmpty()) store.deletePagesForever(t.pages.map { it.id })
+        t.notebooks.filter { it.id !in keep }.forEach { store.deleteNotebookForever(it.id) }
+        t.folders.filter { it.id !in keep }.forEach { store.deleteFolderForever(it.id) }
+    }
+
     /**
      * The number the page had in its notebook: 1 + the live and trashed pages (of `trashed`, the same notebook's) that
      * sort before it. Sort keys order pages (fractional indexing; plain string order).

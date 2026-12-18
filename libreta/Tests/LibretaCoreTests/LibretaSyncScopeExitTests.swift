@@ -60,6 +60,55 @@ final class LibretaSyncScopeExitTests: XCTestCase {
         XCTAssertTrue(try b.service.engine.reviews().isEmpty)
     }
 
+    /// Review fix 3 (RFC «Preserve detached local content and require review of divergent edits on relink»): B edits
+    /// its detached copy; A moves the notebook back into the shared folder and edits it. B's edits are never overwritten
+    /// by a fast-forward (they were recorded as a local revision, not as another exit): B keeps its copy apart until it
+    /// puts it back in the selection too, and then the two versions are a review.
+    func testRelinkingADetachedNotebookKeepsThePeersDetachedEdits() async throws {
+        let a = try SyncLibrary("a", root: root), b = try SyncLibrary("b", root: root)
+        try a.service.trust(b.peer)
+        try b.service.trust(a.peer)
+        let f = try a.store.createFolder(title: "Facultad")
+        let n = try a.store.createNotebook(title: "Álgebra", folderId: f.id)
+        try a.addStroke(n)
+        try a.service.propose(peer: b.pin, roots: [try a.service.root(folder: f.id)])
+        try b.service.approve(peer: a.pin)
+        _ = await run(a, b)
+        let nb = try XCTUnwrap(b.notebooks(titled: "Álgebra").first)
+        _ = try a.store.moveNotebook(n.id, to: nil)
+        _ = await run(a, b)
+        XCTAssertNil(try b.store.notebook(nb.id)?.folderId, "detached on B")
+
+        try b.addStroke(nb, x: 90)
+        for (x, y) in [(b, a), (a, b)] {
+            let r = await run(x, y)
+            XCTAssertTrue(r.0.sent.isEmpty && r.1.sent.isEmpty, "detached edits stay local")
+        }
+        _ = try a.store.moveNotebook(n.id, to: f.id)
+        try a.addStroke(n, x: 150)
+        func xs(_ l: SyncLibrary, _ notebook: Notebook) throws -> [Int] {
+            try l.store.pages(notebookId: notebook.id).flatMap { try l.store.elements(pageId: $0.id) }
+                .map { Int($0.bounds.minX.rounded()) }.sorted()
+        }
+        for (x, y) in [(a, b), (b, a), (a, b)] {
+            let r = await run(x, y)
+            XCTAssertEqual(r.0.end, .done)
+            XCTAssertEqual(r.1.end, .done)
+        }
+        let kept = try xs(b, nb)
+        XCTAssertTrue(kept.contains { abs($0 - 90) < 5 }, "B's detached edit is never overwritten: \(kept)")
+        XCTAssertFalse(kept.contains { abs($0 - 150) < 5 }, "nor merged silently: \(kept)")
+
+        // B puts its copy back in the shared folder: the divergent versions become a review, nothing is lost.
+        let fb = try XCTUnwrap(b.store.allFolders().first { $0.title == "Facultad" })
+        _ = try b.store.moveNotebook(nb.id, to: fb.id)
+        for (x, y) in [(b, a), (a, b), (b, a)] { _ = await run(x, y) }
+        let reviews = try a.service.engine.reviews().count + b.service.engine.reviews().count
+        XCTAssertGreaterThan(reviews, 0, "the relink of divergent edits is a review")
+        let still = try xs(b, nb)
+        XCTAssertTrue(still.contains { abs($0 - 90) < 5 }, "\(still)")
+    }
+
     /// A↔C and C↔B share the whole library; A↔B share folder F only. N is created at A's root and reaches B through
     /// C; B moves N into F. Every later A↔B round ends cleanly in both directions (A refuses that one plan).
     func testThreeDevicesWithDifferentScopesNeverLockThePair() async throws {

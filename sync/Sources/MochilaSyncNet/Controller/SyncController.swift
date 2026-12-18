@@ -485,15 +485,32 @@ public final class SyncController: SyncService {
 
     private func restore(doc: WireUUID) {
         guard let store, let adapter else { return report(.transferFailed) }
+        let ledger = SyncTrashLedger(store: store, adapter: adapter, now: dependencies.now)
         do {
-            _ = try SyncTrashLedger(store: store, adapter: adapter, now: dependencies.now)
-                .restore(doc: doc, visibility: SyncVisibility(documents: [doc]))
+            _ = try ledger.restore(doc: doc, visibility: SyncVisibility(documents: [doc]))
             onCommitted?([doc])
             engine?.handle(.durableWrite)
+        } catch let e as SyncAdapterError where e == Self.restoreGone {
+            // The adapter no longer holds the document (deleted for good here before the sync retention ended): nothing
+            // can come back, so its row goes and the notice says why instead of blaming the transfer (review fix 3).
+            let title = state.trash.first { $0.doc == doc }?.title ?? "El documento"
+            if var marker = try? ledger.marker(doc: doc) {
+                marker.restorable = false
+                try? store.saveTrashMarker(marker)
+            }
+            report(.transferFailed, message: SyncController.goneMessage(title))
         } catch {
             report(.transferFailed)
         }
         refresh()
+    }
+
+    /// What an adapter throws from `restore(doc:)` when the document is no longer held here (both apps' adapters).
+    static let restoreGone = SyncAdapterError(.invalidObject, "restore.doc")
+
+    /// The notice for a restore of a document already deleted for good on this device.
+    static func goneMessage(_ title: String) -> String {
+        "«\(title)» ya se eliminó definitivamente en este dispositivo. No se puede restaurar."
     }
 
     /// Documents of the pair whose current local head the peer has not acknowledged, plus local edits not exported yet.

@@ -204,8 +204,12 @@ class LibretaSyncReviewTest {
         assertEquals(SyncReviewRecord.State.READY, review.state)
         val preview = a.adapter.reviewPreview(review)
         assertEquals("Apuntes", preview.title)
-        assertEquals("$localPages páginas", preview.localSummary)
-        assertEquals("$remotePages páginas", preview.remoteSummary)
+        // Review fix 3: counts plus an excerpt of the latest edited text, so equal page counts can be told apart.
+        assertEquals("$localPages páginas, 6 elementos · «Teorema 1: ida y vuelta»", preview.localSummary)
+        assertEquals("$remotePages páginas, 6 elementos · «Teorema 1: ida y vuelta»", preview.remoteSummary)
+        assertEquals("Título negrita y código", LibretaSyncReviews.excerpt("# Título\n\n**negrita**   y `código`"))
+        assertEquals("á".repeat(39) + "…", LibretaSyncReviews.excerpt("á".repeat(41)))
+        assertEquals(null, LibretaSyncReviews.excerpt(" ** \n "))
         // Fix round 2: each card shows when its version was edited (the latest notebook or page updatedAt).
         fun edited(d: LibretaReviewDevice): Long {
             val n = d.notebook(c.doc)!!

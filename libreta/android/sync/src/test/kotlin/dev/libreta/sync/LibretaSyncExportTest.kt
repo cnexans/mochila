@@ -6,12 +6,15 @@ import dev.libreta.core.JsonValue
 import dev.libreta.core.SyncDocumentKind
 import dev.libreta.core.SyncStructure
 import dev.libreta.core.allFolders
+import dev.libreta.core.asset
 import dev.libreta.core.assetData
 import dev.libreta.core.createNotebook
 import dev.libreta.core.elements
 import dev.libreta.core.enableSyncTracking
 import dev.libreta.core.fromSyncTypeID
+import dev.libreta.core.notebook
 import dev.libreta.core.pages
+import dev.libreta.core.syncNotebookBytes
 import dev.libreta.core.syncLiveDocuments
 import dev.libreta.core.trashNotebook
 import dev.mochila.sync.Sha256Hex
@@ -52,6 +55,36 @@ class LibretaSyncExportTest {
     }
 
     private fun exporter() = LibretaSyncExporter(fx.store, LibretaMemoryIdMap(), LibretaSyncIdAllocator.sequence())
+
+    /** Swift twin `testNotebookSizeMatchesTheDecodedSumWithoutDecodingStrokes` (review fix 3). */
+    @Test
+    fun notebookSizeMatchesTheDecodedSumWithoutDecodingStrokes() {
+        val s = fx.store
+        val notebooks = s.syncLiveDocuments().second
+        fun decoded(id: String): Long {
+            val rows = s.db.queryOne(
+                """
+                SELECT IFNULL(SUM(length(e.data_json) + IFNULL(length(e.stroke_blob), 0)), 0) AS n
+                FROM elements e JOIN pages p ON p.id = e.page_id WHERE p.notebook_id = ? AND p.deleted_at IS NULL
+                """.trimIndent(),
+                id,
+            )?.long("n") ?: 0L
+            val assets = sortedSetOf<String>()
+            s.notebook(id)?.cover?.imageAssetId?.let { assets.add(it) }
+            for (p in s.pages(id)) {
+                p.background.assetId?.let { assets.add(it) }
+                for (e in s.elements(p.id)) e.content.assetId?.let { assets.add(it) }
+            }
+            return rows + assets.sumOf { s.asset(it)?.byteSize ?: 0L }
+        }
+        assertFalse(notebooks.isEmpty())
+        for (n in notebooks) assertEquals(n.title, decoded(n.id), s.syncNotebookBytes(n.id))
+        assertTrue("the fixture's PDF and image count", notebooks.any { s.syncNotebookBytes(it.id) > 1000 })
+        val before = notebooks.map { s.syncNotebookBytes(it.id) }
+        // Same length, no longer decodable: the size must not depend on decoding stroke rows.
+        s.db.run("UPDATE elements SET data_json = '!' || substr(data_json, 2) WHERE kind = 'stroke'")
+        assertEquals(before, notebooks.map { s.syncNotebookBytes(it.id) })
+    }
 
     @Test
     fun fixtureExportMatchesSharedExpectation() {

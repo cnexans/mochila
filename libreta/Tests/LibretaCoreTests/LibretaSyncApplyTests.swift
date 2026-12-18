@@ -204,6 +204,24 @@ final class LibretaSyncApplyTests: XCTestCase {
         XCTAssertEqual(try image(target), before)
     }
 
+    /// A logical document keeps its kind (review fix 3): a notebook root for an ID this library maps as a folder, or a
+    /// folder root for one it maps as a notebook, is refused instead of mapping the ID in both namespaces.
+    func testARootWhoseKindDiffersFromTheLocalMappingIsRejected() throws {
+        let exported = try fx.exportAll(source)
+        let folderRev = try XCTUnwrap(exported.first { $0.1.manifest.records.first?.type == "libreta.folder.v1" }).1
+        let nb = try XCTUnwrap(exported.first { $0.0 == "nb" }).1
+        let ids = applier.exporter.ids
+        let here = try target.createFolder(title: "Aquí es carpeta")
+        try ids.map(kind: LibretaSyncKind.folder, local: here.id, logical: nb.manifest.doc)
+        try assertRejected(nb)
+        XCTAssertNil(try ids.localID(kind: LibretaSyncKind.notebook, logical: nb.manifest.doc))
+        let nbHere = try target.createNotebook(title: "Aquí es libreta")
+        try ids.map(kind: LibretaSyncKind.notebook, local: nbHere.id, logical: folderRev.manifest.doc)
+        try assertRejected(folderRev)
+        XCTAssertNil(try ids.localID(kind: LibretaSyncKind.folder, logical: folderRev.manifest.doc))
+        XCTAssertEqual(try applier.exporter.roots().map(\.id).count, Set(try applier.exporter.roots().map(\.id)).count, "unique ROOTS ids")
+    }
+
     func testZeroLivePagesIsRejectedWithThePriorStateIntact() throws {
         let nb = try nbRevision()
         XCTAssertEqual(try applier.apply(try staged(nb)), .applied)

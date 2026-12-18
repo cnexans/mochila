@@ -1,6 +1,6 @@
 import XCTest
 @_spi(Lecturas) @_spi(Sync) @testable import LibretaCore
-import LibretaSync
+@testable import LibretaSync
 import MochilaSyncCore
 
 /// The `SyncAdapter` surface the review and trash ledgers need, delegating to LibretaSync (the app adapter does the same).
@@ -169,8 +169,12 @@ final class LibretaSyncReviewTests: XCTestCase {
         XCTAssertEqual(review.state, .ready)
         let preview = try a.adapter.reviewPreview(review)
         XCTAssertEqual(preview.title, "Apuntes")
-        XCTAssertEqual(preview.localSummary, "\(localPages) páginas")
-        XCTAssertEqual(preview.remoteSummary, "\(remotePages) páginas")
+        // Review fix 3: counts plus an excerpt of the latest edited text, so equal page counts can be told apart.
+        XCTAssertEqual(preview.localSummary, "\(localPages) páginas, 6 elementos · «Teorema 1: ida y vuelta»")
+        XCTAssertEqual(preview.remoteSummary, "\(remotePages) páginas, 6 elementos · «Teorema 1: ida y vuelta»")
+        XCTAssertEqual(LibretaSyncReviews.excerpt("# Título\n\n**negrita**   y `código`"), "Título negrita y código")
+        XCTAssertEqual(LibretaSyncReviews.excerpt(String(repeating: "á", count: 41)), String(repeating: "á", count: 39) + "…")
+        XCTAssertNil(LibretaSyncReviews.excerpt(" ** \n "))
         // Fix round 2: each card shows when its version was edited (the latest notebook or page updatedAt).
         func edited(_ d: LibretaReviewDevice) throws -> Date {
             let n = try XCTUnwrap(d.notebook(doc))

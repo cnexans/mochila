@@ -50,7 +50,15 @@ public final class LibretaSyncApplier {
     private func fail(_ path: String) -> SyncAdapterError { SyncAdapterError(.invalidObject, path) }
 
     /// Decodes every staged record and checks references, ownership and asset coverage. Throws `SyncAdapterError`.
+    /// A logical document keeps its kind: a root whose type differs from how this library already maps the document (a
+    /// folder here received as a notebook, or the reverse) is refused, so one ID never maps in both namespaces.
     func decode(_ revision: SyncStagedRevision) throws -> Decoded {
+        let d = try decodeRecords(revision)
+        if let (kind, _) = try exporter.native(doc: revision.manifest.doc), kind != d.kind { throw fail("manifest.root") }
+        return d
+    }
+
+    private func decodeRecords(_ revision: SyncStagedRevision) throws -> Decoded {
         let m = revision.manifest
         guard m.app == LibretaSyncExporter.app, let rootID = m.root else { throw fail("manifest.root") }
         var byID: [WireUUID: (SyncRecordDescriptor, JSONValue)] = [:]
