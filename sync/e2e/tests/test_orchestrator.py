@@ -1168,6 +1168,45 @@ class FakeScenarioTests(unittest.TestCase):
         self.assertNotIn("deviceName", seen["android"])
         shutil.rmtree(art)
 
+    def test_chain_relays_a_to_c_and_back_through_b(self):
+        """--pairs chain-ipad-ipad-mac: A–B and B–C paired (never A–C), A's document reaches C under B's own grant and
+        C's edit reaches A through B, for both apps."""
+        for app in ("libreta", "lienzo"):
+            code, out, art = run("--app", app, "--pairs", "chain-ipad-ipad-mac")
+            self.assertEqual(code, 0, out)
+            checks = {c["name"]: c["status"] for c in self.summary(art, app)["checks"]}
+            name = "chain-ipad-ipad-mac"
+            for check in ("ab chain: A offers to B", "bc paired: each side lists exactly one new device",
+                          "bc chain: B offers A's document to C", "ab chain: A and C never paired",
+                          f"ab chain: C's edit of «{o.seeds(app)['shared']}» reached A through B", "abc scenario"):
+                self.assertEqual(checks[f"{name}/{check}"], "pass", f"{app} {check}")
+            self.assertFalse(any(n.startswith(f"{name}/ba") for n in checks), "a chain runs once, not per direction")
+            shutil.rmtree(art)
+
+    def test_a_middle_device_that_does_not_relay_fails_the_chain(self):
+        original = o.FakeDevice.import_doc
+
+        def import_doc(self, title, doc, visible):
+            if self.role == "ipad" and "desde C" in json.dumps(doc, ensure_ascii=False, default=repr):
+                return 0  # A never takes what C wrote
+            return original(self, title, doc, visible)
+
+        o.FakeDevice.import_doc = import_doc
+        try:
+            code, out, art = run("--app", "libreta", "--pairs", "chain-ipad-ipad-mac")
+        finally:
+            o.FakeDevice.import_doc = original
+        self.assertEqual(code, 1, out)
+        checks = {c["name"]: c["status"] for c in self.summary(art, "libreta")["checks"]}
+        self.assertEqual(checks["chain-ipad-ipad-mac/ab chain: C's edit of «E2E Cuaderno» reached A through B"], "fail")
+        self.assertEqual(checks["chain-ipad-ipad-mac/bc chain-c-to-b: «E2E Cuaderno» identical on both sides"], "pass")
+        shutil.rmtree(art)
+
+    def test_unknown_pairs_name_the_chains(self):
+        with self.assertRaises(SystemExit) as e:
+            run("--app", "libreta", "--pairs", "chain-nope")
+        self.assertIn("chain-ipad-ipad-mac", str(e.exception))
+
     def test_the_summary_is_written_after_every_pair_and_marks_an_aborted_run(self):
         original = o.scenario
         seen = []

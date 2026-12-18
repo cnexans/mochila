@@ -10,6 +10,9 @@ and syncs them pair by pair, in both directions:
 | `mac-android` | macOS app ↔ Android emulator | bridged (below); QR pairing with an injected payload |
 | `ipad-android` | iPad simulator ↔ Android emulator | bridged; QR |
 | `android-android` | two emulators of the app's AVD (both `-read-only`) | bridged; QR |
+| `chain-ipad-ipad-mac` | opt-in: iPad A ↔ iPad B ↔ Mac C (A and C never pair) | real Bonjour; QR |
+
+The chain is not in the default `--pairs`; it runs once (`abc`): A shares its document with B, B pairs with C and shares it onward under its own grant, C edits it, and the edit must reach A through B (PRD «A → B → C then C → A», MANUAL-DEVICE-TESTS 10; `make -C sync e2e APP=lienzo PAIRS=chain-ipad-ipad-mac`).
 
 Every pair pairs through the QR by default. Code (SAS) pairing is on in the apps since 2026-12-17 (Carlos released it
 without active-interception tests; REVIEW.md «Code pairing gate»). `--pairing code` drives it for the Bonjour pairs
@@ -155,7 +158,7 @@ What this harness does not cover (Carlos tests it manually): physical Mac, iPad 
 phone hotspot, real mDNS for emulators, camera scanning, the local-network permission prompts themselves, «Conservar
 ambas» in «Revisar versiones» (the scenario applies «mi versión» or «la otra versión»), restoring from the «Papelera» screen itself (the Lienzo scenario
 restores through the CLI or the core, which is what the screen calls),
-A → B → C then C → A (a third device per pair; MANUAL-DEVICE-TESTS 10) and the big PDF when A is an emulator. These stay covered at engine level (session transcripts and the apps' sync tests).
+a chain with an Android side (`chain-ipad-ipad-mac` is Bonjour only) and the big PDF when A is an emulator. These stay covered at engine level (session transcripts and the apps' sync tests).
 A blocked `offer` cancels its draft on the Apple driver; the Android driver leaves it (its blocked first offer ends the
 direction, and the big PDF is skipped when A is Android).
 

@@ -67,6 +67,16 @@ PAIRS: dict[str, tuple[str, str]] = {
     "android-android": ("android", "android2"),
 }
 DIRECTIONS = ("ab", "ba")
+# Opt-in relay runs (not in the default --pairs): A↔B and B↔C are paired, A and C never are. A's document reaches C
+# through B's own grant, and an edit on C reaches A through B (PRD «A → B → C then C → A», MANUAL-DEVICE-TESTS 10).
+# Only Bonjour sides for now: the third device needs no bridge.
+CHAINS: dict[str, tuple[str, str, str]] = {
+    "chain-ipad-ipad-mac": ("ipad", "ipad2", "mac"),
+}
+
+
+def roles_of(name: str) -> tuple[str, ...]:
+    return CHAINS.get(name) or PAIRS[name]
 
 
 def platform_of(role: str) -> str:
@@ -168,7 +178,7 @@ class SideNet:
         return platform_of(self.role)
 
 
-def assign_network(roles: tuple[str, str], base_port: int, serials: dict[str, str] | None = None) -> dict[str, SideNet]:
+def assign_network(roles: tuple[str, ...], base_port: int, serials: dict[str, str] | None = None) -> dict[str, SideNet]:
     """Distinct fixed listener ports per side (the Mac and the iOS simulators share one network stack) and a host
     forward port for every Android side."""
     out = {}
@@ -1054,7 +1064,10 @@ def sync_round(ctx: Ctx, initiator: Side, label: str) -> int | None:
     return document_bytes(initiator.diagnostics())
 
 
-def pair(ctx: Ctx):
+def pair(ctx: Ctx, known: dict[str, set[str]] | None = None):
+    """Pairs ctx.a (shows the QR, proposes) with ctx.b. `known`: pins a side was already paired with before (the
+    middle device of a chain); the check is then that each side gained exactly one new device."""
+    known = known or {}
     a, b = ctx.a, ctx.b
     both(lambda: a.send("enable"), lambda: b.send("enable"))
     # QR by default; `--pairing code` compares codes (on in the apps since 2026-12-17) where discovery reaches both.
@@ -1074,9 +1087,11 @@ def pair(ctx: Ctx):
         b.send("injectQR", {"payload": rewritten})
     ra, rb = both(lambda: a.send("confirm", {"accept": True}, ctx.timeout), lambda: b.send("confirm", {"accept": True}, ctx.timeout))
     pa, pb = a.send("peers"), b.send("peers")
-    ctx.check("paired: each side lists exactly one device", len(pa.get("pins", [])) == 1 and len(pb.get("pins", [])) == 1,
-              f"A lists {len(pa.get('pins', []))}, B lists {len(pb.get('pins', []))}", b.label, "peers")
-    ctx.peer_of = {a.role: pa["pins"][0], b.role: pb["pins"][0]}
+    new_a = [p for p in pa.get("pins", []) if p not in known.get(a.role, set())]
+    new_b = [p for p in pb.get("pins", []) if p not in known.get(b.role, set())]
+    ctx.check("paired: each side lists exactly one " + ("new device" if known else "device"),
+              len(new_a) == 1 and len(new_b) == 1, f"A lists {len(new_a)} new, B lists {len(new_b)} new", b.label, "peers")
+    ctx.peer_of = {a.role: new_a[0], b.role: new_b[0]}
     # Each side lists the other's pin: the same pin on both means the two devices share one sync identity (e.g. two
     # emulator clones that kept one AndroidKeyStore key); nothing can sync then, so stop here with that reason.
     ctx.check("paired: the two sides have different sync identities", ctx.peer_of[a.role] != ctx.peer_of[b.role],
@@ -1192,6 +1207,46 @@ def scenario(ctx: Ctx):
 
     conflict_scenario(ctx)
     revoke_scenario(ctx, shared)
+
+
+def chain_scenario(ab: Ctx, bc: Ctx):
+    """A → B → C then C → A: A shares its document with B; B, paired with C as well (A and C never pair), shares it
+    onward with its own grant; C edits it and the edit travels back to A through B. Both libraries of each pair must
+    agree after every hop, and A must end up with C's edit."""
+    app = ab.app.name
+    s = seeds(app)
+    shared = s["shared"]
+    a, b, c = ab.a, ab.b, bc.b
+    titles = [shared] + (["E2E Capítulo"] if app == "lienzo" else [])
+    seed(ab, a, s["a"])
+    pair(ab)
+    ab.check("chain: A offers to B", not a.send("offer", {"peer": ab.peer_of[a.role], "title": shared}).get("blocked"),
+             "approval blocked", a.label, "offer")
+    b.send("accept", {"peer": ab.peer_of[b.role], "title": shared}, ab.timeout)
+    both(lambda: a.send("waitUpToDate", {"peer": ab.peer_of[a.role]}, ab.timeout),
+         lambda: b.send("waitUpToDate", {"peer": ab.peer_of[b.role]}, ab.timeout))
+    verify_same(ab, "chain-a-to-b", titles)
+
+    pair(bc, known={b.role: {ab.peer_of[b.role]}})
+    bc.check("chain: B offers A's document to C", not b.send("offer", {"peer": bc.peer_of[b.role], "title": shared}).get("blocked"),
+             "approval blocked", b.label, "offer")
+    c.send("accept", {"peer": bc.peer_of[c.role], "title": shared}, bc.timeout)
+    both(lambda: b.send("waitUpToDate", {"peer": bc.peer_of[b.role]}, bc.timeout),
+         lambda: c.send("waitUpToDate", {"peer": bc.peer_of[c.role]}, bc.timeout))
+    verify_same(bc, "chain-b-to-c", titles)
+    pins_a = a.send("peers").get("pins", [])
+    ab.check("chain: A and C never paired", pins_a == [ab.peer_of[a.role]], f"A lists {len(pins_a)} devices", a.label, "peers")
+
+    edit(bc, c, edits(app, "C", 7), "chain-edit-c")
+    sync_round(bc, c, "chain-c-to-b")
+    verify_same(bc, "chain-c-to-b", titles)
+    sync_round(ab, b, "chain-b-to-a")
+    dbs = verify_same(ab, "chain-b-to-a", titles)
+    on_c = c.copy_db(ab.artifacts / "db" / "chain-final" / f"{c.role}.sqlite")
+    for t in titles:
+        sa, sc = summarize(app, dbs[a.role], t), summarize(app, on_c, t)
+        ab.check(f"chain: C's edit of «{t}» reached A through B", sa is not None and sa == sc,
+                 f"A={_short(sa)} C={_short(sc)}", a.label, "chain-b-to-a", soft=True)
 
 
 CONFLICT_TITLE = "E2E Conflicto"
@@ -2534,14 +2589,14 @@ class Runner:
     def pairs(self) -> list[str]:
         names = [p.strip() for p in self.args.pairs.split(",") if p.strip()]
         for p in names:
-            if p not in PAIRS:
-                raise SystemExit(f"unknown pair {p!r} (known: {', '.join(PAIRS)})")
+            if p not in PAIRS and p not in CHAINS:
+                raise SystemExit(f"unknown pair {p!r} (known: {', '.join([*PAIRS, *CHAINS])})")
         return names
 
     def run(self) -> int:
         pairs = self.pairs()
         self.root.mkdir(parents=True, exist_ok=True)
-        roles = {r for p in pairs for r in PAIRS[p]}
+        roles = {r for p in pairs for r in roles_of(p)}
         blocked = {} if self.args.driver == "fake" else preflight(
             self.app, roles, self.tools, not getattr(self.args, "no_local_network_check", False))
         if self.args.driver == "real":
@@ -2561,8 +2616,8 @@ class Runner:
             if self.args.driver == "real":
                 self._prepare(roles, blocked)
             for p in pairs:
-                why = next((blocked[platform_of(r)] for r in PAIRS[p] if platform_of(r) in blocked), None)
-                for d in self.args.directions.split(","):
+                why = next((blocked[platform_of(r)] for r in roles_of(p) if platform_of(r) in blocked), None)
+                for d in (["abc"] if p in CHAINS else self.args.directions.split(",")):
                     if why:
                         self.report.add(Check(f"{p}/{d}", "blocked", why))
                         continue
@@ -2678,6 +2733,8 @@ class Runner:
         return ExchangeSide(role, self.app, net, artifacts, label, [str(E2E_DIR / "ios_sim.sh"), "--sim", sim], self.run_id)
 
     def run_pair(self, pair_name: str, direction: str):
+        if pair_name in CHAINS:
+            return self.run_chain(pair_name)
         first, second = PAIRS[pair_name]
         a_role, b_role = (first, second) if direction == "ab" else (second, first)
         artifacts = self.root / pair_name / direction
@@ -2745,6 +2802,58 @@ class Runner:
                 if isinstance(side, ExchangeSide) and not self.args.keep_devices:
                     side.remove()
 
+    def run_chain(self, name: str):
+        """Three sides (A, B, C), two pairs (A–B, B–C) and chain_scenario; Bonjour sides only (CHAINS)."""
+        roles = CHAINS[name]
+        artifacts = self.root / name / "abc"
+        artifacts.mkdir(parents=True, exist_ok=True)
+        nets = assign_network(roles, self.args.base_port)
+        if self.args.driver == "fake":
+            self.world = FakeWorld(self.app.name, Path(tempfile.mkdtemp(prefix="mochila-e2e-fake-")))
+            self.world.nets = nets
+        sides = [self.make_side(r, nets[r], artifacts, f"{x}={r}") for x, r in zip("ABC", roles)]
+        a, b, c = sides
+        common = dict(pairing="qr", free_mb=self.args.free_mb, pause_wait=0, big_pdf_mb=0)
+        ab = Ctx(self.app, name, "ab", a, b, nets, self.report, artifacts, None, self.args.step_timeout, **common)
+        bc = Ctx(self.app, name, "bc", b, c, nets, self.report, artifacts, None, self.args.step_timeout, **common)
+        print(f"\n== {self.app.name} {name}: A={roles[0]} B={roles[1]} C={roles[2]}", flush=True)
+        started = []
+        interrupted = False
+        try:
+            for side in sides:
+                env = {"MOCHILA_SYNC_E2E": "1", "app": self.app.name, "role": side.role, "run": self.run_id}
+                if self.args.free_mb:
+                    env["freeMB"] = self.args.free_mb
+                if platform_of(side.role) == "mac":
+                    env["deviceName"] = E2E_MAC_NAME
+                started.append(side)
+                side.start(env)
+            chain_scenario(ab, bc)
+            soft = ab.soft_failures + bc.soft_failures
+            if soft:
+                self.report.add(Check(f"{name}/abc scenario", "fail", f"{len(soft)} check(s) failed; first: {soft[0]}",
+                                      soft[0].device, soft[0].step))
+                self._failure_file(artifacts, soft[0])
+            else:
+                self.report.add(Check(f"{name}/abc scenario", "pass"))
+        except HarnessError as e:
+            if not any(c.status == "fail" and c.name.startswith(name) for c in self.report.checks):
+                self.report.add(Check(f"{name}/abc scenario", "fail", str(e), e.device, e.step))
+            self._failure_file(artifacts, e)
+        except KeyboardInterrupt:
+            interrupted = True
+            raise
+        finally:
+            for side in started:
+                try:
+                    side.kill() if interrupted else side.stop()
+                except Exception as e:
+                    print(f"stop {side.label}: {e}", flush=True)
+            for side in sides:
+                side.timeline.close()
+                if isinstance(side, ExchangeSide) and not self.args.keep_devices:
+                    side.remove()
+
     def _failure_file(self, artifacts: Path, e: HarnessError, expected: bool = False):
         shots = sorted((artifacts / "steps").glob("*.png"))
         lines = [("EXPECTED FAILURE" if expected else "FAILURE") + f": step {e.step or '?'} on {e.device or '?'}",
@@ -2761,6 +2870,9 @@ def cmd_list(args) -> int:
     print("Pairs (both directions: ab, ba):")
     for name, (x, y) in PAIRS.items():
         print(f"  {name:16} {x} <-> {y}")
+    print("Chains (opt-in, --pairs <name>; A <-> B <-> C, A and C never pair):")
+    for name, (x, y, z) in CHAINS.items():
+        print(f"  {name:22} {x} <-> {y} <-> {z}")
     print("\nApps: " + ", ".join(APPS))
     root = Path(args.artifacts)
     runs = sorted(p for p in root.glob("*") if p.is_dir()) if root.exists() else []
