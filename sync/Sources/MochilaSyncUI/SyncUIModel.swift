@@ -352,3 +352,21 @@ public enum SyncSelectionLogic {
         (p.approvedRemotely && !p.approvedLocally) || expands(p.incoming + p.outgoing, from: granted)
     }
 }
+
+/// The page notice of `SyncScreen`. A route change clears it, except a notice carried across that change: «Guardar sin
+/// sincronizar» sets «Sin acceso a documentos…» together with the move to the device page, and clearing on the route
+/// change wiped it before it ever showed (fix round 2).
+public struct SyncNotices: Equatable {
+    public var shown: String?
+    public var carried: String?
+
+    public init(shown: String? = nil, carried: String? = nil) {
+        self.shown = shown
+        self.carried = carried
+    }
+
+    public mutating func routeChanged() {
+        shown = carried
+        carried = nil
+    }
+}

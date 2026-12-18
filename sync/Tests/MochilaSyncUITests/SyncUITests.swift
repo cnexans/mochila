@@ -90,6 +90,18 @@ final class SyncUITests: XCTestCase {
         XCTAssertTrue(SyncUserError.Code.networkIsolated.defaultMessage.hasSuffix("los cambios pendientes se conservan."))
     }
 
+    /// Fix round 2: «Guardar sin sincronizar» moves to the device page and says what it kept; the route change used to
+    /// clear that notice in the same update.
+    func testANoticeCarriedAcrossARouteChangeShowsAndAPlainOneClears() {
+        var n = SyncNotices(shown: "Sincronización completada.")
+        n.carried = SyncText.emptyScope
+        n.routeChanged()
+        XCTAssertEqual(n.shown, "Sin acceso a documentos. Las copias locales se conservan.")
+        XCTAssertNil(n.carried)
+        n.routeChanged()
+        XCTAssertNil(n.shown, "a later route change clears it")
+    }
+
     func testFolderCoversItsSubtreeAndNarrowingAChildUnchecksTheFolder() {
         let items = FakeSyncService.items(app: "libreta", selected: false)
         let folder = FakeSyncService.uuid(10), a = FakeSyncService.uuid(11), b = FakeSyncService.uuid(12)

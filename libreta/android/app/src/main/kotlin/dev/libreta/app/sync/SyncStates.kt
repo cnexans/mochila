@@ -36,7 +36,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -176,11 +178,16 @@ object SyncStateText {
 
 // MARK: Composables
 
+/**
+ * A state notice card («Sincronización completada.», a cancellation, a restore, a scope exit, an error). Its text is a
+ * polite live region, so TalkBack reads it when it appears or changes without the user moving focus (as Apple's
+ * NoticeView posts an announcement).
+ */
 @Composable
 internal fun StateNotice(text: String, modifier: Modifier = Modifier, action: (@Composable () -> Unit)? = null) {
     Card(modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)) {
         Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(text, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+            Text(text, Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite }, style = MaterialTheme.typography.bodyMedium)
             action?.invoke()
         }
     }
