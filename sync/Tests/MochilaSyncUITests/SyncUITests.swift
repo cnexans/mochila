@@ -33,6 +33,16 @@ final class SyncUITests: XCTestCase {
         d.status = .error(SyncUserError(code: .unsupportedType))
         XCTAssertEqual(SyncText.statusTitle(d, paused: false), "Actualización necesaria")
         XCTAssertEqual(SyncText.progress(bytes: 12_400_000, of: 50_000_000), "12 de 50 MB")
+        // Fix round 3: a proposal of ours waits on the peer; a peer proposal we approved waits only for a round.
+        d.status = .awaitingApproval
+        XCTAssertEqual(SyncText.statusTitle(d, paused: false), "Confirmar en iPad")
+        d.approvedHere = true
+        XCTAssertEqual(SyncText.statusTitle(d, paused: false), "Aprobado · se aplica al próximo encuentro con iPad")
+        XCTAssertEqual(SyncText.statusDetail(d, now: now), "Se aplica cuando ambas apps estén abiertas en la misma red.")
+        // An open «Revisar versiones» is not «Al día».
+        d.status = .upToDate
+        d.synchronized = [SyncDocumentLine(id: .random(), title: "E2E Conflicto", pending: false, inReview: true)]
+        XCTAssertEqual(SyncText.statusTitle(d, paused: false), "Revisar versiones con iPad")
     }
 
     @MainActor

@@ -116,6 +116,14 @@ class SyncTextTest {
         assertEquals("Revisá iPad", SyncText.headline(err(dev.mochila.sync.SyncUserError.Code.NO_SPACE), false))
         assertEquals("Actualización necesaria", SyncText.headline(err(dev.mochila.sync.SyncUserError.Code.UNSUPPORTED_TYPE), false))
         assertEquals("Confirmar en iPad", SyncText.headline(base.copy(status = SyncDeviceSummary.Status.AwaitingApproval), false))
+        // Fix round 3: this device approved the peer's proposal after its round ended; only a round is missing.
+        val approved = base.copy(status = SyncDeviceSummary.Status.AwaitingApproval, approvedHere = true)
+        assertEquals("Aprobado · se aplica al próximo encuentro con iPad", SyncText.headline(approved, false))
+        assertEquals("Se aplica cuando ambas apps estén abiertas en la misma red.", SyncText.statusDetail(approved, 0))
+        // An open «Revisar versiones» is not «Al día».
+        val line = dev.mochila.sync.SyncDocumentLine(dev.mochila.sync.WireUuid.random(), "E2E Conflicto", false, inReview = true)
+        assertEquals("Revisar versiones con iPad", SyncText.headline(base.copy(synchronized = listOf(line)), false))
+        assertEquals("Al día con iPad", SyncText.headline(base.copy(synchronized = listOf(line.copy(inReview = false))), false))
     }
 
     @Test
@@ -183,7 +191,7 @@ class SyncTextTest {
     fun sameWordsAsAppleForConsentPairingAndNarrowing() {
         assertEquals("Lienzo puede sincronizar tu biblioteca con tus otros dispositivos en la misma red local o en el punto de acceso de tu teléfono. Sin cuentas ni nube.", SyncText.CONSENT_BODY)
         assertEquals("Esperando la confirmación en iPad…", SyncText.awaitingPeer("iPad"))
-        assertEquals("Esperando la aprobación en iPad. Abrí Lienzo en iPad y aprobá la misma selección.", SyncText.waitingRemoteNotice("iPad"))
+        assertEquals("Ya aprobaste esta selección. Se aplica al próximo encuentro con iPad.", SyncText.waitingRemoteNotice("iPad"))
         val p = state(Scenario.PROPOSAL_READY).proposals.single()
         assertEquals("Guardar", SyncText.approveLabel(p, (p.incoming + p.outgoing).map { it.id }.toSet()))
         assertEquals("Revisar acceso", SyncText.approveLabel(p, emptySet()))

@@ -861,7 +861,10 @@ class SyncController(
                 runCatching { r.adapter.title(root.id) }.getOrNull() ?: "Documento", null, 0, true,
             )
         }
-        return withCapacity(SyncProposalState(peer, p.name, outgoing, incoming, null, null, approvedLocally = false, approvedRemotely = false))
+        // A draft over a proposal this device already approved (it waits for a round) cannot be saved again on top of
+        // it: the screen says it is approved and disables «Guardar» (Swift twin).
+        val approved = grant?.state == SyncGrantState.APPROVED_LOCALLY
+        return withCapacity(SyncProposalState(peer, p.name, outgoing, incoming, null, null, approvedLocally = approved, approvedRemotely = false))
     }
 
     /** The peer's proposal awaiting this user's decision: what it offers comes in, the active outgoing stays. */
@@ -1138,6 +1141,7 @@ class SyncController(
                 scope = scopeItems(active?.let { it.outgoing + it.incoming } ?: emptyList()),
                 proposed = scopeItems(grants.lastOrNull { it.state == SyncGrantState.PROPOSED }?.outgoing ?: emptyList()),
                 synchronized = lines,
+                approvedHere = grants.any { it.state == SyncGrantState.APPROVED_LOCALLY },
             )
         }
         val reviews = r.store.reviews().filter { it.state != SyncReviewRecord.State.RESOLVED }.map { v ->

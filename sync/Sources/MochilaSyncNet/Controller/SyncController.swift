@@ -385,7 +385,9 @@ public final class SyncController: SyncService {
         let documents = docs.count
         let roots = roots ?? ((try? adapter?.roots()) ?? [])
         let active = grant?.state == .active ? grant : nil
-        let pendingGrant = ((try? store.grants(peer: peer.pin)) ?? []).last { $0.state == .proposed }
+        let live = (try? store.grants(peer: peer.pin)) ?? []
+        let pendingGrant = live.last { $0.state == .proposed }
+        let approvedHere = live.contains { $0.state == .approvedLocally }
         let waitingDocs = active == nil ? [] : Self.pendingSet(docs, peer: peer.pin, store: store, adapter: adapter)
         let lines = docs.compactMap { doc -> SyncDocumentLine? in
             // Containers (folders, the library) are listed by the scope line, not as documents; a folder that is also a
@@ -427,7 +429,8 @@ public final class SyncController: SyncService {
         return SyncDeviceSummary(pin: peer.pin, name: name ?? peer.name, platform: peer.platform, status: status,
                                  lastContact: peer.lastContact, documents: documents,
                                  scope: scopeItems(active.map { $0.outgoing + $0.incoming } ?? [], roots: roots),
-                                 proposed: scopeItems(pendingGrant?.outgoing ?? [], roots: roots), synchronized: lines)
+                                 proposed: scopeItems(pendingGrant?.outgoing ?? [], roots: roots), synchronized: lines,
+                                 approvedHere: approvedHere)
     }
 
     /// Granted roots as selection items, named and typed from the local tree when present.

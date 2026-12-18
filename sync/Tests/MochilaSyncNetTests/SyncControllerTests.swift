@@ -1295,5 +1295,25 @@ final class SyncControllerTests: XCTestCase {
         XCTAssertEqual(merged[1].title, "Carpeta renombrada")
         XCTAssertEqual(SyncController.mergeRoots(draft, roots: []), draft, "a failed read keeps the draft")
     }
+
+    /// A peer proposal approved after its round ended says only a round is missing, and its draft cannot be saved on
+    /// top of the approved epoch.
+    func testAProposalApprovedHereWaitsOnlyForARound() async throws {
+        let network = SyncMemoryDiscoveryNetwork()
+        let mac = try device("Mac", network), pad = try device("iPad", network)
+        let doc = WireUUID.random()
+        try mac.adapter.createDoc(doc, title: "Notas")
+        let (_, macPin) = try await pairByQR(mac, pad)
+        await pad.controller.perform(.setPaused(true))
+        try SQLSyncStore(sql: pad.sql).saveGrant(SyncGrant(peer: macPin, epoch: .random(), outgoing: [],
+                                                            incoming: [.init(id: doc, recursive: false)],
+                                                            state: .approvedLocally, updatedAt: Date()))
+        pad.controller.refresh()
+        let d = try XCTUnwrap(pad.controller.state.devices.first)
+        XCTAssertEqual(d.status, .awaitingApproval)
+        XCTAssertTrue(d.approvedHere)
+        await pad.controller.perform(.editSelection(peer: macPin))
+        XCTAssertEqual(pad.controller.state.proposals.first?.approvedLocally, true)
+    }
 }
 

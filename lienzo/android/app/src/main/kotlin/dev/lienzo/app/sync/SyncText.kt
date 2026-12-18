@@ -36,9 +36,11 @@ object SyncText {
     const val CODES_MATCH = "Comprobá que los códigos coincidan en ambos dispositivos."
     fun awaitingPeer(peerName: String) = "Esperando la confirmación en $peerName…"
 
-    /** This device approved and waits for the peer (Apple: «Confirmar en iPad» and its notice). */
-    fun selectionTitle(p: SyncProposalState) = if (waitingRemote(p)) "Confirmar en ${p.peerName}" else "Qué sincronizar"
-    fun waitingRemoteNotice(peerName: String) = "Esperando la aprobación en $peerName. Abrí $APP en $peerName y aprobá la misma selección."
+    /** This device already approved the peer's proposal and waits for a round (Apple: the same title and notice). */
+    fun selectionTitle(@Suppress("UNUSED_PARAMETER") p: SyncProposalState) = "Qué sincronizar"
+    fun waitingRemoteNotice(peerName: String) = "Ya aprobaste esta selección. Se aplica al próximo encuentro con $peerName."
+    fun approvedHereTitle(name: String) = "Aprobado · se aplica al próximo encuentro con $name"
+    const val APPROVED_HERE_DETAIL = "Se aplica cuando ambas apps estén abiertas en la misma red."
     const val PAIR_BODY = "Abrí «$TITLE → $PAIR» en $APP en el otro dispositivo. Conectá ambos a la misma red o al punto de acceso de tu teléfono."
 
     /** Pairing words shared with Apple's SyncScreen (ui/README.md «Textos comunes»: same words on both platforms). */
@@ -99,7 +101,7 @@ object SyncText {
     fun statusDetail(d: SyncDeviceSummary, nowMillis: Long): String = when (val s = d.status) {
         is SyncDeviceSummary.Status.Syncing -> "Mantené ambas apps abiertas."
         SyncDeviceSummary.Status.NoSelection -> "Elegí contenido para empezar."
-        SyncDeviceSummary.Status.AwaitingApproval -> "Abrí la app en ${d.name} y aprobá la selección."
+        SyncDeviceSummary.Status.AwaitingApproval -> if (d.approvedHere) APPROVED_HERE_DETAIL else "Abrí la app en ${d.name} y aprobá la selección."
         is SyncDeviceSummary.Status.Pending ->
             if (s.documents == 1) "${documents(1)} espera el próximo encuentro." else "${documents(s.documents)} esperan el próximo encuentro."
         is SyncDeviceSummary.Status.Error -> s.error.message
@@ -108,12 +110,17 @@ object SyncText {
 
     /** The heading of a device's page (prototype «overview»). */
     fun headline(d: SyncDeviceSummary, paused: Boolean): String = when (d.status) {
-        SyncDeviceSummary.Status.UpToDate -> if (paused) "Sincronización en pausa" else "Al día con ${d.name}"
+        // An open «Revisar versiones» waits on this user: the pair is not current until they decide (Apple twin).
+        SyncDeviceSummary.Status.UpToDate -> when {
+            paused -> "Sincronización en pausa"
+            d.synchronized.any { it.inReview } -> "Revisar versiones con ${d.name}"
+            else -> "Al día con ${d.name}"
+        }
         is SyncDeviceSummary.Status.Syncing -> "Sincronizando…"
         // As the prototype and Apple: pending changes win over the pause in the title.
         is SyncDeviceSummary.Status.Pending -> "Cambios pendientes"
         SyncDeviceSummary.Status.Unreachable -> "${d.name} está sin conexión"
-        SyncDeviceSummary.Status.AwaitingApproval -> "Confirmar en ${d.name}"
+        SyncDeviceSummary.Status.AwaitingApproval -> if (d.approvedHere) approvedHereTitle(d.name) else "Confirmar en ${d.name}"
         SyncDeviceSummary.Status.NoSelection -> "${d.name} vinculado"
         // Same as Apple's SyncText.statusTitle: only a type the app cannot read asks for an update.
         is SyncDeviceSummary.Status.Error ->

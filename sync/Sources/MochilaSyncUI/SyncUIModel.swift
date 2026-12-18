@@ -140,12 +140,22 @@ public enum SyncText {
         switch d.status {
         case .syncing: return "Sincronizando…"
         case .pending: return "Cambios pendientes"
-        case .upToDate: return paused ? "Sincronización en pausa" : "Al día con \(d.name)"
+        case .upToDate:
+            if paused { return "Sincronización en pausa" }
+            // An open «Revisar versiones» waits on this user: the pair is not current until they decide.
+            return d.synchronized.contains(where: \.inReview) ? "Revisar versiones con \(d.name)" : "Al día con \(d.name)"
         case .unreachable: return "\(d.name) está sin conexión"
-        case .awaitingApproval: return "Confirmar en \(d.name)"
+        case .awaitingApproval: return d.approvedHere ? approvedHereTitle(d.name) : "Confirmar en \(d.name)"
         case .noSelection: return "\(d.name) vinculado"
         case .error(let e): return e.code == .unsupportedType ? "Actualización necesaria" : "Revisá \(d.name)"
         }
+    }
+
+    /// This device approved the peer's proposal after its round ended: only a round is missing.
+    public static func approvedHereTitle(_ name: String) -> String { "Aprobado · se aplica al próximo encuentro con \(name)" }
+    public static let approvedHereDetail = "Se aplica cuando ambas apps estén abiertas en la misma red."
+    public static func approvedHereNotice(_ name: String) -> String {
+        "Ya aprobaste esta selección. Se aplica al próximo encuentro con \(name)."
     }
 
     /// The line under the status title. `noun` names the app's documents («libreta», «tablero»).
@@ -154,7 +164,7 @@ public enum SyncText {
         switch d.status {
         case .syncing: return "Mantené ambas apps abiertas."
         case .noSelection: return "Elegí contenido para empezar."
-        case .awaitingApproval: return "Abrí la app en \(d.name) y aprobá la selección."
+        case .awaitingApproval: return d.approvedHere ? approvedHereDetail : "Abrí la app en \(d.name) y aprobá la selección."
         case .pending(let n):
             return n == 1 ? "1 \(noun.one) espera el próximo encuentro." : "\(n) \(noun.many) esperan el próximo encuentro."
         case .error(let e): return e.message

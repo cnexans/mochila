@@ -642,10 +642,13 @@ struct SelectionView: View {
         let anySelected = items.contains(where: \.selected)
         let blocked = anySelected && !p.canApprove
         let expands = SyncSelectionLogic.needsReview(p, granted: granted)
-        Title(p.approvedLocally && !p.approvedRemotely ? "Confirmar en \(device.name)" : "Qué sincronizar")
+        // `approvedLocally` on a draft: this device already approved the peer's proposal and only a round is missing.
+        // Saving again would stack a new proposal on the approved one, so the primary button is off (as on Android).
+        let approvedHere = p.approvedLocally && !p.approvedRemotely
+        Title("Qué sincronizar")
         Text("Ambos dispositivos podrán editar, restaurar y eliminar lo seleccionado. Quitar el acceso conserva las copias locales.")
-        if p.approvedLocally && !p.approvedRemotely {
-            NoticeView(text: "Esperando la aprobación en \(device.name). Abrí \(config.appName) en \(device.name) y aprobá la misma selección.")
+        if approvedHere {
+            NoticeView(text: SyncText.approvedHereNotice(device.name))
                 .accessibilityIdentifier(SyncAccessibilityID.selectionWaiting)
         }
         if !p.incoming.isEmpty {
@@ -663,6 +666,8 @@ struct SelectionView: View {
             Group {
                 if blocked {
                     Button("Sin espacio") {}.disabled(true)
+                } else if approvedHere {
+                    Button("Guardar") {}.disabled(true)
                 } else if !anySelected {
                     Button("Guardar sin sincronizar") { saveEmpty() }
                 } else if expands {

@@ -51,6 +51,11 @@ data class SyncDeviceSummary(
     val proposed: List<SyncSelectionItem> = emptyList(),
     /** The documents of the active grant this device holds, each with whether it waits for the next encounter. */
     val synchronized: List<SyncDocumentLine> = emptyList(),
+    /**
+     * [Status.AwaitingApproval] because this device approved the peer's proposal after its round ended: nothing is
+     * asked of either user, the next round applies it («Aprobado · se aplica al próximo encuentro con …»).
+     */
+    val approvedHere: Boolean = false,
 ) {
     val id get() = pin
 
