@@ -103,11 +103,24 @@ class SyncStateTextTest {
         assertFalse(SyncServices.isSynced(folder, FakeSyncService(Scenario.OFF, app)))
     }
 
+    /** The Papelera header covers this device's own synchronized deletions too, so it never says «otros dispositivos». */
+    @Test
+    fun syncedTrashHeaderIsNeutral() {
+        assertEquals("Eliminaciones sincronizadas", SyncStateText.SYNCED_TRASH_HEADER)
+        assertFalse(SyncStateText.SYNCED_TRASH_HEADER.contains("otros dispositivos"))
+    }
+
     @Test
     fun movingASyncedFolderExplainsTheSubtree() {
         val (title, message) = SyncStateText.subtreeDeletion("Universidad", 3)
         assertEquals("¿Mover la carpeta «Universidad» a la Papelera?", title)
         assertTrue(message.contains("3 libretas y sus subcarpetas"))
-        assertTrue(SyncStateText.subtreeSyncNote().startsWith("Esta carpeta se sincroniza"))
+        assertTrue(message, message.contains("que la incluye en su selección. Cada uno la conserva"))
+        val empty = SyncStateText.subtreeDeletion("Vacía", 0).second
+        assertTrue(empty, empty.contains("también se mueve lo que contiene") && !empty.contains("subcarpetas"))
+        assertEquals(
+            "Esta carpeta se sincroniza: la eliminación llega a cada dispositivo que la incluye en su selección. Cada uno la conserva 30 días en la Papelera y se puede restaurar.",
+            SyncStateText.subtreeSyncNote(),
+        )
     }
 }

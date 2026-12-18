@@ -156,21 +156,32 @@ object SyncStateText {
         "${d.title} salió de la selección en ${d.peerName}. La copia de este dispositivo se conserva y ya no se sincroniza con ${d.peerName}."
 
     /** Appended to an existing delete confirmation (Lienzo's board dialog) when the item is synchronized. */
-    fun subtreeSyncNote(): String {
-        val what = if (lienzo) "Este tablero y sus subtableros se sincronizan" else "Esta carpeta se sincroniza"
-        return "$what: la eliminación llega a cada dispositivo que los incluye en su selección. Cada uno los conserva 30 días en la Papelera y se pueden restaurar."
+    fun subtreeSyncNote(): String = if (lienzo) {
+        "Este tablero y sus subtableros se sincronizan: la eliminación llega a cada dispositivo que los incluye en su selección. Cada uno los conserva 30 días en la Papelera y se pueden restaurar."
+    } else {
+        "Esta carpeta se sincroniza: la eliminación llega a cada dispositivo que la incluye en su selección. Cada uno la conserva 30 días en la Papelera y se puede restaurar."
     }
 
     /** The confirmation before deleting a synchronized folder (Libreta) or board (Lienzo) with its subtree. */
     fun subtreeDeletion(title: String, documents: Int): Pair<String, String> {
         val container = if (lienzo) "el tablero" else "la carpeta"
-        val contents = if (lienzo) {
-            when (documents) { 0 -> "sus tarjetas"; 1 -> "sus tarjetas y 1 subtablero"; else -> "sus tarjetas y $documents subtableros" }
+        // The pronouns agree with the container: «la carpeta … la incluye … la conserva», «el tablero … lo incluye».
+        val pronoun = if (lienzo) "lo" else "la"
+        val moved = if (lienzo) {
+            when (documents) {
+                0 -> "también se mueven sus tarjetas"
+                1 -> "también se mueven sus tarjetas y 1 subtablero"
+                else -> "también se mueven sus tarjetas y $documents subtableros"
+            }
         } else {
-            when (documents) { 0 -> "sus subcarpetas"; 1 -> "1 libreta y sus subcarpetas"; else -> "$documents libretas y sus subcarpetas" }
+            when (documents) {
+                0 -> "también se mueve lo que contiene"
+                1 -> "también se mueven 1 libreta y sus subcarpetas"
+                else -> "también se mueven $documents libretas y sus subcarpetas"
+            }
         }
         return "¿Mover $container «$title» a la Papelera?" to
-            "Se sincroniza con tus dispositivos: también se mueven $contents en cada dispositivo que la incluye en su selección. Cada uno lo conserva 30 días en la Papelera y se puede restaurar."
+            "Se sincroniza con tus dispositivos: $moved en cada dispositivo que $pronoun incluye en su selección. Cada uno $pronoun conserva 30 días en la Papelera y se puede restaurar."
     }
 }
 
