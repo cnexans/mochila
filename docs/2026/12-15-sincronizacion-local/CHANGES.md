@@ -565,3 +565,84 @@ Still open:
 - A Swift controller-test flake, `testOnlyTheQRSideProposesAndTheScannerApprovesTheExactSelection`, was seen once under parallel load and was not investigated.
 - FINDINGS.md was not updated, so the rows these merges resolve still read Open.
 - Carlos's manual check on his Android, iPad and Mac: pair, approve, sync both ways and see edits return.
+
+## 2026-12-17 — Wave fix-2 (findings round 2) integration
+
+Five track branches were merged with `--no-ff`, in this order.
+
+- `dad5717` engine (`sync/fix2-engine`: `8f5cb63`, `ad7d1a6`, `d11ca20`, `b4e7dbe`, `afb77a3`, `7257ac6`, `5aba49b`, `bdd033a`). No conflicts.
+  - A PLAN for a document the receiver holds outside its scope gets ERROR(INVALID_OBJECT, plan) instead of closing the session with UNAUTHORIZED (WIRE.md).
+  - A delete or exit of a document never held is COMMITTED as a head and calls no adapter (F-014).
+  - A peer with no active grant has its staged objects and pending transfers dropped. A replaced peer key drops its non-final receipts, and `deletePeer` drops that pin's conflict and rejected receipts.
+  - A review-mode plan is checked against the receiver's own relation.
+  - The controllers enforce the 30-day trash retention (`maintainTrash()`).
+  - The narrowing rule moved to `SyncScopeCoverage` and is shared with the controllers (F-148).
+  - Libreta scope exits (`bdd033a`); see the conflict note below.
+- `baca241` Libreta (`sync/fix2-libreta`: `9929324`, `0ddbfb5`, `73752be`, `00c1e4b`, `942495a`, `fda4bf2`, `a00daad`, `0fdb95a`).
+  - When the host sets no scope, the adapter falls back to `grantScope()`, so the apps export `folderId` and `parentId` again.
+  - Scope exits are sent and applied as a detach. Received placements outside the sender's pair scope are ignored. Concurrent cycle moves converge (F-095).
+  - A «Conservar ambas» copy is placed beside the original.
+  - Android asks for the camera permission before «Tomar foto».
+  - Staged assets are kept until commit.
+  - The synchronized-folder deletion wording is the same everywhere.
+  - Swift↔Kotlin hidden-parent and interrupted-move round trips were added (F-193).
+  - **Conflict resolved:** the engine and Libreta tracks both added `libreta_sync_exits`, exit export, detach-on-exit and `absorbScopeChange` to `LibretaSyncAdapter`/`LibretaSyncApply` (Swift and Kotlin). The merge kept the Libreta track's version of these four files. It is a superset: it works with `currentScope()`, so it covers apps that set no scope (the engine track's version fired only when `scope` was set). It also keeps an exited folder's contents and scopes received placements. Both test sets pass on it: the engine's `LibretaSyncScopeExitTests` / `LibretaSyncScopeExitTest` (three-device probe) and the Libreta placement tests. The two WIRE.md «Scope exit» bullets were folded into one.
+- `c5ef5f2` Lienzo (`sync/fix2-lienzo`: `5475518`, `16c32bc`, `fae6d21`). No conflicts.
+  - Received board cards and records stay inside the sending peer's scope (`lienzo_sync_detached`, `pairScope`).
+  - A board with sub-boards stays listed on the device page (`SyncRoot.containerDocument` / `listsAsDocument`).
+- `bdd6714` UI (`sync/fix2-ui`: `7362903`, `8eb9b69`, `13353a1`, `39745c7`, `258aa37`, `8b5e2e8`, `8756594`).
+  - The Android selection is a tree, and ticks propagate as on Apple.
+  - The «Guardar sin sincronizar» notice is shown.
+  - Android and Apple use the same words and figures.
+  - Denied Local Network access is explained on Apple.
+  - «Revisar versiones» shows both edit times.
+  - A document in review is not called «Cambios pendientes».
+  - **Conflict resolved:** in the Kotlin `SyncController` document lines, the Lienzo track's `listsAsDocument` filter was kept together with the UI track's `inReview`. The Swift twin merged cleanly.
+- `01994c8` harness (`sync/fix2-harness`: `4f1a167`, `0ffd6bf`, `189d6ff`, `fd13722`, `c139477`, `d7b9035`, `2d59798`, `31467a2`, `b2cfc59`, `079ad53`, `2b33faf`). No conflicts.
+  - Android e2e extras are honored only under the instrumentation property.
+  - The offline-conflict review is resolved, and convergence is checked.
+  - New `libreta mv|rm|restore` commands.
+  - The harness checks Libreta folder placement, moves and the Papelera.
+  - The Mac side is named «Mac de prueba».
+  - New `e2e-low-space` preset.
+  - Android restarts are driven from the orchestrator.
+  - Opt-in A↔B↔C chain.
+  - FINDINGS.md was refreshed.
+
+Integration fixes: none beyond the two conflict resolutions in the merge commits.
+
+Verification at `01994c8` on the macOS host (JVM 17 from the Android Studio JBR):
+
+- sync: `swift test` 284 tests, 0 failures. Gradle `:core:test` 196 and `:net:test` 67, 0 failures. `make -C sync conformance make-check` passed. `make -C sync interop`: 32 passed, 0 failed.
+- Libreta: `swift test` 295 tests (2 skipped), 0 failures. Android `:core:test` 98 (8 skipped) and `:sync:test` 50, 0 failures.
+- Lienzo: `swift test` 370 tests, 0 failures. Android `:core:test` 124 (2 skipped) and `:sync:test` 67 (10 skipped), 0 failures.
+- Apps: `sync/e2e/build.sh <app> mac|ipad` built Libreta and Lienzo for macOS (Debug UI build) and for the iOS Simulator (build-for-testing). `:app:assembleDebug` and `:app:compileDebugAndroidTestKotlin` built both Android apps.
+- Lecturas: `scripts/review-step.sh core` passed.
+
+Failed: none in this run.
+
+Blocked:
+
+- The Libreta mac-* e2e pairs and the chain's Mac leg are blocked until Carlos allows Local Network for the Debug Libreta app (`make -C sync e2e-local-network OPEN=1`).
+- Sign-off items wait on Carlos: Lienzo board moves without move groups, cross-peer logical IDs, and F-095 converging instead of opening a review.
+
+Skipped:
+
+- `make -C sync e2e` (simulators and emulator) was not run at this head, and neither was `e2e-low-space`. The harness track reports that Libreta's nested-folder scenario fails on ipad-ipad in both directions (A stays «Cambios pendientes», B shows «La sincronización se interrumpió» with only the top folder). This is a product bug that is not in FINDINGS.md yet. The track ran it before the Libreta `grantScope()` and scope-exit fixes were merged, so it must be rerun at this head.
+- Not run:
+  - Android instrumentation tests;
+  - the macOS XCUITest and iPad UI suites (the harness track reports 2/16 Libreta and 2/11 Lienzo `SyncUITests` failures at its head: the empty-selection notice and the scope-exit detached text);
+  - `make -C libreta sync-interop` and `make -C lienzo sync-interop`;
+  - Lecturas `scripts/review-step.sh full`;
+  - the 200 MB `sync-perf` run.
+
+Still open (from the track reports):
+
+- Libreta relink: moving a detached document back into the selection fast-forwards over edits the receiver made while it was detached. These edits are not offered as a review yet.
+- Multi-peer scope exit: a document that leaves the A-B scope but stays in the A-C scope sends no exit to B.
+- Narrowing «Guardar» has no confirmation dialog.
+- Android shows «Este dispositivo» where Apple shows the device name.
+- The remote card in Lienzo «Revisar versiones» has no edit time.
+- Libreta previews have no content excerpt.
+- The interrupted-move interop runs Kotlin → Swift only.
+- Carlos's manual check on Android, iPad and Mac: pair, approve, sync both ways and see edits return.
