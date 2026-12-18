@@ -1,5 +1,6 @@
 package dev.libreta.sync
 
+import dev.libreta.core.moveNotebook
 import dev.libreta.core.LibretaStore
 import dev.libreta.core.Notebook
 import dev.libreta.core.PageBackground
@@ -232,6 +233,20 @@ class LibretaSyncReviewTest {
         val notebooks = a.store.syncLiveDocuments().second.size
         assertEquals(resolution, a.ledger.resolve(review.id, SyncReviewChoice.KEEP_BOTH, a.all))
         assertEquals(notebooks, a.store.syncLiveDocuments().second.size)
+    }
+
+    /** Swift twin `testKeepBothPlacesTheCopyBesideTheOriginal`: «Conservar ambas» goes in the original's folder here. */
+    @Test
+    fun keepBothPlacesTheCopyBesideTheOriginal() {
+        val c = conflict()
+        val original = c.a.notebook(c.doc)!!
+        val other = c.a.store.createFolder("Otra")
+        c.a.store.moveNotebook(original.id, other.id)
+        val review = c.a.ledger.pending().single()
+        val fork = c.a.ledger.resolve(review.id, SyncReviewChoice.KEEP_BOTH, c.a.all).fork!!
+        assertEquals(other.id, c.a.notebook(fork.doc)?.folderId)
+        c.a.store.moveNotebook(original.id, null)
+        assertEquals(LibretaSyncExporter.LIBRARY_ID, c.a.adapter.reviews.originalParent(c.doc))
     }
 
     /** The engine does not fetch records this device holds; the real adapter stores the review input anyway (fix round 2). */

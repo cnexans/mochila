@@ -355,7 +355,10 @@ class LibretaSyncApplier(val exporter: LibretaSyncExporter, var probe: LibretaDi
     }
 
     /** One store write that joins the caller's transaction; invalid content throws [SyncAdapterException] and writes nothing. */
-    fun apply(revision: SyncStagedRevision): SyncApplyOutcome {
+    fun apply(revision: SyncStagedRevision): SyncApplyOutcome = apply(revision, unrestricted = false)
+
+    /** [unrestricted]: a placement this device chose itself (a «Conservar ambas» copy), not checked against [scope]. */
+    internal fun apply(revision: SyncStagedRevision, unrestricted: Boolean): SyncApplyOutcome {
         val m = revision.manifest
         exporter.native(m.doc)?.let { (kind, local) ->
             if (kind == SyncDocumentKind.NOTEBOOK && probe?.hasUnsavedEdits(local) == true) return SyncApplyOutcome.DEFERRED
@@ -363,7 +366,7 @@ class LibretaSyncApplier(val exporter: LibretaSyncExporter, var probe: LibretaDi
         val notebooks = ArrayList<String>()
         val folders = ArrayList<String>()
         val decoded = if (m.kind == SyncHeadKind.DELETE || m.kind == SyncHeadKind.EXIT) null else decode(revision)
-        val allowed = scope?.invoke(revision.peer)
+        val allowed = if (unrestricted) null else scope?.invoke(revision.peer)
         try {
             // Untracked: the received revision or writes implied by it, never a local edit (Swift twin documents why).
             store.syncUntracked {

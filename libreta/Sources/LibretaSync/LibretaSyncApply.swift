@@ -298,14 +298,17 @@ public final class LibretaSyncApplier {
 
     /// Writes the revision in one store write that joins the caller's transaction (engine mappings, history and
     /// receipt commit with it). Invalid content throws `SyncAdapterError` and writes nothing.
-    public func apply(_ revision: SyncStagedRevision) throws -> SyncApplyOutcome {
+    public func apply(_ revision: SyncStagedRevision) throws -> SyncApplyOutcome { try apply(revision, unrestricted: false) }
+
+    /// `unrestricted`: a placement this device chose itself (a «Conservar ambas» copy), not checked against `scope`.
+    func apply(_ revision: SyncStagedRevision, unrestricted: Bool) throws -> SyncApplyOutcome {
         let m = revision.manifest
         if let (kind, local) = try exporter.native(doc: m.doc), kind == .notebook, probe?.hasUnsavedEdits(notebookId: local) ?? false {
             return .deferred
         }
         var change = LibretaSyncChange(notebooks: [], folders: [])
         let decoded: Decoded? = m.kind == .delete || m.kind == .exit ? nil : try decode(revision)
-        let allowed = try scope?(revision.peer)
+        let allowed = unrestricted ? nil : try scope?(revision.peer)
         do {
             // Untracked: everything written here is the received revision or implied by it (adopting a waiting
             // notebook, detaching a deleted folder's children), never a local edit. The engine rechecks the generation

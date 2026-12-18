@@ -164,7 +164,8 @@ public final class LibretaSyncReviews {
                 throw SyncAdapterError(.invalidObject, "review.choice")
             }
             if try exporter.native(doc: fork) == nil {
-                guard try applier.apply(try forked(input, fork: fork)) == .applied else {
+                // Placed beside the original (WIRE «Review storage» 2): trusted, not checked against the sender's scope.
+                guard try applier.apply(try forked(input, fork: fork), unrestricted: true) == .applied else {
                     throw SyncAdapterError(.staleBase, "review.editing")
                 }
             }
@@ -191,10 +192,17 @@ public final class LibretaSyncReviews {
             default: newID[d.id] = derived("element", d.id)
             }
         }
+        // WIRE «Review storage» 2: the copy goes in the same folder as the original here, not where the received
+        // record placed it (often redacted to null).
+        let placement = try originalParent(m.doc)
         var records: [LibretaSyncRecord] = []
         for d in m.records {
             var o = json[d.id]!
             o["id"] = .string(newID[d.id]!.string)
+            if let placement, d.id == m.root {
+                if d.type == SyncStructure.notebook.syncTypeID { o["folderId"] = .string(placement.string) }
+                if d.type == SyncStructure.folder.syncTypeID { o["parentId"] = .string(placement.string) }
+            }
             if d.type == SyncStructure.page.syncTypeID { o["notebookId"] = .string(fork.string) }
             if let p = o["pageId"]?.stringValue.flatMap(WireUUID.init), let n = newID[p] { o["pageId"] = .string(n.string) }
             records.append(LibretaSyncRecord(id: newID[d.id]!, type: d.type, payload: LibretaSyncExporter.payload(.object(o)),
@@ -207,6 +215,22 @@ public final class LibretaSyncReviews {
                                     affected: [], group: nil)
         let bytes = try SyncManifestCodec.encode(manifest)
         return SyncStagedRevision(manifest: manifest, digest: SHA256Hex.digest(of: bytes), peer: input.peer, staging: staging)
+    }
+
+    /// The logical parent of the original document here (the library ID at the root), nil when it is not held.
+    func originalParent(_ doc: WireUUID) throws -> WireUUID? {
+        let parent: String?
+        switch try exporter.native(doc: doc) {
+        case (.notebook, let local)?:
+            guard let n = try store.notebook(local) else { return nil }
+            parent = n.folderId
+        case (.folder, let local)?:
+            guard let f = try store.folder(local) else { return nil }
+            parent = f.parentId
+        case nil:
+            return nil
+        }
+        return try parent.map { try exporter.logical(LibretaSyncKind.folder, $0) } ?? LibretaSyncExporter.libraryID
     }
 
     // MARK: Trash (M27)

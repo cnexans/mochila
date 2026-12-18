@@ -149,7 +149,8 @@ class LibretaSyncReviews(val applier: LibretaSyncApplier) {
                 if (input.manifest.kind == SyncHeadKind.DELETE || input.manifest.kind == SyncHeadKind.EXIT) {
                     throw SyncAdapterException(SyncErrorCode.INVALID_OBJECT, "review.choice")
                 }
-                if (exporter.native(fork) == null && applier.apply(forked(input, fork)) != SyncApplyOutcome.APPLIED) {
+                // Placed beside the original (WIRE «Review storage» 2): trusted, not checked against the sender's scope.
+                if (exporter.native(fork) == null && applier.apply(forked(input, fork), unrestricted = true) != SyncApplyOutcome.APPLIED) {
                     throw SyncAdapterException(SyncErrorCode.STALE_BASE, "review.editing")
                 }
             }
@@ -175,9 +176,15 @@ class LibretaSyncReviews(val applier: LibretaSyncApplier) {
                 else -> derived("element", d.id)
             }
         }
+        // WIRE «Review storage» 2: the copy goes in the same folder as the original here (Swift twin).
+        val placement = originalParent(m.doc)
         val records = m.records.map { d ->
             val o = LinkedHashMap(json.getValue(d.id))
             o["id"] = JsonValue.Str(newId.getValue(d.id).value)
+            if (placement != null && d.id == m.root) {
+                if (d.type == SyncStructure.NOTEBOOK.syncTypeID) o["folderId"] = JsonValue.Str(placement.value)
+                if (d.type == SyncStructure.FOLDER.syncTypeID) o["parentId"] = JsonValue.Str(placement.value)
+            }
             if (d.type == SyncStructure.PAGE.syncTypeID) o["notebookId"] = JsonValue.Str(fork.value)
             o["pageId"]?.stringValue?.let { WireUuid.parse(it) }?.let { p -> newId[p]?.let { o["pageId"] = JsonValue.Str(it.value) } }
             LibretaSyncRecord(newId.getValue(d.id), d.type, LibretaSyncExporter.payload(JsonValue.Obj(o)), d.refs.map { newId[it] ?: it }, d.assets)
@@ -190,6 +197,16 @@ class LibretaSyncReviews(val applier: LibretaSyncApplier) {
         )
         val bytes = SyncManifestCodec.encode(manifest)
         return SyncStagedRevision(manifest, Sha256Hex.digest(bytes), input.peer, staging)
+    }
+
+    /** The logical parent of the original document here (the library ID at the root), null when it is not held. */
+    internal fun originalParent(doc: WireUuid): WireUuid? {
+        val (kind, local) = exporter.native(doc) ?: return null
+        val parent = when (kind) {
+            SyncDocumentKind.NOTEBOOK -> (store.notebook(local) ?: return null).folderId
+            SyncDocumentKind.FOLDER -> (store.folder(local) ?: return null).parentId
+        }
+        return parent?.let { exporter.logical(LibretaSyncKind.FOLDER, it) } ?: LibretaSyncExporter.LIBRARY_ID
     }
 
     // Trash (M27)
