@@ -2,8 +2,22 @@ package dev.mochila.sync
 
 import java.io.File
 
-/** A selectable root offered to a peer and shown in the selection UI. [parent] is local only, never sent. */
-data class SyncRoot(val id: WireUuid, val kind: SyncRootKind, val title: String, val parent: WireUuid?, val bytes: Long) {
+/**
+ * A selectable root offered to a peer and shown in the selection UI. [parent] is local only, never sent.
+ * [containerDocument]: a folder that is also a document with content of its own (a Lienzo board with sub-boards and its
+ * own cards), listed with the documents on the device page; local only (Swift twin: `containerDocument`).
+ */
+data class SyncRoot(
+    val id: WireUuid,
+    val kind: SyncRootKind,
+    val title: String,
+    val parent: WireUuid?,
+    val bytes: Long,
+    val containerDocument: Boolean = false,
+) {
+    /** Listed as a document on the device page: documents and container documents; never the library or a plain folder. */
+    val listsAsDocument: Boolean get() = kind == SyncRootKind.DOCUMENT || (kind == SyncRootKind.FOLDER && containerDocument)
+
     companion object {
         /**
          * Bytes a selection of each root covers, as ROOTS discloses them: a document its own size; a folder its own size

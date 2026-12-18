@@ -57,7 +57,8 @@ public final class LienzoSyncAdapter: SyncAdapter {
     // MARK: Selection
 
     /// The library root (stable logical ID) plus every live board in its approved state: boards with live children
-    /// are folders, leaves are documents. `parent` is the parent board's logical ID (local only). A board a pending
+    /// are folders (container documents: every board is a document, listed as such on the device page), leaves are
+    /// documents. `parent` is the parent board's logical ID (local only). A board a pending
     /// agent batch touches shows its title, parent and size from before the batch, and a board that exists only
     /// through a pending batch is left out: a selection proposal (ROOTS) never discloses unapproved agent work
     /// (RFC «Adapter obligations», Lienzo).
@@ -76,7 +77,7 @@ public final class LienzoSyncAdapter: SyncAdapter {
             let id = try ids.logicalOrCreate(.board, b.id)
             let parent = try b.parentId.map { try ids.logicalOrCreate(.board, $0) }
             out.append(SyncRoot(id: id, kind: parents.contains(b.id) ? .folder : .document, title: b.title, parent: parent,
-                                bytes: try boardBytes(b.id, items: items)))
+                                bytes: try boardBytes(b.id, items: items), containerDocument: parents.contains(b.id)))
         }
         return out
     }

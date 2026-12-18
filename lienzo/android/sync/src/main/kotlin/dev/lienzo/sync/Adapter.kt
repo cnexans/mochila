@@ -105,6 +105,8 @@ class LienzoSyncAdapter(val store: LienzoStore) : SyncAdapter {
                     b.title,
                     b.parentId?.let { ids.logicalOrCreate(LienzoSyncIds.Kind.BOARD, it) },
                     boardBytes(b.id, items),
+                    // Every board is a document: one with sub-boards is still listed on the device page.
+                    containerDocument = b.id in parents,
                 ),
             )
         }

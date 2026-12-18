@@ -646,6 +646,31 @@ class SyncControllerTest {
     }
 
     /**
+     * Review round 2 (fix2-lienzo), twin of `testAFolderThatIsAlsoADocumentStaysOnTheDevicePage`: a Lienzo board that
+     * gains a sub-board becomes a folder root but is still a document with its own cards, so the device page keeps
+     * listing it; a plain folder stays out of the document list.
+     */
+    @Test
+    fun aFolderThatIsAlsoADocumentStaysOnTheDevicePage() = runBlocking {
+        val mac = Side(name = "Mac")
+        val phone = Side(name = "Pixel")
+        showAndScan(mac, phone)
+        approveBoth(mac, phone)
+        waitUntil("paired") { phone.controller.state.value.pairing is SyncPairingState.Paired }
+        val peer = mac.identity.pin
+        val tesis = dev.mochila.sync.WireUuid.random()
+        phone.adapter.extraRoots = listOf(
+            dev.mochila.sync.SyncRoot(tesis, dev.mochila.sync.SyncRootKind.FOLDER, "E2E Tesis", null, 512, containerDocument = true),
+        )
+        val roots = listOf(phone.adapter.folder, phone.adapter.notebook, tesis).map { dev.mochila.sync.SyncMessage.SubscribeRoot(it, false) }
+        phone.store.saveGrant(dev.mochila.sync.SyncGrant(peer, dev.mochila.sync.WireUuid.random(), roots, emptyList(), SyncGrantState.ACTIVE, 0))
+        phone.controller.refresh()
+        val lines = phone.controller.state.value.devices.single().synchronized
+        assertEquals(setOf("Física I", "E2E Tesis"), lines.map { it.title }.toSet())
+        assertTrue("a plain folder stays out", lines.none { it.id == phone.adapter.folder })
+    }
+
+    /**
      * PRD «Existing libraries»: a same-title document is previewed with the peer's proposal and kept separate unless the
      * user links it; «Vincular» relinks the local copy to the offered ID when the proposal is approved.
      */
