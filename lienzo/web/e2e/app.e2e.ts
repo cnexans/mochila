@@ -1,0 +1,242 @@
+// End-to-end behavior of the web app in Chromium: editing, persistence, files in and out.
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import type { BrowserContext, Page } from 'playwright'
+import { LienzoStore, MemoryAssetFiles, decodeArchive, importArchive, loadSqlite } from '../src/core'
+import { corpusPath } from '../tests/conformance/support'
+import type { Harness } from './harness'
+import { addNote, cardIds, center, connections, drag, items, newBoard, saved, startHarness } from './harness'
+
+let h: Harness
+let context: BrowserContext
+let page: Page
+
+beforeAll(async () => {
+  h = await startHarness()
+  await loadSqlite()
+})
+afterAll(async () => { await h.close() })
+
+async function fresh(): Promise<void> {
+  await context?.close()
+  context = await h.newContext()
+  page = await h.open(context)
+}
+
+const model = <T>(fn: string): Promise<T> => page.evaluate(`(() => { const { app, store } = window.lienzo; return (${fn})(app, store) })()`) as Promise<T>
+
+describe('editing', () => {
+  it('starts empty, creates a board and notes, and keeps them after a reload', async () => {
+    await fresh()
+    await expect(page.getByTestId('welcome').isVisible()).resolves.toBe(true)
+    await newBoard(page)
+    await page.keyboard.press('Escape')
+    const id = await addNote(page, '# Hola\n- [ ] tarea')
+    expect(await page.getByTestId(`card.${id}`).innerText()).toContain('Hola')
+
+    // Double click on the background creates a note there.
+    await page.getByTestId('canvas').dblclick({ position: { x: 820, y: 520 } })
+    await page.getByTestId('note.editor').fill('Segunda')
+    await page.keyboard.press('Escape')
+    expect((await items(page)).length).toBe(2)
+
+    // The checklist toggles from the rendered card.
+    await page.getByTestId(`card.${id}.task.1`).click()
+    expect((await items(page)).find((i) => i.id === id).content.text).toBe('# Hola\n- [x] tarea')
+
+    await saved(page)
+    await page.reload()
+    await page.waitForSelector('[data-testid="canvas"]')
+    const after = await items(page)
+    expect(after.map((i) => i.content.text).sort()).toEqual(['# Hola\n- [x] tarea', 'Segunda'])
+  })
+
+  it('moves a card by dragging and undoes / redoes it', async () => {
+    await fresh()
+    await newBoard(page)
+    await page.keyboard.press('Escape')
+    const id = await addNote(page, 'Mover')
+    const before = (await items(page))[0]
+    const from = await center(page, `card.${id}`)
+    await drag(page, from, { x: from.x + 150, y: from.y + 90 })
+    const moved = (await items(page))[0]
+    expect(moved.x - before.x).toBe(150)
+    expect(moved.y - before.y).toBe(90)
+    await page.getByTestId('toolbar.undo').click()
+    expect((await items(page))[0].x).toBe(before.x)
+    await page.getByTestId('toolbar.redo').click()
+    expect((await items(page))[0].x).toBe(moved.x)
+  })
+
+  it('connects two cards, labels the arrow and deletes with the keyboard', async () => {
+    await fresh()
+    await newBoard(page)
+    await page.keyboard.press('Escape')
+    const a = await addNote(page, 'Origen')
+    const b = await addNote(page, 'Destino')
+    await page.getByTestId(`card.${a}`).click()
+    await page.getByTestId(`card.${b}`).click({ modifiers: ['Shift'] })
+    await page.getByTestId('toolbar.connect').click()
+    let cs = await connections(page)
+    expect(cs.length).toBe(1)
+    expect([cs[0].fromId, cs[0].toId]).toEqual([a, b])
+
+    await model('(app) => app.startLabelEditing(app.doc.value.snapshot.connections[0].id)')
+    await page.getByTestId('connection.labelEditor').fill('depende de')
+    await page.keyboard.press('Enter')
+    cs = await connections(page)
+    expect(cs[0].label).toBe('depende de')
+    expect(await page.getByTestId(`connection.label.${cs[0].id}`).innerText()).toBe('depende de')
+
+    await page.getByTestId(`card.${b}`).click()
+    await page.keyboard.press('Delete')
+    expect(await cardIds(page)).toEqual([a])
+    expect((await connections(page)).length).toBe(0)
+  })
+
+  it('drops a card into a column and takes it out again', async () => {
+    await fresh()
+    await newBoard(page)
+    await page.keyboard.press('Escape')
+    const note = await addNote(page, 'A la columna')
+    await page.getByTestId('toolbar.newColumn').click()
+    await page.keyboard.press('Escape')
+    const column = (await items(page)).find((i) => i.kind === 'column').id
+    const from = await center(page, `card.${note}`)
+    const target = await center(page, `card.${column}`)
+    await drag(page, from, { x: target.x, y: target.y + 20 })
+    expect((await items(page)).find((i) => i.id === note).parentItemId).toBe(column)
+    const inside = await center(page, `card.${note}`)
+    await drag(page, inside, { x: inside.x + 420, y: inside.y + 40 })
+    expect((await items(page)).find((i) => i.id === note).parentItemId ?? null).toBe(null)
+  })
+
+  it('navigates into a sub-board and back, and follows wiki links', async () => {
+    await fresh()
+    await newBoard(page)
+    await page.keyboard.press('Escape')
+    await page.getByTestId('toolbar.newBoard').click()
+    await page.getByTestId('card.titleEditor').fill('Detalle')
+    await page.keyboard.press('Enter')
+    const root = await model<string>('(app) => app.currentBoardId.value')
+    const card = (await items(page)).find((i) => i.kind === 'board')
+    await page.getByTestId(`card.${card.id}`).dblclick()
+    await page.waitForFunction((id) => (window as any).lienzo.app.currentBoardId.value !== id, root)
+    expect(await page.getByTestId('breadcrumb.current').innerText()).toBe('Detalle')
+    expect(page.url()).toContain('#/b/')
+    await page.getByTestId('breadcrumb.parent').click()
+    expect(await model<string>('(app) => app.currentBoardId.value')).toBe(root)
+
+    const note = await addNote(page, 'ver [[Detalle]]')
+    await page.locator(`[data-testid="card.${note}"] [data-wiki]`).click()
+    expect(await page.getByTestId('breadcrumb.current').innerText()).toBe('Detalle')
+  })
+
+  it('pastes text and links, and finds cards with the search palette', async () => {
+    await fresh()
+    await newBoard(page)
+    await page.keyboard.press('Escape')
+    const paste = (text: string) => page.evaluate((t) => {
+      const data = new DataTransfer()
+      data.setData('text/plain', t)
+      document.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }))
+    }, text)
+    await paste('una idea suelta con murciélago')
+    await page.waitForFunction(() => (window as any).lienzo.app.doc.value.snapshot.items.length === 1)
+    await paste('https://youtu.be/dQw4w9WgXcQ\nhttps://example.invalid/pagina')
+    await page.waitForFunction(() => (window as any).lienzo.app.doc.value.snapshot.items.length === 3)
+    const kinds = (await items(page)).map((i) => i.kind).sort()
+    expect(kinds).toEqual(['link', 'note', 'video'])
+
+    await page.keyboard.press('/')
+    await page.getByTestId('palette.field').fill('murcielago')
+    await page.waitForSelector('[data-testid="palette.result.0"]')
+    expect(await page.getByTestId('palette.result.0').innerText()).toContain('murciélago')
+    await page.keyboard.press('Escape')
+  })
+
+  it('zooms with the controls and fits the content', async () => {
+    await fresh()
+    await newBoard(page)
+    await page.keyboard.press('Escape')
+    await addNote(page, 'x')
+    await page.getByTestId('canvas.zoomIn').click()
+    expect(await page.getByTestId('canvas.zoomPercent').innerText()).toBe('125%')
+    await page.getByTestId('canvas.zoomPercent').click()
+    expect(await page.getByTestId('canvas.zoomPercent').innerText()).toBe('100%')
+    await page.getByTestId('canvas').hover({ position: { x: 600, y: 400 } })
+    await page.keyboard.down('Control')
+    await page.mouse.wheel(0, -100)
+    await page.keyboard.up('Control')
+    expect(await model<number>('(app) => app.viewport.value.scale')).toBeGreaterThan(1)
+  })
+})
+
+describe('.lienzo files', () => {
+  it('opens a file written by the native core and downloads one the core reads back', async () => {
+    await fresh()
+    const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.getByTestId('welcome.import').click()])
+    await chooser.setFiles(corpusPath('archives', 'kotlin-core.lienzo'))
+    await page.waitForSelector('[data-testid="canvas"]')
+    const original = decodeArchive(fs.readFileSync(corpusPath('archives', 'kotlin-core.lienzo')))
+    const rootTitle = original.boards.find((b) => b.id === original.root)!.title
+    expect(await page.getByTestId('breadcrumb.current').innerText()).toBe(rootTitle)
+    const liveRootItems = original.items.filter((i) => !i.deleted && i.boardId === original.root).length
+    expect((await items(page)).length).toBe(liveRootItems)
+
+    // Edit it in the browser, then download it.
+    const added = await addNote(page, 'Añadida en la web')
+    await page.getByTestId('toolbar.export').click()
+    await page.getByTestId('export.format.lienzo').click()
+    const children = page.getByTestId('export.includeChildren')
+    if (!(await children.isChecked())) await children.check()
+    const [download] = await Promise.all([page.waitForEvent('download'), page.getByTestId('export.confirm').click()])
+    expect(download.suggestedFilename()).toBe(`${rootTitle}.lienzo`)
+    const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'lienzo-e2e-')), 'out.lienzo')
+    await download.saveAs(file)
+
+    // What a native app would do with the downloaded file: decode and import it into its own library.
+    const archive = decodeArchive(fs.readFileSync(file))
+    expect(archive.boards.filter((b) => !b.deleted).length).toBe(original.boards.filter((b) => !b.deleted).length)
+    expect(archive.items.some((i) => i.id === added && i.content.text === 'Añadida en la web')).toBe(true)
+    expect(archive.assets.length).toBe(original.assets.length)
+    for (const asset of archive.assets) expect((asset.data ?? '').length).toBeGreaterThan(0)
+    const store = new LienzoStore(null, new MemoryAssetFiles())
+    const result = store.write('user', 'import', (w) => importArchive(w, archive, null)).value
+    expect(result.itemCount).toBe(original.items.filter((i) => !i.deleted).length + 1)
+    store.close()
+  })
+
+  it('imports into an open board as a reference card and marks agent cards', async () => {
+    await fresh()
+    await newBoard(page)
+    await page.keyboard.press('Escape')
+    const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.getByTestId('toolbar.import').click()])
+    await chooser.setFiles(corpusPath('archives', 'swift-cli.lienzo'))
+    await page.waitForFunction(() => (window as any).lienzo.app.doc.value.snapshot.items.length === 1)
+    const ref = (await items(page))[0]
+    expect(ref.kind).toBe('ref')
+    expect(await page.getByTestId('status.message').innerText()).toContain('Se importó')
+    await page.getByTestId(`card.${ref.id}`).dblclick()
+    await page.waitForFunction((id) => (window as any).lienzo.app.currentBoardId.value === id, ref.content.linkedBoardId)
+  })
+})
+
+describe('library ownership', () => {
+  it('lets only one tab edit and hands over on request', async () => {
+    await fresh()
+    await newBoard(page)
+    await page.keyboard.press('Escape')
+    await addNote(page, 'Primera pestaña')
+    await saved(page)
+    const second = await context.newPage()
+    await second.goto(h.url)
+    await second.getByText('Usar Lienzo aquí').click()
+    await second.waitForSelector('[data-testid="canvas"]')
+    await page.waitForSelector('[data-testid="banner.lostOwnership"]')
+    const seen = await second.evaluate(() => (window as any).lienzo.app.doc.value.snapshot.items.map((i: any) => i.content.text))
+    expect(seen).toEqual(['Primera pestaña'])
+  })
+})

@@ -2,6 +2,7 @@
 import type { ComponentChildren } from 'preact'
 import { CanvasView } from '../canvas/CanvasView'
 import { AppContext, useApp } from '../context'
+import { importArchives } from '../insert'
 import { IS_MAC } from '../keyboard'
 import type { AppModel } from '../model'
 import { saveState } from '../saveState'
@@ -140,7 +141,7 @@ function Welcome() {
       onDrop={(e) => {
         e.preventDefault()
         const files = [...(e.dataTransfer?.files ?? [])]
-        if (files.length) void import('../insert').then((m) => m.importArchives(app, files))
+        if (files.length) void importArchives(app, files)
       }}>
       <div class="welcome-title">Lienzo</div>
       <p>Tableros visuales que viven en este navegador: sin cuenta y sin servidor. Abre un archivo <code>.lienzo</code> para editarlo aquí, o descárgalo para llevarlo a las apps de Mac, iPad y Android.</p>
