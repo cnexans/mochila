@@ -5,7 +5,7 @@ import SwiftUI
 ///
 /// Layers, back to front: dotted background, background hit area (marquee, click, double-click),
 /// connection arrows, cards (only those intersecting the viewport + margin), connection labels,
-/// marquee rectangle, inline editors, zoom control. Pan/zoom/keyboard come from
+/// marquee rectangle, handles of the selected connection, inline editors, zoom control. Pan/zoom/keyboard come from
 /// `CanvasEventMonitor`.
 struct CanvasView: View {
     @Environment(AppModel.self) private var app
@@ -21,6 +21,7 @@ struct CanvasView: View {
                 PendingCardsLayer()
                 VideoPlayerLayer()
                 MarqueeOverlay()
+                ConnectionHandlesLayer()
                 InlineEditorsLayer()
                 EmptyBoardHint()
             }
@@ -38,6 +39,7 @@ struct CanvasView: View {
         }
         .overlay(alignment: .bottomLeading) { ZoomControl().padding(12) }
         .overlay(alignment: .bottomTrailing) { MinimapView().padding(12) }
+        .overlay(alignment: .top) { ConnectionFormBar().padding(.top, 10) }
         .overlay(alignment: .topLeading) { if RenderLatencyProbe.isEnabled { RenderLatencyProbeView() } }
         .environment(\.openURL, OpenURLAction { url in
             app.openNoteLink(url) ? .handled : .systemAction
