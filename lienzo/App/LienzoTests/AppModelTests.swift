@@ -307,20 +307,6 @@ final class AppModelTests: XCTestCase {
     func testBendingAnArrow() throws {
         let board = try harness.makeBoard()
         harness.open(board)
-        let a = try harness.addNote("A", on: board, at: .zero)
-        let b = try harness.addNote("B", on: board, at: CGPoint(x: 400, y: 0))
-        let c = try harness.addNote("C", on: board, at: CGPoint(x: 800, y: 0))
-        app.canvas.setSelection([a.id, b.id, c.id])
-        app.connectSelection()
-        let connections = try store.connections(in: board.id)
-        XCTAssertEqual(connections.count, 2)
-        let first = try XCTUnwrap(connections.first { $0.fromId == a.id })
-        app.startLabelEditing(first.id)
-        app.canvas.labelEditing?.text = "causa"
-        app.commitLabelEditing()
-        XCTAssertEqual(try store.connection(first.id)?.label, "causa")
-    }
-}
         let a = try harness.addNote("a", on: board, at: CGPoint(x: 0, y: 0))
         let b = try harness.addNote("b", on: board, at: CGPoint(x: 600, y: 0))
         let c = try store.write(actor: Actor.user) { try $0.connect(from: a.id, to: b.id) }.value
