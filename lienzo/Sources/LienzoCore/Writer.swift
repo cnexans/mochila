@@ -302,6 +302,8 @@ public final class Writer {
     @discardableResult
     func commit(connection new: Connection, before: Connection?) throws -> Connection {
         try checkWritable(new.boardId)
+        var new = new
+        new.points = ConnectionPoint.normalized(new.points)
         if let before {
             var cmp = new
             cmp.version = before.version; cmp.updatedAt = before.updatedAt; cmp.updatedBy = before.updatedBy
@@ -311,14 +313,16 @@ public final class Writer {
         c.version = (before?.version ?? 0) + 1
         c.updatedAt = Date()
         c.updatedBy = actor
+        let points = try c.points.map { String(decoding: try LienzoJSON.encoder.encode($0), as: UTF8.self) }
         try db.run("""
-            INSERT INTO connections (\(connectionColumns)) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            INSERT INTO connections (\(connectionColumns)) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             ON CONFLICT(id) DO UPDATE SET board_id = excluded.board_id, from_id = excluded.from_id, to_id = excluded.to_id,
-              label = excluded.label, color = excluded.color, style = excluded.style, created_at = excluded.created_at,
+              label = excluded.label, color = excluded.color, style = excluded.style, shape = excluded.shape,
+              points = excluded.points, created_at = excluded.created_at,
               updated_at = excluded.updated_at, updated_by = excluded.updated_by, version = excluded.version,
               deleted = excluded.deleted
-            """, [c.id, c.boardId, c.fromId, c.toId, c.label, c.color?.rawValue, c.style?.rawValue, c.createdAt,
-                  c.updatedAt, c.updatedBy, c.version, c.deleted])
+            """, [c.id, c.boardId, c.fromId, c.toId, c.label, c.color?.rawValue, c.style?.rawValue, c.shape?.rawValue,
+                  points, c.createdAt, c.updatedAt, c.updatedBy, c.version, c.deleted])
         try record(entity: .connection, id: c.id, boardId: c.boardId,
                    op: op(beforeDeleted: before?.deleted, afterDeleted: c.deleted), before: before, after: c)
         touchedBoards.insert(c.boardId)

@@ -238,6 +238,19 @@ internal object PureFunctions {
                 Geometry.validateSize(v.doubleValue ?: Double.NaN, "width")
                 jsonObject("ok" to true)
             }
+            "connection.route" -> connectionRoute(v)?.let(::routeJson) ?: JsonValue.Null
+            "connection.preset" -> {
+                val preset = ConnectionPreset.from(v["preset"]?.stringValue) ?: throw LienzoException.invalid("bad preset")
+                bendJson(preset.shape, ConnectionRoute.presetPoints(preset, rect(v["from"]!!), rect(v["to"]!!)))
+            }
+            "connection.drag" -> {
+                val handle = v["handle"]!!
+                val kind = if (handle["kind"]?.stringValue == "vertex") ConnectionRoute.Handle.Kind.VERTEX else ConnectionRoute.Handle.Kind.STRETCH
+                val at = ConnectionPoint.fromJson(v["at"]!!)
+                val (shape, points) = connectionRoute(v)!!.dragging(kind, handle["index"]!!.doubleValue!!.toInt(), at.x, at.y, v["snap"]?.doubleValue ?: 0.0)
+                bendJson(shape, points)
+            }
+            "connection.removeVertex" -> connectionRoute(v)!!.removingVertex(v["index"]!!.doubleValue!!.toInt()).let { (s, p) -> bendJson(s, p) }
             "rect.ops" -> {
                 val rs = (v.arrayValue ?: emptyList()).map(::rect)
                 JsonValue.Obj(
@@ -404,6 +417,23 @@ internal object PureFunctions {
     fun items(v: JsonValue?): List<Item> = (v?.arrayValue ?: emptyList()).map(::item)
 
     fun rect(v: JsonValue) = Rect(v["x"]?.doubleValue ?: 0.0, v["y"]?.doubleValue ?: 0.0, v["w"]?.doubleValue ?: 0.0, v["h"]?.doubleValue ?: 0.0)
+
+    fun connectionRoute(v: JsonValue): ConnectionRoute? = ConnectionRoute.between(
+        rect(v["from"]!!), rect(v["to"]!!), ConnectionShape.from(v["shape"]?.stringValue) ?: throw LienzoException.invalid("bad shape"),
+        v["points"]?.let(ConnectionPoint::listFromJson), v["gap"]?.doubleValue ?: ConnectionRoute.GAP, v["scale"]?.doubleValue ?: 1.0,
+    )
+
+    /** The route's bends, ends and measures, plus samples of the line (every 8th point) and its handles. */
+    fun routeJson(r: ConnectionRoute): JsonValue = jsonObject(
+        "vertices" to r.vertices, "start" to r.start, "end" to r.end, "midpoint" to r.midpoint, "length" to r.length,
+        "bounds" to rectJson(r.bounds), "count" to r.line.size, "samples" to r.line.filterIndexed { i, _ -> i % 8 == 0 },
+        "trimmedEnd" to r.trimmed(8.0).last(), "distanceToOrigin" to r.distance(0.0, 0.0),
+        "handles" to r.handles(minLength = 40.0, avoidsLabel = true).map {
+            jsonObject("kind" to it.kind.name.lowercase(), "index" to it.index, "position" to it.position)
+        },
+    )
+
+    fun bendJson(shape: ConnectionShape, points: List<ConnectionPoint>?): JsonValue = jsonObject("shape" to shape, "points" to points)
 
     fun rectJson(r: Rect): JsonValue = jsonObject("x" to r.x, "y" to r.y, "w" to r.w, "h" to r.h)
 
@@ -659,14 +689,17 @@ internal class ScenarioRun(home: File, private val root: File) : AutoCloseable {
                 val to = resolveId(req(s, "to"))
                 val color = colorValue(s)?.value
                 val style = str(s, "style")?.let { ConnectionStyle.from(it) ?: throw LienzoException.invalid("bad style") }
-                write { it.connect(from, to, str(s, "label"), color, style) }
+                val shape = str(s, "shape")?.let { ConnectionShape.from(it) ?: throw LienzoException.invalid("bad shape") }
+                write { it.connect(from, to, str(s, "label"), color, style, shape) }
             }
             "updateConnection" -> {
                 val id = resolveId(req(s, "id"))
                 val label = s["label"]?.let { Some(if (it.isNull) null else it.stringValue) }
                 val color = colorValue(s)
                 val style = s["style"]?.let { st -> Some(if (st.isNull) null else st.stringValue?.let { ConnectionStyle.from(it) }) }
-                write { it.updateConnection(id, ConnectionPatch(label, color, style)) }
+                val shape = s["shape"]?.let { v -> Some(if (v.isNull) null else ConnectionShape.from(v.stringValue)) }
+                val points = s["points"]?.let { v -> Some(if (v.isNull) null else ConnectionPoint.listFromJson(v)) }
+                write { it.updateConnection(id, ConnectionPatch(label, color, style, shape, points)) }
             }
             "disconnect" -> {
                 val id = str(s, "id")

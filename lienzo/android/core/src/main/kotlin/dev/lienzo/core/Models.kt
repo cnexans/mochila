@@ -52,6 +52,44 @@ enum class ConnectionStyle(override val raw: String) : RawEnum {
     }
 }
 
+/**
+ * How a connection is drawn between its two cards (see [ConnectionRoute]): one straight segment, a smooth curve
+ * through [Connection.points], or straight stretches joined by rounded corners at them. Without points, `curved`
+ * and `elbow` get an automatic bend.
+ */
+enum class ConnectionShape(override val raw: String) : RawEnum {
+    STRAIGHT("straight"), CURVED("curved"), ELBOW("elbow");
+
+    companion object {
+        fun from(raw: String?): ConnectionShape? = entries.firstOrNull { it.raw == raw }
+    }
+}
+
+/**
+ * A bend point of a connection, relative to the midpoint between the centers of its two cards: the bend follows
+ * the cards when they move, without writing the connection.
+ */
+data class ConnectionPoint(val x: Double, val y: Double) : JsonEncodable {
+    override fun toJson() = jsonObject("x" to x, "y" to y)
+
+    companion object {
+        /** Most bend points a connection keeps. */
+        const val MAX_COUNT = 32
+
+        fun fromJson(v: JsonValue) = ConnectionPoint(v.requireTypedDbl("x"), v.requireTypedDbl("y"))
+
+        fun listFromJson(v: JsonValue): List<ConnectionPoint> =
+            (v as? JsonValue.Arr ?: throw LienzoException.invalid("points must be an array")).items.map(::fromJson)
+
+        /** Points as stored: finite, within the coordinate limit, at most [MAX_COUNT]; null when there are none. */
+        internal fun normalized(points: List<ConnectionPoint>?): List<ConnectionPoint>? {
+            if (points.isNullOrEmpty()) return null
+            fun clamp(v: Double) = if (v.isFinite() && v != 0.0) v.coerceIn(-Geometry.MAX_COORDINATE, Geometry.MAX_COORDINATE) else 0.0
+            return points.take(MAX_COUNT).map { ConnectionPoint(clamp(it.x), clamp(it.y)) }
+        }
+    }
+}
+
 enum class BatchStatus(override val raw: String) : RawEnum {
     APPLIED("applied"), PENDING("pending"), UNDONE("undone"), DISCARDED("discarded");
 
@@ -269,6 +307,10 @@ data class Connection(
     var label: String? = null,
     var color: ItemColor? = null,
     var style: ConnectionStyle? = null,
+    /** Null: never chosen; each app draws its default arrow. */
+    var shape: ConnectionShape? = null,
+    /** Bend points from the source to the target (null when there are none; unused by `straight`). */
+    var points: List<ConnectionPoint>? = null,
     var createdAt: Double = LienzoClock.now(),
     var updatedAt: Double = createdAt,
     var updatedBy: String = Actor.USER,
@@ -277,7 +319,7 @@ data class Connection(
 ) : JsonEncodable {
     override fun toJson() = jsonObject(
         "id" to id, "boardId" to boardId, "fromId" to fromId, "toId" to toId, "label" to label, "color" to color,
-        "style" to style, "createdAt" to createdAt, "updatedAt" to updatedAt, "updatedBy" to updatedBy,
+        "style" to style, "shape" to shape, "points" to points, "createdAt" to createdAt, "updatedAt" to updatedAt, "updatedBy" to updatedBy,
         "version" to version, "deleted" to deleted,
     )
 
@@ -287,6 +329,8 @@ data class Connection(
             label = v.typedStr("label"),
             color = v.typedStr("color")?.let { ItemColor.from(it) ?: throw LienzoException.invalid("bad color $it") },
             style = v.typedStr("style")?.let { ConnectionStyle.from(it) ?: throw LienzoException.invalid("bad style $it") },
+            shape = v.typedStr("shape")?.let { ConnectionShape.from(it) ?: throw LienzoException.invalid("bad shape $it") },
+            points = v["points"]?.takeIf { !it.isNull }?.let(ConnectionPoint::listFromJson),
             createdAt = v.requireTypedDbl("createdAt"), updatedAt = v.requireTypedDbl("updatedAt"), updatedBy = v.requireTypedStr("updatedBy"),
             version = v.requireInt("version"), deleted = v.requireBool("deleted"),
         )

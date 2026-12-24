@@ -265,6 +265,20 @@ enum PureFunctions {
         case "geometry.validateSize":
             try Geometry.validateSize(v.doubleValue ?? .nan, "width")
             return .object(["ok": .bool(true)])
+        case "connection.route":
+            return try connectionRoute(v).map(routeJSON) ?? .null
+        case "connection.preset":
+            guard let preset = ConnectionPreset(rawValue: v["preset"]?.stringValue ?? "") else { throw LienzoError(.invalid, "bad preset") }
+            return bendJSON(preset.shape, ConnectionRoute.presetPoints(preset, from: try rect(v["from"] ?? .null), to: try rect(v["to"] ?? .null)))
+        case "connection.drag":
+            let kind: ConnectionRoute.Handle.Kind = v["handle"]?["kind"]?.stringValue == "vertex" ? .vertex : .stretch
+            let at = try point(v["at"] ?? .null)
+            let bend = try XCTUnwrap(try connectionRoute(v)).dragging(kind, Int(v["handle"]?["index"]?.doubleValue ?? 0), toX: at.x, y: at.y,
+                                                                      snap: v["snap"]?.doubleValue ?? 0)
+            return bendJSON(bend.shape, bend.points)
+        case "connection.removeVertex":
+            let bend = try XCTUnwrap(try connectionRoute(v)).removingVertex(Int(v["index"]?.doubleValue ?? 0))
+            return bendJSON(bend.shape, bend.points)
         case "rect.ops":
             let rs = try (v.arrayValue ?? []).map(rect)
             return .object(["intersects": .bool(rs[0].intersects(rs[1])), "union": rectJSON(rs[0].union(rs[1])),
@@ -415,6 +429,39 @@ enum PureFunctions {
 
     static func rect(_ v: JSONValue) throws -> Rect {
         Rect(x: v["x"]?.doubleValue ?? 0, y: v["y"]?.doubleValue ?? 0, w: v["w"]?.doubleValue ?? 0, h: v["h"]?.doubleValue ?? 0)
+    }
+
+    static func point(_ v: JSONValue) throws -> ConnectionPoint {
+        ConnectionPoint(x: v["x"]?.doubleValue ?? 0, y: v["y"]?.doubleValue ?? 0)
+    }
+
+    static func connectionRoute(_ v: JSONValue) throws -> ConnectionRoute? {
+        guard let shape = ConnectionShape(rawValue: v["shape"]?.stringValue ?? "") else { throw LienzoError(.invalid, "bad shape") }
+        return ConnectionRoute.between(try rect(v["from"] ?? .null), try rect(v["to"] ?? .null), shape: shape,
+                                       points: try v["points"]?.arrayValue?.map(point), gap: v["gap"]?.doubleValue ?? ConnectionRoute.gap,
+                                       scale: v["scale"]?.doubleValue ?? 1)
+    }
+
+    /// The route's bends, ends and measures, plus samples of the line (every 8th point) and its handles.
+    static func routeJSON(_ r: ConnectionRoute) -> JSONValue {
+        let samples = r.line.enumerated().filter { $0.offset % 8 == 0 }.map { pointJSON($0.element) }
+        let handles = r.handles(minLength: 40, avoidsLabel: true).map { h -> JSONValue in
+            .object(["kind": .string(h.kind == .vertex ? "vertex" : "stretch"), "index": .number(Double(h.index)), "position": pointJSON(h.position)])
+        }
+        return .object([
+            "vertices": .array(r.vertices.map(pointJSON)), "start": pointJSON(r.start), "end": pointJSON(r.end),
+            "midpoint": pointJSON(r.midpoint), "length": .number(r.length), "bounds": rectJSON(r.bounds),
+            "count": .number(Double(r.line.count)), "samples": .array(samples), "trimmedEnd": pointJSON(r.trimmed(by: 8).last ?? r.end),
+            "distanceToOrigin": .number(r.distance(toX: 0, y: 0)), "handles": .array(handles),
+        ])
+    }
+
+    static func pointJSON(_ p: ConnectionPoint) -> JSONValue { .object(["x": .number(p.x), "y": .number(p.y)]) }
+
+    static func bendJSON(_ shape: ConnectionShape, _ points: [ConnectionPoint]?) -> JSONValue {
+        var o: [String: JSONValue] = ["shape": .string(shape.rawValue)]
+        if let points { o["points"] = .array(points.map(pointJSON)) }
+        return .object(o)
     }
 
     static func rectJSON(_ r: Rect) -> JSONValue {
@@ -684,13 +731,19 @@ final class ScenarioRun {
                 guard let st = ConnectionStyle(rawValue: v) else { throw LienzoError(.invalid, "bad style") }
                 return st
             }
-            return try write { try $0.connect(from: from, to: to, label: str(s, "label"), color: color, style: style) }
+            let shape = try str(s, "shape").map { v -> ConnectionShape in
+                guard let sh = ConnectionShape(rawValue: v) else { throw LienzoError(.invalid, "bad shape") }
+                return sh
+            }
+            return try write { try $0.connect(from: from, to: to, label: str(s, "label"), color: color, style: style, shape: shape) }
         case "updateConnection":
             let id = try resolveId(try req(s, "id"))
             var patch = ConnectionPatch()
             if let l = s["label"] { patch.label = .some(l.isNull ? nil : l.stringValue) }
             patch.color = try colorValue(s)
             if let st = s["style"] { patch.style = .some(st.isNull ? nil : st.stringValue.flatMap(ConnectionStyle.init(rawValue:))) }
+            if let sh = s["shape"] { patch.shape = .some(sh.isNull ? nil : sh.stringValue.flatMap(ConnectionShape.init(rawValue:))) }
+            if let p = s["points"] { patch.points = .some(p.isNull ? nil : try (p.arrayValue ?? []).map(PureFunctions.point)) }
             return try write { try $0.updateConnection(id, patch) }
         case "disconnect":
             if let id = str(s, "id") {
