@@ -545,7 +545,7 @@ make e2e-android      # android-fixture-check, unit tests, :app:connectedCheck o
     SharedPreferences (`lastBoard:<path>`), and the share sheet preselects it.
 - **Canvas (`BoardCanvas.kt`, `Viewport.kt`, `ConnectionGeometry.kt`):**
   - A screen-space background `Canvas` draws the dot grid and the connections (cubic curves between facing
-    sides, with arrowheads). It also handles tap (deselect), double-tap (a new note in edit mode; a note left
+    sides, with arrowheads; a connection with a shape follows its `ConnectionRoute`). It also handles tap (deselect), double-tap (a new note in edit mode; a note left
     empty is deleted) and one-finger pan.
   - Cards live in a world layer (`graphicsLayer` scale and translation) and are placed in board coordinates
     (1 unit = 1 dp).
@@ -573,7 +573,9 @@ make e2e-android      # android-fixture-check, unit tests, :app:connectedCheck o
     included. Images copied in another app ("Copiar imagen" in Chrome, a copied screenshot: content URIs that
     `coerceToText` turns into "") become image cards through the photo picker's path (`MainActivity.readClipboard`);
     real text on the clipboard wins over an image, as on the Mac.
-  - Tapping a connection's handle or label edits its label or deletes it.
+  - Tapping a connection's handle or label edits its label, picks its form (C, S, U, L, Z…) or deletes it. A form, or
+    «Doblar a mano», shows the bend handles (`ConnectionBending.kt`): drag to bend, double tap on a point removes it,
+    tap on the background or back ends it.
   - Hovering with a mouse or S Pen outlines the card and shows the URL of link and video cards.
   - The S Pen is a pointer like a finger (no code checks the pointer type): tap, drag, double-tap, long-press
     and hover all work with it (`CanvasTest` injects real stylus events).
