@@ -157,7 +157,7 @@
     },
     {
       "fn" : "version.schema",
-      "out" : 2
+      "out" : 3
     }
   ]
 }

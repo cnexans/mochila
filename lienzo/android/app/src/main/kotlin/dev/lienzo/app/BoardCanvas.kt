@@ -46,6 +46,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -68,6 +69,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
@@ -96,6 +98,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import dev.lienzo.core.BoardListEntry
 import dev.lienzo.core.Connection
+import dev.lienzo.core.ConnectionPoint
 import dev.lienzo.core.ConnectionStyle
 import dev.lienzo.core.Geometry
 import dev.lienzo.core.Item
@@ -129,12 +132,19 @@ class CanvasController(val boardId: String) {
     var connectSource by mutableStateOf<String?>(null)
     var flashId by mutableStateOf<String?>(null)
 
+    /** Connection whose bend points are shown and can be dragged. */
+    var bendingId by mutableStateOf<String?>(null)
+
+    /** Displayed frame of a card (measured height included); set by the canvas on screen. */
+    var frameOf: (String) -> Rect? = { null }
+
     /** World point at the centre of the visible canvas (new cards go there). */
     fun visibleCenter(): Pair<Double, Double> =
         if (size.width == 0) 0.0 to 0.0 else viewport.toWorld(size.width / 2f, size.height / 2f, density)
 
     fun startConnect(source: String? = null) {
         connecting = true
+        bendingId = null
         connectSource = source
         editingId = null
     }
@@ -197,6 +207,7 @@ fun BoardCanvas(
     val drags = remember(boardId) { mutableStateMapOf<String, DragState>() }
     val resizes = remember(boardId) { mutableStateMapOf<String, ResizeState>() }
     var menu by remember(boardId) { mutableStateOf<CardMenuState?>(null) }
+    var bend by remember(boardId) { mutableStateOf<BendState?>(null) }
     val currentView by rememberUpdatedState(view)
     // Sync: a board card or ref whose target is outside a pair's selection shows «Fuera de la selección» (PRD «First use»).
     val syncState by remember { dev.lienzo.app.sync.SyncServices.service().state }.collectAsState()
@@ -230,6 +241,8 @@ fun BoardCanvas(
         return Rect(item.x + o.x, item.y + o.y, widthOf(item), heightOf(item))
     }
 
+    SideEffect { controller.frameOf = { id -> currentView.itemsById[id]?.let { frame(it) } } }
+
     fun contains(r: Rect, x: Double, y: Double) = x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h
 
     /** Index in `column` for a card dropped at world y (cards whose centre is above it come first). */
@@ -245,6 +258,17 @@ fun BoardCanvas(
         }
     }
 
+    /** Saves the released bend; it stays on screen until the store has it. */
+    fun finishBend() {
+        val released = bend?.copy(active = false) ?: return
+        bend = released
+        vm.bendConnection(released.connectionId, released.shape, released.points)
+        scope.launch {
+            delay(4000)
+            if (bend === released) bend = null
+        }
+    }
+
     // Drop offsets that the store has caught up with (the card's version moved on).
     LaunchedEffect(view) {
         for ((id, d) in drags.toMap()) {
@@ -255,6 +279,8 @@ fun BoardCanvas(
             val item = view.itemsById[id]
             if (!r.active && (item == null || item.version != r.startVersion)) resizes.remove(id)
         }
+        bend?.let { b -> if (view.connections.none { b.appliesTo(it) }) bend = null }
+        if (controller.bendingId != null && view.connections.none { it.id == controller.bendingId }) controller.bendingId = null
         if (controller.selectedId != null && controller.selectedId !in view.itemsById) controller.selectedId = null
         if (controller.connectSource != null && controller.connectSource !in view.itemsById) controller.cancelConnect()
     }
@@ -324,6 +350,7 @@ fun BoardCanvas(
         }
         if (controller.editingId != null && controller.editingId != item.id) focusManager.clearFocus()
         menu = null
+        controller.bendingId = null
         controller.selectedId = item.id
     }
 
@@ -594,6 +621,7 @@ fun BoardCanvas(
                             menu = null
                             if (controller.connecting) controller.cancelConnect()
                             controller.selectedId = null
+                            controller.bendingId = null
                             if (controller.editingId != null) focusManager.clearFocus()
                         },
                         onDoubleTap = { p ->
@@ -637,13 +665,22 @@ fun BoardCanvas(
             for (c in currentView.connections) {
                 val a = currentView.itemsById[c.fromId]?.let { frame(it) } ?: continue
                 val b = currentView.itemsById[c.toId]?.let { frame(it) } ?: continue
+                val route = routeOf(c, a, b, bend)
                 val g = ConnectionCurve.between(a, b)
                 fun sx(v: Float) = v * k + vp.offsetX
                 fun sy(v: Float) = v * k + vp.offsetY
-                val color = c.color?.let { colors.accent(it) } ?: colors.connection
+                val color = if (c.id == controller.bendingId) colors.selection else c.color?.let { colors.accent(it) } ?: colors.connection
+                // Nothing to draw between overlapping cards without bend points.
+                if (route == null && (c.shape != null || bend?.appliesTo(c) == true)) continue
+                // The line stops at the base of the arrowhead, which points along its last stretch.
+                val line = route?.trimmed(7.0)
                 val path = Path().apply {
-                    moveTo(sx(g.sx), sy(g.sy))
-                    cubicTo(sx(g.c1x), sy(g.c1y), sx(g.c2x), sy(g.c2y), sx(g.ex), sy(g.ey))
+                    if (line != null) {
+                        line.forEachIndexed { i, p -> if (i == 0) moveTo(sx(p.x.toFloat()), sy(p.y.toFloat())) else lineTo(sx(p.x.toFloat()), sy(p.y.toFloat())) }
+                    } else {
+                        moveTo(sx(g.sx), sy(g.sy))
+                        cubicTo(sx(g.c1x), sy(g.c1y), sx(g.c2x), sy(g.c2y), sx(g.ex), sy(g.ey))
+                    }
                 }
                 val width = max(1f, 1.6f * k)
                 val effect = when (c.style) {
@@ -651,11 +688,11 @@ fun BoardCanvas(
                     ConnectionStyle.DOTTED -> PathEffect.dashPathEffect(floatArrayOf(2f * k, 4f * k))
                     else -> null
                 }
-                drawPath(path, color, style = Stroke(width = width, pathEffect = effect))
-                val (dx, dy) = g.endDirection()
+                drawPath(path, color, style = Stroke(width = width, pathEffect = effect, join = StrokeJoin.Round))
+                val (dx, dy) = if (route != null && line != null) direction(line.last().takeIf { it != route.end } ?: route.start, route.end) else g.endDirection()
                 val ah = 9f * k
-                val ex = sx(g.ex)
-                val ey = sy(g.ey)
+                val ex = sx(route?.end?.x?.toFloat() ?: g.ex)
+                val ey = sy(route?.end?.y?.toFloat() ?: g.ey)
                 val head = Path().apply {
                     moveTo(ex, ey)
                     lineTo(ex - dx * ah - dy * ah * 0.5f, ey - dy * ah + dx * ah * 0.5f)
@@ -681,7 +718,7 @@ fun BoardCanvas(
                 val a = view.itemsById[c.fromId]?.let { frame(it) }
                 val b = view.itemsById[c.toId]?.let { frame(it) }
                 if (a != null && b != null) {
-                    val (mx, my) = ConnectionCurve.between(a, b).point(0.5f)
+                    val (mx, my) = routeOf(c, a, b, bend)?.midpoint?.let { it.x.toFloat() to it.y.toFloat() } ?: ConnectionCurve.between(a, b).point(0.5f)
                     ConnectionHandle(c, Modifier.offset { IntOffset((mx * density).roundToInt(), (my * density).roundToInt()) }.centered()) {
                         ui.onConnectionTap(c)
                     }
@@ -695,6 +732,24 @@ fun BoardCanvas(
                         .offset { IntOffset(((item.x + o.x) * density).roundToInt(), ((item.y + o.y) * density).roundToInt()) }
                         .width(widthOf(item).dp),
                 )
+            }
+            // Handles of the connection being bent, above the cards.
+            view.connections.firstOrNull { it.id == controller.bendingId }?.let { c ->
+                val a = view.itemsById[c.fromId]?.let { frame(it) }
+                val b = view.itemsById[c.toId]?.let { frame(it) }
+                val live = bend?.takeIf { it.appliesTo(c) }
+                // While dragging, the handles of the starting route stay (one of them owns the gesture).
+                val route = if (a == null || b == null) null else if (live?.active == true) live.route else routeOf(c, a, b, live) ?: handleRouteOf(c, a, b)
+                val zoom = controller.viewport.scale
+                for (h in route?.handles(minLength = 44.0 / zoom, avoidsLabel = true).orEmpty()) key("bend.${c.id}.${h.kind}.${h.index}") {
+                    BendHandle(
+                        c, route!!, h, hidden = live?.active == true, zoom = zoom, density = density, colors = colors,
+                        onBend = { bend = it }, onRelease = { finishBend() }, onTap = { ui.onConnectionTap(c) },
+                        onRemove = { route.removingVertex(h.index).let { (shape, points) -> vm.bendConnection(c.id, shape, points) } },
+                        modifier = Modifier.zIndex(3_000_000f)
+                            .offset { IntOffset((h.position.x * density).roundToInt(), (h.position.y * density).roundToInt()) }.centered(),
+                    )
+                }
             }
             // Cards dragged out of (or within) a column: drawn here, above everything and unclipped.
             for ((id, d) in drags) {
@@ -731,6 +786,14 @@ fun BoardCanvas(
             }
         }
     }
+}
+
+/** Unit vector from [a] to [b]. */
+private fun direction(a: ConnectionPoint, b: ConnectionPoint): Pair<Float, Float> {
+    val dx = b.x - a.x
+    val dy = b.y - a.y
+    val l = kotlin.math.hypot(dx, dy)
+    return if (l > 0) (dx / l).toFloat() to (dy / l).toFloat() else 1f to 0f
 }
 
 /** Places children at their own `offset`, measured without constraints (cards may be anywhere on the board). */

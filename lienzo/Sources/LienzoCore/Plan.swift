@@ -19,7 +19,7 @@ import Foundation
 ///   (`auto` clears), `z`.
 /// - `move`: `id` or `ids`, and one of `to:[x,y]`, `by:[dx,dy]`, `near`(+`dir`), `in`(+`index`),
 ///   `out:true`, `board` (other board).
-/// - `connect`: `from`, `to`, `label`, `color`, `style` (solid|dashed|dotted).
+/// - `connect`: `from`, `to`, `label`, `color`, `style` (solid|dashed|dotted), `shape` (straight|curved|elbow).
 /// - `disconnect`: `id`, or `from` + `to`.
 /// - `rm` (alias `delete`): `id` or `ids` (cards/connections; a `$ref` to a board created by the plan
 ///   deletes that board), `withBoard` (also delete child boards of board cards).
@@ -410,8 +410,13 @@ struct PlanContext {
             guard let st = ConnectionStyle(rawValue: s.lowercased()) else { throw LienzoError(.invalid, "style must be solid, dashed or dotted") }
             style = st
         }
+        var shape: ConnectionShape?
+        if let s = str(o, "shape") {
+            guard let sh = ConnectionShape(rawValue: s.lowercased()) else { throw LienzoError(.invalid, "shape must be straight, curved or elbow") }
+            shape = sh
+        }
         let c = try writer.connect(from: try item(f).id, to: try item(t).id, label: str(o, "label"),
-                                   color: try color(o) ?? nil, style: style)
+                                   color: try color(o) ?? nil, style: style, shape: shape)
         remember(o, index: index, entity: .connection, id: c.id, kind: nil)
     }
 

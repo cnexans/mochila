@@ -47,7 +47,7 @@ docs/CORE_API.md              public API of LienzoCore (written by the core impl
 | --- | --- |
 | boards | id, title, parent_id (nullable; tree, exactly one parent), permission (`free`\|`confirm`\|`readonly`), created_at, updated_at, updated_by, version, deleted |
 | items | id, board_id, kind, x, y, w, h (nullable = auto height), z, color (nullable), parent_item_id (column membership, nullable), sort_index (order inside a column), content (JSON), created_at, updated_at, updated_by, version, deleted |
-| connections | id, board_id, from_id, to_id, label, color, style, created_at, updated_at, updated_by, version, deleted |
+| connections | id, board_id, from_id, to_id, label, color, style, shape (nullable: `straight`\|`curved`\|`elbow`), points (nullable; JSON array of `{x,y}` bend points relative to the midpoint between both card centers), created_at, updated_at, updated_by, version, deleted |
 | assets | id (sha256 hex), mime, size, original_name, width, height, created_at |
 | batches | id, actor, intent, status (`applied`\|`pending`\|`undone`\|`discarded`), created_at |
 | changes | seq INTEGER PK AUTOINCREMENT, batch_id, board_id, entity (`board`\|`item`\|`connection`), entity_id, op (`create`\|`update`\|`delete`), actor, before (JSON row or null), after (JSON row or null), at |
@@ -119,7 +119,7 @@ Commands:
 - `add note <board> "text" [--at x,y | --near <item> --dir right|below] [--in <column>] [--color c] [--w n]`
 - `add link <board> <url> [--title t] [--no-fetch]` (YouTube URL -> video card), `add image <board> <path|url>`, `add board <board> "Title"` (child board), `add column <board> "Title"`.
 - `edit <item> [--text --title --url --color --w --h]`, `move <items...> (--to x,y | --by dx,dy | --near <item> [--dir] | --in <column> | --out)`.
-- `connect <from> <to> [--label l] [--color c]`, `disconnect <connectionId | from to>`, `rm <ids...>` (items/connections; deleting an item also soft-deletes its connections; deleting a `board` card does NOT delete the child board unless `--with-board`).
+- `connect <from> <to> [--label l] [--color c] [--shape straight|curved|elbow]`, `disconnect <connectionId | from to>`, `rm <ids...>` (items/connections; deleting an item also soft-deletes its connections; deleting a `board` card does NOT delete the child board unless `--with-board`).
 - `link <board> --to <target>[#item]` (creates `ref` card; position options as add), `mv <board> --parent <board|/>`.
 - Navigation: `tree [path] [--depth N]`, `ls <board>`, `cat <item>`, `neighbors <ref> [--depth N] [--dir in|out|both]`, `backlinks <ref>`, `path <from> <to>`.
 - `layout <board> --mode grid|tree|cluster [--items ids...]`.

@@ -222,6 +222,18 @@ class CanvasTest {
     }
 
     @Test
+    fun bendsAConnectionWithAFormAndByHand() {
+        val c = lib.store.write("user") { it.connect(a, d) }.value
+        waitFor("connection.${c.id}")
+        compose.onNodeWithTag("connection.${c.id}").performClick()
+        compose.onNodeWithTag("connection.form.curveC").performClick()
+        eventually(what = "curve") { s -> s.connection(c.id)?.takeIf { it.shape == dev.lienzo.core.ConnectionShape.CURVED && it.points == null } }
+        waitFor("connection.${c.id}.vertex.0")
+        compose.onNodeWithTag("connection.${c.id}.vertex.0").performTouchInput { swipe(center, center + androidx.compose.ui.geometry.Offset(0f, 200f), 400) }
+        eventually(what = "dragged bend") { s -> s.connection(c.id)?.takeIf { it.points?.size == 1 } }
+    }
+
+    @Test
     fun connectModeFromTheNewCardSheet() {
         compose.onNodeWithTag("fab.newCard").performClick()
         compose.onNodeWithTag("newCard.connect").performClick()

@@ -5,7 +5,7 @@ import java.security.SecureRandom
 /** Library version and schema version (`PRAGMA user_version`). */
 object LienzoVersion {
     const val CURRENT = "0.2.0"
-    const val SCHEMA = 2
+    const val SCHEMA = 3
 }
 
 /** Random short ids: 10 chars from an alphabet without ambiguous glyphs (no l, o, 0, 1). */

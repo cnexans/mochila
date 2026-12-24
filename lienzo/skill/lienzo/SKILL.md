@@ -123,7 +123,7 @@ everything and names the op (`op #3 (connect): …`). Output: `{"batch","status"
 | `add` | `kind` note\|link\|video\|image\|column\|board\|ref, `text`, `title`, `url`, `path` (image), `to` (ref), `color`, `w`; placement `x`+`y` \| `near`+`dir` \| `in` (column) + `index`; `board`; `ref` (name) |
 | `edit` | `id`/`ids`, `text`, `title`, `url`, `summary`, `color`, `x`, `y`, `w`, `h`, `in` |
 | `move` | `id`/`ids` + `to:[x,y]` \| `by:[dx,dy]` \| `near`(+`dir`) \| `in` \| `out:true` \| `board` |
-| `connect` | `from`, `to`, `label`, `color`, `style` (solid\|dashed\|dotted) |
+| `connect` | `from`, `to`, `label`, `color`, `style` (solid\|dashed\|dotted), `shape` (straight\|curved\|elbow) |
 | `disconnect` / `rm` | `id` (or `from`+`to`) / `id`/`ids` |
 | `link` | `to` (`<board>[#card]` or `$name`) → reference card; placement fields |
 | `board_new` | `title`, `parent` (default plan board, `/` = root), `ref` (also defines `$name.card`) |

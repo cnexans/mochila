@@ -58,8 +58,9 @@ struct InlineEditorsLayer: View {
         guard let connection = app.document.connectionsById[connectionId],
               let from = app.displayFrame(connection.fromId), let to = app.displayFrame(connection.toId) else { return nil }
         let viewport = app.canvas.viewport
+        if let route = app.connectionRoute(connection) { return viewport.toScreen(CGPoint(route.midpoint)) }
         let a = viewport.toScreen(from), b = viewport.toScreen(to)
-        return ConnectionGeometry.segment(from: a, to: b)?.midpoint ?? CGPoint(x: (a.midX + b.midX) / 2, y: (a.midY + b.midY) / 2)
+        return CGPoint(x: (a.midX + b.midX) / 2, y: (a.midY + b.midY) / 2)
     }
 }
 

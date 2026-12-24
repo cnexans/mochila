@@ -269,10 +269,11 @@ extension LienzoService {
                           + "\n" + lines.joined(separator: "\n"))
     }
 
-    func connect(from: String, to: String, label: String?, color: ItemColor?, style: ConnectionStyle?) throws -> Output {
+    func connect(from: String, to: String, label: String?, color: ItemColor?, style: ConnectionStyle?,
+                 shape: ConnectionShape? = nil) throws -> Output {
         let a = try item(from)
         let b = try item(to, in: a.boardId)
-        let r = try write { w in try w.connect(from: a.id, to: b.id, label: nonEmpty(label), color: color, style: style) }
+        let r = try write { w in try w.connect(from: a.id, to: b.id, label: nonEmpty(label), color: color, style: style, shape: shape) }
         let c = r.value
         var text = "Connected \(Text.quote(Text.line(title(of: a), max: 40))) → \(Text.quote(Text.line(title(of: b), max: 40))) \(Text.id(c.id))"
         if let l = c.label { text += " \(Text.quote(l))" }

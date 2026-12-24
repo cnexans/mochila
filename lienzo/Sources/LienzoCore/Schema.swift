@@ -156,6 +156,11 @@ enum Schema {
             PRIMARY KEY (trash_id, entity, entity_id)
         );
         """,
+        // v3: how a connection bends (`ConnectionShape`) and its bend points (JSON `[{"x","y"}]`, `Connection.points`).
+        """
+        ALTER TABLE connections ADD COLUMN shape TEXT;
+        ALTER TABLE connections ADD COLUMN points TEXT;
+        """,
     ]
 
     /// Applies pending migrations inside one immediate transaction (safe against concurrent openers).

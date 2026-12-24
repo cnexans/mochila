@@ -54,6 +54,7 @@ extension TraversalDirection: ExpressibleByArgument {}
 extension BoardPermission: ExpressibleByArgument {}
 extension BatchStatus: ExpressibleByArgument {}
 extension ConnectionStyle: ExpressibleByArgument {}
+extension ConnectionShape: ExpressibleByArgument {}
 extension MarkdownImportMode: ExpressibleByArgument {}
 extension ExportFormat: ExpressibleByArgument {}
 extension ItemKind: ExpressibleByArgument {}
