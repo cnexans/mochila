@@ -15,6 +15,8 @@ import dev.lienzo.core.BoardListEntry
 import dev.lienzo.core.BoardPermission
 import dev.lienzo.core.Connection
 import dev.lienzo.core.ConnectionPatch
+import dev.lienzo.core.ConnectionPoint
+import dev.lienzo.core.ConnectionShape
 import dev.lienzo.core.DeepLink
 import dev.lienzo.core.Item
 import dev.lienzo.core.ItemColor
@@ -758,6 +760,10 @@ class LibraryViewModel @JvmOverloads constructor(
 
     fun setConnectionLabel(id: String, label: String) =
         write("etiqueta de conexión", body = { it.updateConnection(id, ConnectionPatch(label = Some(label.trim().ifEmpty { null }))) })
+
+    /** Shape and bend points of an arrow (dragged by hand, or one of the ready-made forms). */
+    fun bendConnection(id: String, shape: ConnectionShape, points: List<ConnectionPoint>?) =
+        write("forma de la flecha", body = { it.updateConnection(id, ConnectionPatch(shape = Some(shape), points = Some(points))) })
 
     fun disconnect(id: String) = write("eliminar conexión", undoMessage = { _: Any -> "Conexión eliminada" }, body = { it.disconnect(id) })
 
