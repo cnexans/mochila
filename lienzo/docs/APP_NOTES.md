@@ -233,7 +233,7 @@ Back/forward (⌘[ / ⌘]) commit inline editors and skip boards deleted since t
   `iconAssetId` when the asset exists in this library) → `CardDetail.link`. `LinkCardView` draws the stored
   image first (offline, after a `.lienzo` import), else the remote `imageURL` (fetched by `ImagePipeline`
   under the previewer's rules and never from a private network address, see below), else the site icon (34 pt,
-  next to site and title), else the globe line; PDFs (`LinkDisplay.isPDF`: `contentType`, `.pdf`, arXiv
+  next to site and title), else the globe line; the title is 16 pt semibold (`LinkCardView.titleSize`); PDFs (`LinkDisplay.isPDF`: `contentType`, `.pdf`, arXiv
   `/pdf/`) show the top of the rendered first page with a "PDF" badge. `VideoCardView` draws the stored
   thumbnail, else `imageURL` / `hqdefault`, and "YouTube · <channel>".
 - **"Actualizar vista previa"** (card menu; on every selected link / video card when the card is selected):

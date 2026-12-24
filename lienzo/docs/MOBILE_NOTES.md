@@ -593,7 +593,7 @@ make e2e-android      # android-fixture-check, unit tests, :app:connectedCheck o
       "PDF" badge (`card.<id>.pdfBadge`). Sources come from `LinkDisplay.imageSources`: the stored asset first,
       then the remote image when allowed; a source that fails to decode falls through to the next.
     - Without an image, the stored site icon (`card.<id>.siteIcon`, 34 dp, rounded) sits next to the title.
-    - Title (`card.<id>.title`): the page title, else the URL without scheme, `www.` or trailing slash
+    - Title (`card.<id>.title`, 17 sp semibold): the page title, else the URL without scheme, `www.` or trailing slash
       (`LinkDisplay.title`). Site line: "GitHub · github.com", the bare domain, or "PDF · arXiv.org"
       (`LinkDisplay.siteText`), with a globe or PDF glyph.
     - While loading: a spinner and "Obteniendo vista previa…" in the image area (`card.<id>.previewLoading`).
