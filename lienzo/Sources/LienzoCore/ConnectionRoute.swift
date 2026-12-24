@@ -181,7 +181,7 @@ public struct ConnectionRoute: Hashable, Sendable {
     /// Route between two card frames. `points` are the stored bend points (relative to the midpoint between both
     /// centers, board units). Nil when nothing sensible can be drawn: overlapping cards without bend points.
     public static func between(_ from: Rect, _ to: Rect, shape: ConnectionShape, points: [Point]? = nil,
-                               gap: Double = gap, scale: Double = 1) -> ConnectionRoute? {
+                               gap: Double = ConnectionRoute.gap, scale: Double = 1) -> ConnectionRoute? {
         let mid = middle(from, to)
         let vertices: [Point]
         if shape == .straight {
