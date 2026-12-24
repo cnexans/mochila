@@ -153,6 +153,11 @@ export function toggleTask(line: string): string | null {
 
 // MARK: - Inline
 
+/** Longest inline span (link, emphasis) looked for: keeps parsing linear on hostile or huge notes. */
+const MAX_SPAN = 2000
+/** Blocks longer than this are shown as plain text. */
+export const MAX_INLINE_LENGTH = 20_000
+
 export type Inline =
   | { type: 'text'; text: string }
   | { type: 'strong' | 'em' | 'del'; children: Inline[] }
@@ -217,7 +222,7 @@ function parseSpans(src: string): Inline[] {
       }
     }
     if (c === '[') {
-      const m = /^\[((?:\\.|[^\]\\])*)\]\(\s*<?([^)\s>]+)>?(?:\s+"[^"]*")?\s*\)/.exec(src.slice(i))
+      const m = /^\[((?:\\.|[^\]\\])*)\]\(\s*<?([^)\s>]+)>?(?:\s+"[^"]*")?\s*\)/.exec(src.slice(i, i + MAX_SPAN))
       if (m) {
         flush()
         out.push({ type: 'link', href: m[2], children: parseSpans(m[1]) })
@@ -226,7 +231,7 @@ function parseSpans(src: string): Inline[] {
       }
     }
     if (c === '<') {
-      const m = /^<((?:https?:\/\/|mailto:)[^>\s]+)>/.exec(src.slice(i))
+      const m = /^<((?:https?:\/\/|mailto:)[^>\s]+)>/.exec(src.slice(i, i + MAX_SPAN))
       if (m) {
         flush()
         out.push({ type: 'link', href: m[1], children: [{ type: 'text', text: m[1] }] })
@@ -235,7 +240,7 @@ function parseSpans(src: string): Inline[] {
       }
     }
     if (c === '*' || c === '_' || c === '~') {
-      const run = new RegExp(`^\\${c}+`).exec(src.slice(i))![0]
+      const run = new RegExp(`^\\${c}+`).exec(src.slice(i, i + 8))![0]
       const n = c === '~' ? (run.length >= 2 ? 2 : 0) : Math.min(run.length, 2)
       const before = src[i - 1]
       const after = src[i + n]
@@ -245,9 +250,10 @@ function parseSpans(src: string): Inline[] {
         const delim = c.repeat(n)
         let search = i + n
         let close = -1
-        while (search < src.length) {
+        const limit = Math.min(src.length, i + MAX_SPAN)
+        while (search < limit) {
           const at = src.indexOf(delim, search)
-          if (at < 0) break
+          if (at < 0 || at >= limit) break
           const prev = src[at - 1]
           const next = src[at + n]
           if (prev !== '\\' && !/\s/.test(prev) && !(c === '_' && isWordChar(next)) && !(n === 1 && (next === c || prev === c))) {
@@ -279,6 +285,7 @@ const inlineCache = new Map<string, Inline[]>()
 
 /** Renders inline markdown; wiki links become `wiki` nodes. */
 export function parseInline(source: string): Inline[] {
+  if (source.length > MAX_INLINE_LENGTH) return [{ type: 'text', text: source }]
   const hit = inlineCache.get(source)
   if (hit) return hit
   const out: Inline[] = []

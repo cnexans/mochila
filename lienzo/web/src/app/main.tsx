@@ -1,13 +1,14 @@
 // Startup: load SQLite, take ownership of the library in this browser, open it from IndexedDB and render.
 import { render } from 'preact'
 import { LienzoStore, SqliteDatabase, loadSqlite } from '../core'
-import { importArchives, installInsert, loadProvenance } from './insert'
+import { downloadBytes, importArchives, installInsert, loadProvenance } from './insert'
 import { installKeyboard } from './keyboard'
 import { AppModel, hashDeepLink } from './model'
 import { BrowserAssets, LibraryStorage, acquireLibraryLock } from './persist'
-import { installPreviews } from './previews'
+import { installPreviews, resumePreviews } from './previews'
 import { saveState } from './saveState'
 import { App, BootScreen } from './ui/App'
+import type { BootAction } from './ui/App'
 import { toggleBoardMap } from './ui/boardGraph'
 import './styles.css'
 import './ui/shell.css'
@@ -26,7 +27,7 @@ async function openStorage(): Promise<LibraryStorage | null> {
   }
 }
 
-async function boot(steal: boolean): Promise<void> {
+async function boot(steal: boolean, startEmpty = false): Promise<void> {
   render(<BootScreen message="Cargando Lienzo…" />, root)
   await loadSqlite()
   let lost: (() => void) | null = null
@@ -43,19 +44,36 @@ async function boot(steal: boolean): Promise<void> {
   const storage = await openStorage()
   const assets = await BrowserAssets.open(storage)
   let store: LienzoStore
-  let recovered = false
   try {
-    const bytes = await storage?.loadLibrary()
+    const bytes = startEmpty ? null : await storage?.loadLibrary()
     store = new LienzoStore(bytes ? new SqliteDatabase(bytes) : null, assets)
   } catch (e) {
+    // A library that cannot be read or opened is never replaced silently: the user decides, and can first
+    // download what is stored.
     console.error('could not open the saved library', e)
-    // Never overwrite a library that failed to open: keep it aside and start empty.
-    const bytes = await storage?.loadLibrary().catch(() => null)
-    if (bytes) await storage?.setSetting(`library.unreadable.${Date.now()}`, bytes).catch(() => {})
-    store = new LienzoStore(null, assets)
-    recovered = true
+    const stored = await storage?.loadLibrary().catch(() => null)
+    const actions: BootAction[] = [{ label: 'Reintentar', run: () => location.reload(), primary: true }]
+    if (stored) {
+      actions.push({ label: 'Descargar copia (SQLite)', run: () => downloadBytes(stored, 'lienzo-biblioteca.sqlite', 'application/octet-stream') })
+    }
+    actions.push({
+      label: 'Empezar una biblioteca nueva',
+      run: () => {
+        if (!confirm('La biblioteca guardada en este navegador se reemplazará por una vacía. ¿Continuar?')) return
+        void (async () => {
+          if (stored) await storage?.setSetting(`library.unreadable.${Date.now()}`, stored)
+          await boot(true, true)
+        })().catch((err) => alert(`No se pudo guardar una copia de la biblioteca anterior: ${String((err as Error)?.message ?? err)}`))
+      },
+    })
+    render(
+      <BootScreen message="No se pudo abrir la biblioteca guardada en este navegador."
+        detail={String((e as Error)?.message ?? e)} actions={actions} />, root)
+    return
   }
   const app = new AppModel(store, assets, storage)
+  // On a phone the board tree opens over the canvas: start with it closed.
+  if (window.innerWidth < 760) app.sidebarVisible.value = false
   if (!storage) app.storageError.value = 'Este navegador no permite guardar datos: los cambios se pierden al cerrar la pestaña. Exporta tus tableros como archivo .lienzo.'
   lost = () => { app.ownsLibrary.value = false }
 
@@ -66,7 +84,13 @@ async function boot(steal: boolean): Promise<void> {
   const save = () => {
     if (timer) clearTimeout(timer)
     timer = null
-    if (!storage || !dirty || !app.ownsLibrary.value) return
+    if (!storage || !dirty) return
+    if (!app.ownsLibrary.value) {
+      // Another tab owns the library now: this copy must not overwrite it.
+      dirty = false
+      saveState.value = 'error'
+      return
+    }
     dirty = false
     const bytes = store.db.exportBytes()
     saving = saving.then(() => storage.saveLibrary(bytes)).then(
@@ -88,18 +112,30 @@ async function boot(steal: boolean): Promise<void> {
   assets.onWriteError = () => {
     app.storageError.value = 'No se pudo guardar una imagen en este navegador (¿sin espacio?).'
   }
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') save() })
-  window.addEventListener('pagehide', save)
+  // Text still in an editor is written before the tab can go away (a hidden tab may be discarded without notice).
+  const checkpoint = () => {
+    app.checkpointEditing()
+    save()
+  }
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') checkpoint() })
+  window.addEventListener('pagehide', checkpoint)
   window.addEventListener('beforeunload', (e) => {
-    if (dirty || saveState.value === 'saving') {
-      save()
-      e.preventDefault()
-    }
+    if (!app.ownsLibrary.value) return
+    const pending = app.hasUnsavedEditing
+    checkpoint()
+    if (pending || dirty || saveState.value === 'saving') e.preventDefault()
   })
+  // A file dropped outside the canvas must not make the browser leave the app to show it.
+  for (const type of ['dragover', 'drop'] as const) {
+    window.addEventListener(type, (e) => {
+      if (!e.defaultPrevented && e.dataTransfer?.types.includes('Files')) e.preventDefault()
+    })
+  }
 
   await loadProvenance(app)
   installInsert(app)
   installPreviews(app)
+  resumePreviews(app)
   installKeyboard(app, { toggleBoardMap })
 
   app.onBoardRemembered = (boardId) => {
@@ -118,7 +154,6 @@ async function boot(steal: boolean): Promise<void> {
 
   const last = (await storage?.getSetting<string>('lastBoard').catch(() => null)) ?? null
   app.start(last)
-  if (recovered) app.show('No se pudo abrir la biblioteca guardada: se empezó una nueva y la anterior se conservó', 'error')
 
   // Installed PWA: `.lienzo` files opened from the system arrive here.
   const launchQueue = (window as unknown as { launchQueue?: { setConsumer(c: (p: { files?: { getFile(): Promise<File> }[] }) => void): void } }).launchQueue

@@ -41,6 +41,9 @@ npm run e2e        # browser tests (needs Chromium: `npx playwright install chro
   allows cross-origin reads), YouTube titles come from YouTube's oEmbed endpoint, and videos play in a
   `youtube-nocookie.com` frame.
 - Browser storage can be cleared by the browser or the user: `.lienzo` exports are the backup.
+- A library that fails to open is never replaced silently: the start screen offers to retry, download the raw
+  SQLite file, or start a new library.
+- Opening an imported board may load preview images of its link cards from their sites (as the native apps do).
 
 ## Differences from the native apps
 

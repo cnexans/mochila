@@ -174,6 +174,118 @@ describe('editing', () => {
   })
 })
 
+describe('review regressions', () => {
+  it('keeps text typed in an open editor when the tab is reloaded', async () => {
+    await fresh()
+    await newBoard(page)
+    await page.keyboard.press('Escape')
+    await page.getByTestId('toolbar.newNote').click()
+    await page.getByTestId('note.editor').fill('sin cerrar el editor')
+    // The tab goes to the background (or is closed) while the editor is still open.
+    await page.evaluate(() => {
+      Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true })
+      document.dispatchEvent(new Event('visibilitychange'))
+    })
+    await saved(page)
+    expect(await page.getByTestId('note.editor').inputValue()).toBe('sin cerrar el editor')
+    await page.reload()
+    await page.waitForSelector('[data-testid="canvas"]')
+    expect((await items(page)).map((i) => i.content.text)).toEqual(['sin cerrar el editor'])
+  })
+
+  it('starts with a malformed hash', async () => {
+    await context?.close()
+    context = await h.newContext()
+    page = await h.open(context, '#%')
+    expect(await page.getByTestId('welcome').isVisible()).toBe(true)
+  })
+
+  it('commits a title on Escape and keeps canvas keys away from focused buttons', async () => {
+    await fresh()
+    await newBoard(page)
+    await page.keyboard.press('Escape')
+    await page.getByTestId('toolbar.newColumn').click()
+    await page.getByTestId('card.titleEditor').fill('Mi columna')
+    await page.keyboard.press('Escape')
+    const column = (await items(page))[0]
+    expect(column.content.title).toBe('Mi columna')
+
+    await page.getByTestId(`card.${column.id}`).click({ position: { x: 40, y: 12 } })
+    await page.getByTestId('toolbar.help').focus()
+    await page.keyboard.press('Backspace')
+    expect((await items(page)).length).toBe(1)
+    await page.keyboard.press('Enter')
+    await page.waitForSelector('[role="dialog"]')
+
+    // Pasting with a dialog open does not add cards behind it.
+    await page.evaluate(() => {
+      const data = new DataTransfer()
+      data.setData('text/plain', 'no debería crearse')
+      document.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }))
+    })
+    await page.waitForTimeout(200)
+    expect((await items(page)).length).toBe(1)
+  })
+
+  it('undoes "Deshacer lote" with the regular undo and reaches the trash with no boards', async () => {
+    await fresh()
+    await newBoard(page)
+    await page.keyboard.press('Escape')
+    await addNote(page, 'lote')
+    const batchId = await model<string>('(app) => app.undoEntries.value[app.undoEntries.value.length - 1].batchId')
+    await model(`(app) => app.undoBatch(${JSON.stringify(batchId)})`)
+    // The last batch is the text edit: the activity panel's "Deshacer lote" empties the note again…
+    expect((await items(page))[0].content.text).toBe('')
+    // …and that is itself one undo step.
+    await page.getByTestId('toolbar.undo').click()
+    expect((await items(page))[0].content.text).toBe('lote')
+
+    const board = await model<string>('(app) => app.currentBoardId.value')
+    await model(`(app) => app.requestDeleteBoard(${JSON.stringify(board)})`)
+    await page.getByTestId('confirm.ok').click()
+    await page.waitForSelector('[data-testid="welcome"]')
+    await saved(page)
+    await page.reload()
+    await page.waitForSelector('[data-testid="welcome.trash"]')
+    await page.getByTestId('welcome.trash').click()
+    await page.getByRole('button', { name: /Restaurar/ }).first().click()
+    await page.waitForFunction(() => (window as any).lienzo.app.boardList.value.length === 1)
+  })
+
+  it('keeps image bytes in two exports started together', async () => {
+    await fresh()
+    await newBoard(page)
+    await page.keyboard.press('Escape')
+    const png = fs.readFileSync(corpusPath('archives', 'kotlin-core.lienzo'))
+    const archive = decodeArchive(png)
+    const asset = archive.assets.find((a) => a.data)!
+    await page.evaluate(async (b64) => {
+      const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))
+      const data = new DataTransfer()
+      data.items.add(new File([bytes], 'foto.png', { type: 'image/png' }))
+      document.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }))
+    }, asset.data!)
+    await page.waitForFunction(() => (window as any).lienzo.app.doc.value.snapshot.items.length === 1)
+    expect((await items(page))[0].kind).toBe('image')
+    await saved(page)
+    await page.reload()
+    await page.waitForSelector('[data-testid="canvas"]')
+    const downloads: import('playwright').Download[] = []
+    page.on('download', (d) => downloads.push(d))
+    await model('(app) => { const id = app.currentBoardId.value; app.exportBoard(id, "lienzo", false); app.exportBoard(id, "lienzo", false) }')
+    await page.waitForFunction(() => true)
+    for (let i = 0; i < 50 && downloads.length < 2; i++) await page.waitForTimeout(100)
+    expect(downloads.length).toBe(2)
+    for (const d of downloads) {
+      const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'lienzo-e2e-')), 'x.lienzo')
+      await d.saveAs(file)
+      const out = decodeArchive(fs.readFileSync(file))
+      expect(out.assets.length).toBe(1)
+      expect((out.assets[0].data ?? '').length).toBeGreaterThan(0)
+    }
+  })
+})
+
 describe('.lienzo files', () => {
   it('opens a file written by the native core and downloads one the core reads back', async () => {
     await fresh()

@@ -6,6 +6,7 @@ import type { ArchiveImportResult, ExportFormat, Item, ItemKind, LienzoArchive, 
 import { LinkDisplay } from './canvas/cards'
 import { appError, userMessage } from './errors'
 import type { Point } from './geometry'
+import { isModalOpen } from './keyboard'
 import { VP } from './geometry'
 import type { AppModel } from './model'
 import type { InsertGesture } from './state'
@@ -138,7 +139,14 @@ export function payloadsFromTransfer(data: DataTransfer): InsertPayload[] {
   const board = data.getData(BOARD_DRAG_TYPE)
   if (board) return [{ type: 'ref', boardId: board, itemId: null }]
   const files = [...data.files]
-  if (files.length > 0) return files.map((file) => ({ type: 'file', file }))
+  if (files.length > 0) {
+    // Content copied from a document or spreadsheet carries a picture of itself next to its text: the text wins,
+    // unless it is just the address of the image (as the native pasteboard reader decides).
+    const text = data.getData('text/plain').trim()
+    const singleURL = text.length > 0 && !/\s/.test(text) && core.URLTools.looksLikeURL(text)
+    if (text.length > 0 && !singleURL && files.every((f) => f.type.startsWith('image/'))) return classifyText(text)
+    return files.map((file) => ({ type: 'file', file }))
+  }
   const uriList = data.getData('text/uri-list')
   if (uriList) {
     const urls = uriList.split(/\r?\n/).map((l) => l.trim()).filter((l) => l && !l.startsWith('#'))
@@ -533,15 +541,19 @@ export function exportFileName(title: string, format: ExportFormat): string {
 export async function exportData(app: AppModel, boardId: string, format: ExportFormat, withChildren: boolean): Promise<Uint8Array> {
   if (format === 'md') return core.exportBoard(app.store, boardId, 'md', withChildren)
   const includeAssetData = format === 'lienzo'
+  let release = () => {}
   if (includeAssetData) {
     const outline = core.exportArchive(app.store, boardId, withChildren, false)
-    await app.assets.preload(outline.assets.map((a) => a.id))
+    release = await app.assets.pin(outline.assets.map((a) => a.id))
   }
   try {
     const archive = restoringAuthorship(core.exportArchive(app.store, boardId, withChildren, includeAssetData))
+    // An image that is in the library but could not be read must not be dropped from the file silently.
+    const missing = includeAssetData ? archive.assets.filter((a) => a.data == null && app.assets.has(a.id)) : []
+    if (missing.length > 0) throw appError('No se pudieron leer las imágenes del tablero: vuelve a intentarlo')
     return core.encodeArchiveBytes(archive, format === 'json')
   } finally {
-    if (includeAssetData) app.assets.releaseMemory()
+    release()
   }
 }
 
@@ -606,8 +618,9 @@ const MIME_EXTENSION: Record<string, string> = {
 async function downloadAsset(app: AppModel, assetId: string): Promise<void> {
   const asset = app.store.asset(assetId)
   if (!asset) return app.show('No se encuentra el archivo', 'error')
-  await app.assets.preload([assetId])
-  const bytes = app.assets.read(assetId)
+  const release = await app.assets.pin([assetId])
+  const bytes = app.assets.read(assetId)?.slice() ?? null
+  release()
   if (!bytes) return app.show('No se encuentra el archivo', 'error')
   const ext = MIME_EXTENSION[asset.mime] ?? 'bin'
   const name = asset.originalName && asset.originalName.includes('.') ? asset.originalName : `${asset.originalName ?? 'imagen'}.${ext}`
@@ -623,7 +636,7 @@ export function installInsert(app: AppModel): () => void {
   const pasteAt = (): Point | null => (app.pointer ? VP.toWorld(app.viewport.value, app.pointer) : null)
 
   const onPaste = (e: ClipboardEvent) => {
-    if (typing(e.target) || !e.clipboardData || !app.hasBoard) return
+    if (typing(e.target) || isModalOpen(app) || !e.clipboardData || !app.hasBoard) return
     const payloads = payloadsFromTransfer(e.clipboardData)
     if (payloads.length === 0) return
     e.preventDefault()
@@ -633,7 +646,7 @@ export function installInsert(app: AppModel): () => void {
   }
 
   const onCopy = (e: ClipboardEvent) => {
-    if (typing(e.target) || !e.clipboardData) return
+    if (typing(e.target) || isModalOpen(app) || !e.clipboardData) return
     if ((window.getSelection()?.toString() ?? '').length > 0) return
     const ids = app.selection.value
     if (ids.length === 0) return

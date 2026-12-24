@@ -116,6 +116,7 @@ export function NoteEditor({ app, itemId }: { app: AppModel; itemId: string }) {
 
   const onKeyDown = (e: KeyboardEvent) => {
     e.stopPropagation()
+    if (e.isComposing || e.keyCode === 229) return
     if (wiki && suggestions.length > 0) {
       if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
         e.preventDefault()
@@ -206,8 +207,9 @@ export function TitleEditor({ app, itemId, placeholder }: { app: AppModel; itemI
       onInput={(e) => app.updateEditingText((e.currentTarget as HTMLInputElement).value)}
       onKeyDown={(e) => {
         e.stopPropagation()
-        if (e.key === 'Enter') { e.preventDefault(); app.commitEditing() }
-        else if (e.key === 'Escape') { e.preventDefault(); app.cancelEditing() }
+        if (e.isComposing || e.keyCode === 229) return
+        // Escape commits, like the native apps (⌘Z undoes the rename).
+        if (e.key === 'Enter' || e.key === 'Escape') { e.preventDefault(); app.commitEditing() }
       }}
       onPaste={(e) => e.stopPropagation()}
       onCopy={(e) => e.stopPropagation()}

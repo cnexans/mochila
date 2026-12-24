@@ -23,6 +23,7 @@ export function installCanvasInput(root: HTMLElement, app: AppModel): () => void
   let gesture: Gesture | null = null
   let lastTap: { id: string | null; at: number; point: Point } | null = null
   let spaceHeld = false
+  let lastLinkTap = -Infinity
   let longPress: ReturnType<typeof setTimeout> | null = null
   const touches = new Map<number, Point>()
   let pinch: { distance: number; center: Point } | null = null
@@ -69,6 +70,7 @@ export function installCanvasInput(root: HTMLElement, app: AppModel): () => void
     if (gesture.kind === 'connect') app.connectDrag.value = null
     try { root.releasePointerCapture(gesture.pointerId) } catch { /* not captured */ }
     gesture = null
+    app.cancelledGestureId = null
     setCursor('')
   }
 
@@ -76,6 +78,7 @@ export function installCanvasInput(root: HTMLElement, app: AppModel): () => void
     if (isInteractive(e.target)) return
     const point = local(e)
     if (e.pointerType === 'touch') {
+      if (e.isPrimary) touches.clear()
       touches.set(e.pointerId, point)
       if (touches.size === 2) {
         cancelGesture()
@@ -211,6 +214,9 @@ export function installCanvasInput(root: HTMLElement, app: AppModel): () => void
       const task = target.closest('[data-task]')
       if (link || wiki || task) {
         lastTap = null
+        // The second click of a double click must not open the link again.
+        if ((link || wiki) && now - lastLinkTap < DOUBLE_TAP_MS) return
+        lastLinkTap = now
         app.commitEditing()
         if (link) app.openNoteLink(link.getAttribute('data-href') ?? '')
         else if (wiki) app.openWikiTarget(wiki.getAttribute('data-wiki') ?? '')
@@ -235,6 +241,7 @@ export function installCanvasInput(root: HTMLElement, app: AppModel): () => void
     setCursor(spaceHeld ? 'grab' : '')
     try { root.releasePointerCapture(e.pointerId) } catch { /* not captured */ }
     const cancelled = e.type === 'pointercancel'
+    if (cancelled) app.cancelledGestureId = null
     switch (g.kind) {
       case 'pan':
         break
@@ -296,7 +303,15 @@ export function installCanvasInput(root: HTMLElement, app: AppModel): () => void
     spaceHeld = false
     if (!gesture) setCursor('')
   }
+  // A touch that ends outside the canvas (or is never reported as ended) must not count as a finger still down.
+  const onWindowPointerEnd = (e: PointerEvent) => {
+    if (e.pointerType !== 'touch' || !touches.has(e.pointerId)) return
+    touches.delete(e.pointerId)
+    if (touches.size < 2) pinch = null
+  }
   const onBlur = () => {
+    touches.clear()
+    pinch = null
     spaceHeld = false
     if (!gesture) setCursor('')
   }
@@ -339,7 +354,11 @@ export function installCanvasInput(root: HTMLElement, app: AppModel): () => void
   window.addEventListener('keydown', onKeyDown)
   window.addEventListener('keyup', onKeyUp)
   window.addEventListener('blur', onBlur)
+  window.addEventListener('pointerup', onWindowPointerEnd)
+  window.addEventListener('pointercancel', onWindowPointerEnd)
   return () => {
+    window.removeEventListener('pointerup', onWindowPointerEnd)
+    window.removeEventListener('pointercancel', onWindowPointerEnd)
     clearLongPress()
     root.removeEventListener('pointerdown', onPointerDown)
     root.removeEventListener('pointermove', onPointerMove)

@@ -244,7 +244,15 @@ export class AppModel {
   undo(): void { this.undoOrRedo(false) }
   redo(): void { this.undoOrRedo(true) }
 
+  /** False (with a message) in a tab that no longer owns the library: nothing may be written. */
+  private canWrite(): boolean {
+    if (this.ownsLibrary.value) return true
+    this.show('Lienzo se abrió en otra pestaña: esta copia ya no guarda cambios', 'error')
+    return false
+  }
+
   private undoOrRedo(redo: boolean): void {
+    if (!this.canWrite()) return
     this.commitEditing()
     this.flushNudge()
     const from = redo ? this.redoEntries : this.undoEntries
@@ -1051,9 +1059,9 @@ export class AppModel {
     this.viewport.value = VP.zoomBy(this.viewport.value, factor, around ?? this.pointer ?? this.screenCenter)
   }
 
-  zoomIn(): void { this.zoom(VP.zoomStep, this.screenCenter) }
-  zoomOut(): void { this.zoom(1 / VP.zoomStep, this.screenCenter) }
-  resetZoom(): void { this.viewport.value = VP.zoomTo(this.viewport.value, 1, this.screenCenter) }
+  zoomIn(): void { this.zoom(VP.zoomStep, this.pointer ?? this.screenCenter) }
+  zoomOut(): void { this.zoom(1 / VP.zoomStep, this.pointer ?? this.screenCenter) }
+  resetZoom(): void { this.viewport.value = VP.zoomTo(this.viewport.value, 1, this.pointer ?? this.screenCenter) }
 
   zoomToFit(): void {
     const bounds = this.layout.value.contentBounds
@@ -1491,9 +1499,41 @@ export class AppModel {
     if (editing && editing.text !== text) this.editing.value = { ...editing, text }
   }
 
+  /**
+   * Saves the text of the open editor without closing it (the tab is being hidden or closed: what was typed must
+   * not be lost). Titles and labels are simply committed.
+   */
+  checkpointEditing(): void {
+    if (!this.ownsLibrary.value) return
+    this.flushNudge()
+    this.commitLabelEditing()
+    const editing = this.editing.value
+    if (!editing) return
+    if (editing.mode !== 'noteText') return this.commitEditing()
+    const item = this.item(editing.itemId)
+    if (!item || editing.text === editing.original || editing.text.trim().length === 0) return
+    const text = editing.text
+    if (this.perform('Editar nota', (w) => core.editItem(w, item.id, { text }))) {
+      const current = this.editing.value
+      if (current && current.itemId === editing.itemId) this.editing.value = { ...current, original: text }
+    }
+  }
+
+  /** True when an editor holds text that has not been written to the library. */
+  get hasUnsavedEditing(): boolean {
+    const e = this.editing.value
+    const l = this.labelEditing.value
+    return (e != null && e.text !== e.original) || (l != null && l.text !== l.original) || this.nudge.value != null
+  }
+
   commitEditing(): void {
     const editing = this.editing.value
     if (!editing) return
+    // A tab that lost the library cannot save: keep the editor open so the text can still be copied.
+    if (!this.ownsLibrary.value && editing.text !== editing.original) {
+      this.show('Lienzo se abrió en otra pestaña: copia el texto, esta copia ya no guarda cambios', 'error')
+      return
+    }
     batch(() => {
       this.editing.value = null
       this.wikiAutocomplete.value = null
@@ -1553,10 +1593,16 @@ export class AppModel {
   // MARK: - Batches (activity panel)
 
   undoBatch(batchId: string): void {
+    if (!this.canWrite()) return
     this.commitEditing()
     try {
       const result = this.store.write(USER, 'Deshacer lote', (w) => core.undoBatch(w, batchId))
       this.forgetUndo(batchId)
+      // Undoable like any other command: ⌘Z brings the batch back.
+      if (result.batch) {
+        this.ownBatchIds.add(result.batch.id)
+        this.recordUndo(result.batch.id, 'Deshacer lote')
+      }
       this.afterOwnWrite()
       const n = result.value.conflicts.length
       this.show(n === 0 ? 'Lote deshecho' : n === 1 ? 'Lote deshecho, salvo 1 cambio modificado después' : `Lote deshecho, salvo ${n} cambios modificados después`)
@@ -1567,6 +1613,7 @@ export class AppModel {
   }
 
   acceptBatch(batchId: string): void {
+    if (!this.canWrite()) return
     try {
       this.store.write(USER, 'Aceptar lote', (w) => core.acceptBatch(w, batchId))
       this.afterOwnWrite()
@@ -1576,9 +1623,14 @@ export class AppModel {
   }
 
   discardBatch(batchId: string): void {
+    if (!this.canWrite()) return
+    this.commitEditing()
     try {
-      this.store.write(USER, 'Descartar lote', (w) => core.discardBatch(w, batchId))
+      const result = this.store.write(USER, 'Descartar lote', (w) => core.discardBatch(w, batchId))
+      this.forgetUndo(batchId)
       this.afterOwnWrite()
+      const n = result.value.conflicts.length
+      if (n > 0) this.show(n === 1 ? 'Lote descartado, salvo 1 cambio modificado después' : `Lote descartado, salvo ${n} cambios modificados después`)
     } catch (e) {
       this.report(e)
     }
@@ -1601,7 +1653,12 @@ function safely<T>(f: () => T, fallback: T): T {
 
 /** `#lienzo://b/<id>` or `#/b/<id>[/<item>]` in the page URL as a deep link. */
 export function hashDeepLink(hash: string): string | null {
-  const h = decodeURIComponent(hash.replace(/^#/, ''))
+  let h: string
+  try {
+    h = decodeURIComponent(hash.replace(/^#/, ''))
+  } catch {
+    return null
+  }
   if (h.toLowerCase().startsWith('lienzo://')) return h
   const m = /^\/?b\/([^/#]+)(?:[/#](.+))?$/.exec(h)
   return m ? (m[2] ? `lienzo://b/${m[1]}#${m[2]}` : `lienzo://b/${m[1]}`) : null

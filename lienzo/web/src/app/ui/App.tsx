@@ -14,18 +14,26 @@ import {
   IconNote, IconRedo, IconSearch, IconSidebar, IconUndo, IconUp, IconUpload, IconVideo,
 } from './icons'
 import { Inspector } from './Inspector'
-import { ConfirmDialog, ContextMenuLayer, ExportDialog, HelpSheet, Lightbox, Toast, UrlPrompt } from './overlays'
+import { ConfirmDialog, ContextMenuLayer, ExportDialog, HelpSheet, Lightbox, Toast, TrashDialog, UrlPrompt } from './overlays'
+import { trashEntries } from './panelActions'
+import { trashVisible } from './uiState'
 import { Sidebar } from './Sidebar'
 
 const MOD = IS_MAC ? '⌘' : 'Ctrl+'
 
-export function BootScreen({ message, detail, action }: { message: string; detail?: string; action?: { label: string; run: () => void } }) {
+export interface BootAction { label: string; run: () => void; primary?: boolean }
+
+export function BootScreen({ message, detail, action, actions }: { message: string; detail?: string; action?: BootAction; actions?: BootAction[] }) {
   return (
     <div class="boot" data-testid="boot">
       <div class="boot-title">Lienzo</div>
       <div>{message}</div>
       {detail ? <div class="secondary small">{detail}</div> : null}
-      {action ? <button type="button" class="button primary" onClick={action.run}>{action.label}</button> : null}
+      <div class="welcome-actions">
+        {(actions ?? (action ? [{ ...action, primary: true }] : [])).map((a) => (
+          <button key={a.label} type="button" class={`button${a.primary ? ' primary' : ''}`} onClick={a.run}>{a.label}</button>
+        ))}
+      </div>
     </div>
   )
 }
@@ -150,6 +158,9 @@ function Welcome() {
         <button type="button" class="button" data-testid="welcome.import" onClick={() => app.chooseArchive()}>Abrir archivo .lienzo…</button>
       </div>
       <p class="secondary small">También puedes soltar aquí un archivo .lienzo.</p>
+      {app.revision.value >= 0 && trashEntries(app).length > 0 ? (
+        <button type="button" class="button small" data-testid="welcome.trash" onClick={() => { trashVisible.value = true }}>Papelera</button>
+      ) : null}
     </div>
   )
 }
@@ -190,6 +201,7 @@ export function App({ app }: { app: AppModel }) {
           {app.inspector.value ? <Inspector /> : null}
         </div>
         <BoardMap />
+        <TrashDialog />
         <CommandPalette />
         <UrlPrompt />
         <ExportDialog />

@@ -8,6 +8,13 @@ export const IS_MAC = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test
 const typing = (t: EventTarget | null) =>
   t instanceof HTMLElement && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable)
 
+/** A dialog, menu or overlay is open: canvas shortcuts, paste and copy do not apply. */
+export function isModalOpen(app: AppModel): boolean {
+  return app.palette.value != null || app.urlPrompt.value != null || app.confirm.value != null ||
+    app.exportDialog.value != null || app.lightbox.value != null || app.helpVisible.value ||
+    app.contextMenu.value != null || boardMapVisible.value || trashVisible.value
+}
+
 export interface KeyboardHooks {
   toggleBoardMap: () => void
 }
@@ -18,9 +25,10 @@ export function installKeyboard(app: AppModel, hooks: KeyboardHooks): () => void
     const mod = IS_MAC ? e.metaKey : e.ctrlKey
     const key = e.key.length === 1 ? e.key.toLowerCase() : e.key
     const inText = typing(e.target)
-    const modal = app.palette.value != null || app.urlPrompt.value != null || app.confirm.value != null ||
-      app.exportDialog.value != null || app.lightbox.value != null || app.helpVisible.value ||
-      app.contextMenu.value != null || boardMapVisible.value || trashVisible.value
+    const modal = isModalOpen(app)
+    // Keys that also operate buttons, lists and panels act on the canvas only when the focus is there.
+    const onCanvas = !(e.target instanceof Element) || e.target === document.body || e.target === document.documentElement ||
+      e.target.closest('.canvas') != null
     const run = (action: () => void) => {
       e.preventDefault()
       action()
@@ -72,7 +80,7 @@ export function installKeyboard(app: AppModel, hooks: KeyboardHooks): () => void
         case ']': return run(() => app.goForward())
         case 'ArrowUp': return run(() => app.goToParent())
         case '\\': return run(() => { app.sidebarVisible.value = !app.sidebarVisible.value })
-        case 'Enter': return run(() => app.returnKeyPressed())
+        case 'Enter': if (onCanvas) return run(() => app.returnKeyPressed())
       }
       return
     }
@@ -84,8 +92,9 @@ export function installKeyboard(app: AppModel, hooks: KeyboardHooks): () => void
     }
 
     const step = e.shiftKey ? 10 : 1
+    if (key === 'Escape') return run(() => app.escapeKeyPressed())
+    if (!onCanvas && ['Enter', ' ', 'Delete', 'Backspace', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(key)) return
     switch (key) {
-      case 'Escape': return run(() => app.escapeKeyPressed())
       case 'Enter': return run(() => app.returnKeyPressed())
       case 'Delete': case 'Backspace': return run(() => app.deleteSelection())
       case 'ArrowLeft': return run(() => app.nudgeSelection(-step, 0))

@@ -113,7 +113,7 @@ export class LibraryStorage {
 
 /**
  * Asset bytes for the synchronous core: a memory cache in front of IndexedDB. Writes are kept in memory and
- * flushed in the background; reads need the bytes to be in memory (`preload` them first).
+ * flushed in the background; reads need the bytes to be in memory (`pin` them first).
  */
 export class BrowserAssets {
   private readonly known = new Set<string>()
@@ -121,6 +121,10 @@ export class BrowserAssets {
   private readonly pendingWrites = new Map<string, Promise<void>>()
   private readonly urls = new Map<string, string>()
   private readonly loadingUrls = new Set<string>()
+  /** Ids whose bytes are being used by an export or download: `releaseMemory` keeps them. */
+  private readonly pins = new Map<string, number>()
+  /** Ids whose write to IndexedDB failed: their bytes stay in memory and the write is retried. */
+  private readonly failed = new Set<string>()
   /** Called when an object URL becomes available, or a write fails. */
   onUrlReady: ((id: string) => void) | null = null
   onWriteError: ((error: unknown) => void) | null = null
@@ -134,7 +138,8 @@ export class BrowserAssets {
   }
 
   has(id: string): boolean {
-    return this.known.has(id)
+    // A failed write reads as missing, so importing the same bytes again stores them.
+    return this.known.has(id) && !this.failed.has(id)
   }
 
   read(id: string): Uint8Array | null {
@@ -144,13 +149,16 @@ export class BrowserAssets {
   write(id: string, bytes: Uint8Array): void {
     this.known.add(id)
     this.memory.set(id, bytes)
+    this.failed.delete(id)
     if (!this.storage) return
     const p = this.storage.writeAsset(id, bytes).then(
       () => {
         if (this.pendingWrites.get(id) === p) this.pendingWrites.delete(id)
+        this.releaseMemory()
       },
       (e) => {
         if (this.pendingWrites.get(id) === p) this.pendingWrites.delete(id)
+        this.failed.add(id)
         this.onWriteError?.(e)
       },
     )
@@ -168,22 +176,54 @@ export class BrowserAssets {
     void this.storage?.deleteAsset(id).catch(() => {})
   }
 
-  /** Loads the bytes of `ids` into memory so the synchronous core can read them (export). */
-  async preload(ids: Iterable<string>): Promise<void> {
-    for (const id of ids) {
-      if (this.memory.has(id) || !this.known.has(id) || !this.storage) continue
-      const bytes = await this.storage.readAsset(id)
-      if (bytes) this.memory.set(id, bytes)
+  /**
+   * Loads the bytes of `ids` into memory so the synchronous core can read them (export, download) and keeps them
+   * there until the returned function is called. Concurrent users of the same asset do not disturb each other.
+   */
+  async pin(ids: Iterable<string>): Promise<() => void> {
+    const list = [...new Set(ids)]
+    for (const id of list) this.pins.set(id, (this.pins.get(id) ?? 0) + 1)
+    try {
+      for (const id of list) {
+        if (this.memory.has(id) || !this.known.has(id) || !this.storage) continue
+        const bytes = await this.storage.readAsset(id)
+        if (bytes && !this.memory.has(id)) this.memory.set(id, bytes)
+      }
+    } catch (e) {
+      this.unpin(list)
+      throw e
+    }
+    let released = false
+    return () => {
+      if (released) return
+      released = true
+      this.unpin(list)
     }
   }
 
-  /** Drops cached bytes that are safely stored (after an export or import), keeping memory use low. */
-  releaseMemory(): void {
-    if (!this.storage) return
-    for (const id of [...this.memory.keys()]) if (!this.pendingWrites.has(id)) this.memory.delete(id)
+  private unpin(ids: string[]): void {
+    for (const id of ids) {
+      const n = (this.pins.get(id) ?? 1) - 1
+      if (n > 0) this.pins.set(id, n)
+      else this.pins.delete(id)
+    }
+    this.releaseMemory()
   }
 
+  /** Drops cached bytes that are safely stored and not in use, keeping memory use low. */
+  releaseMemory(): void {
+    if (!this.storage) return
+    for (const id of [...this.memory.keys()]) {
+      if (!this.pendingWrites.has(id) && !this.pins.has(id) && !this.failed.has(id)) this.memory.delete(id)
+    }
+  }
+
+  /** Waits for pending writes, retrying the ones that failed. */
   async flush(): Promise<void> {
+    for (const id of [...this.failed]) {
+      const bytes = this.memory.get(id)
+      if (bytes) this.write(id, bytes)
+    }
     await Promise.all([...this.pendingWrites.values()])
   }
 
@@ -192,18 +232,26 @@ export class BrowserAssets {
     const hit = this.urls.get(id)
     if (hit) return hit
     const inMemory = this.memory.get(id)
-    if (inMemory) return this.makeUrl(id, inMemory, mime)
-    if (!this.known.has(id) || !this.storage || this.loadingUrls.has(id)) return null
+    const svg = /^image\/svg\+xml/i.test(mime)
+    if (inMemory && !svg) return this.makeUrl(id, inMemory, mime)
+    if (this.loadingUrls.has(id)) return null
+    if (!inMemory && (!this.known.has(id) || !this.storage)) return null
     this.loadingUrls.add(id)
-    void this.storage.readAsset(id).then(
-      (bytes) => {
-        this.loadingUrls.delete(id)
-        if (!bytes) return
-        this.makeUrl(id, bytes, mime)
-        this.onUrlReady?.(id)
-      },
-      () => this.loadingUrls.delete(id),
-    )
+    const load = inMemory ? Promise.resolve<Uint8Array | null>(inMemory) : this.storage!.readAsset(id)
+    void load.then(async (bytes) => {
+      if (!bytes) return
+      if (svg) {
+        // An SVG is never given a renderable blob type (it could run script if opened as a document): it is
+        // drawn once through <img>, where scripts do not run, and shown as a PNG.
+        const png = await rasterizeSvg(bytes)
+        if (!png) return
+        this.makeUrl(id, png, 'image/png')
+      } else this.makeUrl(id, bytes, mime)
+      this.onUrlReady?.(id)
+    }).catch(() => {}).finally(() => {
+      // A failed SVG stays "loading" so it is not retried on every render.
+      if (!svg || this.urls.has(id)) this.loadingUrls.delete(id)
+    })
     return null
   }
 
@@ -213,6 +261,35 @@ export class BrowserAssets {
     const url = URL.createObjectURL(new Blob([bytes as BlobPart], { type: safe }))
     this.urls.set(id, url)
     return url
+  }
+}
+
+const SVG_MAX_SIDE = 2048
+
+async function rasterizeSvg(bytes: Uint8Array): Promise<Uint8Array | null> {
+  if (typeof document === 'undefined') return null
+  const url = URL.createObjectURL(new Blob([bytes as BlobPart], { type: 'image/svg+xml' }))
+  try {
+    const img = new Image()
+    img.decoding = 'async'
+    await new Promise<void>((resolve, reject) => {
+      img.onload = () => resolve()
+      img.onerror = () => reject(new Error('svg'))
+      img.src = url
+    })
+    const w = img.naturalWidth || 512
+    const h = img.naturalHeight || 512
+    const scale = Math.min(2, SVG_MAX_SIDE / Math.max(w, h))
+    const canvas = document.createElement('canvas')
+    canvas.width = Math.max(1, Math.round(w * scale))
+    canvas.height = Math.max(1, Math.round(h * scale))
+    canvas.getContext('2d')?.drawImage(img, 0, 0, canvas.width, canvas.height)
+    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'))
+    return blob ? new Uint8Array(await blob.arrayBuffer()) : null
+  } catch {
+    return null
+  } finally {
+    URL.revokeObjectURL(url)
   }
 }
 

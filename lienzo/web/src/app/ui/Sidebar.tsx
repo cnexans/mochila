@@ -11,7 +11,6 @@ import { exportFormatTitle } from './activity'
 import { buildBoardTree, visibleBoardRows } from './boardTree'
 import type { VisibleBoardRow } from './boardTree'
 import { IconBoard, IconChevron, IconMore, IconPlus, IconTrash, IconUpload } from './icons'
-import { TrashDialog } from './overlays'
 import { canMoveBoard, copyBoardLink, requestExport, trashEntries } from './panelActions'
 import { IconLock, IconMap, IconShield } from './panelIcons'
 import { boardMapVisible, isNarrowScreen, toggleBoardMap, trashVisible } from './uiState'
@@ -388,7 +387,6 @@ export function Sidebar() {
           </button>
         </div>
       </div>
-      <TrashDialog />
     </nav>
   )
 }

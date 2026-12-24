@@ -169,8 +169,8 @@ function LabelEditor({ style }: { style: { left: string; top: string } }) {
       }}
       onKeyDown={(e) => {
         e.stopPropagation()
-        if (e.key === 'Enter') { e.preventDefault(); app.commitLabelEditing() }
-        else if (e.key === 'Escape') { e.preventDefault(); app.labelEditing.value = null }
+        if (e.isComposing || e.keyCode === 229) return
+        if (e.key === 'Enter' || e.key === 'Escape') { e.preventDefault(); app.commitLabelEditing() }
       }}
       onBlur={() => app.commitLabelEditing()}
       onPaste={(e) => e.stopPropagation()}

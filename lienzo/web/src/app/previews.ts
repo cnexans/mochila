@@ -142,10 +142,10 @@ async function previewOne(app: AppModel, id: string, batchId: string | null, ove
     // Joins the batch that created the card, so undoing the card also undoes its preview.
     if (batchId) {
       app.store.write('user', null, batchId, (w) => core.editItem(w, id, patch))
-    } else {
-      app.store.write('user', 'Vista previa de enlace', (w) => core.editItem(w, id, patch))
+      return 'updated'
     }
-    return 'updated'
+    // A refresh is a command of its own: one undo step.
+    return app.perform('Actualizar vista previa', (w) => core.editItem(w, id, patch)) ? 'updated' : 'unavailable'
   } catch (e) {
     console.warn('link preview not written', e)
     return 'unavailable'
@@ -182,6 +182,18 @@ export function refreshMessage(outcomes: PreviewOutcome[]): { text: string; styl
   return outcomes.includes('updated')
     ? { text: 'Vista previa actualizada', style: 'info' }
     : { text: 'La vista previa ya estaba al día', style: 'info' }
+}
+
+const RESUME_WINDOW_S = 15 * 60
+
+/** Previews cut short by a reload: link and video cards created moments ago that still have no preview. */
+export function resumePreviews(app: AppModel): void {
+  const now = Date.now() / 1000
+  const ids = app.store.allItems().filter((i) =>
+    (i.kind === 'link' || i.kind === 'video') && now - i.createdAt < RESUME_WINDOW_S && i.version <= 1 &&
+    !i.content.title && !i.content.summary && !i.content.imageAssetId && !i.content.siteName).map((i) => i.id)
+  if (ids.length === 0) return
+  void runPreviews(app, ids, null, false)
 }
 
 export function installPreviews(app: AppModel): void {

@@ -30,6 +30,15 @@ describe('note markdown', () => {
     expect(bare).toMatchObject({ href: 'https://example.org' })
   })
 
+  it('stays fast on hostile notes', () => {
+    const started = performance.now()
+    parseInline('*a '.repeat(40000))
+    parseInline('['.repeat(19000))
+    parseInline('_x'.repeat(9000))
+    for (const block of parseMarkdown(('*a '.repeat(3000) + '\n').repeat(40))) parseInline(block.text)
+    expect(performance.now() - started).toBeLessThan(2000)
+  })
+
   it('finds the wiki query before the caret', () => {
     expect(wikiQueryAt('ver [[Pla', 9)).toEqual({ start: 4, query: 'Pla' })
     expect(wikiQueryAt('ver [[Plan]] y', 14)).toBeNull()
