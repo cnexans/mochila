@@ -259,7 +259,7 @@ public struct LienzoSyncApplier {
         for r in d.connections {
             connections.append(Connection(id: try allocate(.connection, r.id), boardId: boardLocal, fromId: try allocate(.item, r.fromId),
                                           toId: try allocate(.item, r.toId), label: r.label, color: r.color, style: r.style,
-                                          createdAt: Date(timeIntervalSince1970: r.createdAt)))
+                                          shape: r.shape, points: r.points, createdAt: Date(timeIntervalSince1970: r.createdAt)))
         }
         return SyncedBoard(board: board, items: items, connections: connections)
     }

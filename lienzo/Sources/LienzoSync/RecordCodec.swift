@@ -19,6 +19,8 @@ public enum LienzoSyncCodec {
     public static let rootKeys = ["createdAt", "id", "parentId", "title"]
     public static let itemKeys = ["color", "content", "createdAt", "h", "id", "parentItemId", "sortIndex", "w", "x", "y", "z"]
     public static let connectionKeys = ["color", "createdAt", "fromId", "id", "label", "style", "toId"]
+    /// Present only when the connection has them: a connection without a shape encodes as it did before shapes existed.
+    public static let optionalConnectionKeys = ["points", "shape"]
     /// Content fields by name; all strings except `titleEdited` (bool).
     public static let contentKeys = ["assetId", "channel", "contentType", "iconAssetId", "imageAssetId", "imageURL", "linkedBoardId",
                                      "linkedItemId", "siteName", "summary", "text", "title", "titleEdited", "url", "videoId"]
@@ -76,7 +78,7 @@ public enum LienzoSyncCodec {
     }
 
     public static func connectionPayload(id: WireUUID, connection c: Connection, from: WireUUID, to: WireUUID) -> Data {
-        encode(obj([
+        var members: [(String, SyncJSON)] = [
             ("color", str(c.color?.rawValue)),
             ("createdAt", .string(hex(c.createdAt.timeIntervalSince1970))),
             ("fromId", .string(from.string)),
@@ -84,7 +86,12 @@ public enum LienzoSyncCodec {
             ("label", str(c.label)),
             ("style", str(c.style?.rawValue)),
             ("toId", .string(to.string)),
-        ]))
+        ]
+        if let shape = c.shape { members.append(("shape", .string(shape.rawValue))) }
+        if let points = c.points, !points.isEmpty {
+            members.append(("points", .array(points.flatMap { [.string(hex($0.x)), .string(hex($0.y))] })))
+        }
+        return encode(obj(members))
     }
 
     /// Rewrites `lienzo://b/<board>[#<item>]` links with `map` (unknown IDs are left unchanged). IDs are runs of
@@ -155,6 +162,8 @@ public enum LienzoSyncCodec {
         public var label: String?
         public var color: ItemColor?
         public var style: ConnectionStyle?
+        public var shape: ConnectionShape?
+        public var points: [ConnectionPoint]?
         public var createdAt: Double
     }
 
@@ -198,6 +207,16 @@ public enum LienzoSyncCodec {
             guard let c = ItemColor(rawValue: s) else { throw fail(k) }
             return c
         }
+        /// Bend points as x, y, x, y… reals; nil when absent, never empty.
+        func points(_ k: String) throws -> [ConnectionPoint]? {
+            guard let value = m[k] else { return nil }
+            guard case .array(let a) = value, !a.isEmpty, a.count % 2 == 0, a.count <= 2 * ConnectionPoint.maxCount else { throw fail(k) }
+            let reals = try a.map { v -> Double in
+                guard case .string(let s) = v, let d = Self.real(s), abs(d) <= Geometry.maxCoordinate else { throw fail(k) }
+                return d
+            }
+            return stride(from: 0, to: reals.count, by: 2).map { ConnectionPoint(x: reals[$0], y: reals[$0 + 1]) }
+        }
         if let s = SyncStructuralType.fromSyncTypeID(type) {
             switch s {
             case .root:
@@ -205,15 +224,20 @@ public enum LienzoSyncCodec {
                 return .root(Root(id: try uuid("id"), title: try string("title"), parentId: try optUUID("parentId"),
                                   createdAt: try real("createdAt")))
             case .connection:
-                try keys(connectionKeys)
+                try keys(connectionKeys + optionalConnectionKeys.filter { m[$0] != nil })
                 var style: ConnectionStyle?
                 if let raw = try optString("style") {
                     guard let st = ConnectionStyle(rawValue: raw) else { throw fail("style") }
                     style = st
                 }
+                var shape: ConnectionShape?
+                if m["shape"] != nil {
+                    guard let sh = ConnectionShape(rawValue: try string("shape")) else { throw fail("shape") }
+                    shape = sh
+                }
                 return .connection(ConnectionRecord(id: try uuid("id"), fromId: try uuid("fromId"), toId: try uuid("toId"),
                                                     label: try optString("label"), color: try color("color"), style: style,
-                                                    createdAt: try real("createdAt")))
+                                                    shape: shape, points: try points("points"), createdAt: try real("createdAt")))
             }
         }
         guard let kind = ItemKind.fromSyncTypeID(type) else { throw SyncAdapterError(.unsupportedType, path + ".type") }

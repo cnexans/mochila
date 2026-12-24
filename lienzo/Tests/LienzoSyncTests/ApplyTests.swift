@@ -164,6 +164,47 @@ final class ApplyTests: LienzoSyncTestCase {
         return #"{"color":null,"content":{"text":"hola"},"createdAt":"41da4cf0d0100000","h":null,"id":"\#(id.string)","parentItemId":\#(p),"sortIndex":"0000000000000000","w":"406b800000000000",\#(xy),"z":1}"#
     }
 
+    /// Twin of bentConnectionsTravelAndMalformedShapesAreRejected (WIRE.md: `shape` and `points` only when set).
+    func testBentConnectionsTravelAndMalformedShapesAreRejected() throws {
+        let (doc, child, visible) = try seededFixture()
+        let scope = SyncVisibility(documents: visible)
+        let plain = try XCTUnwrap(try adapter.export(doc: doc, rev: rev, parents: [], author: author, visibility: scope)
+            .manifest.records.first { $0.type == "lienzo.connection.v1" })
+        let local = try XCTUnwrap(try adapter.ids.local(.connection, plain.id))
+        XCTAssertFalse(String(decoding: try adapter.readObject(plain.hash, offset: 0, length: plain.bytes), as: UTF8.self).contains("shape"))
+        let points = [ConnectionPoint(x: 10.5, y: -20), ConnectionPoint(x: 0, y: 40)]
+        try store.write(actor: Actor.user) { _ = try $0.updateConnection(local, ConnectionPatch(shape: .some(.curved), points: .some(points))) }
+        let b = try Replica()
+        XCTAssertEqual(try b.apply(try adapter.export(doc: child, rev: rev, parents: [], author: author, visibility: scope), from: adapter), .applied)
+        let main = try adapter.export(doc: doc, rev: rev, parents: [], author: author, visibility: scope)
+        XCTAssertEqual(try b.apply(main, from: adapter), .applied)
+        let received = try XCTUnwrap(try b.store.connection(try XCTUnwrap(try b.adapter.ids.local(.connection, plain.id))))
+        XCTAssertEqual(received.shape, .curved)
+        XCTAssertEqual(received.points, points)
+        XCTAssertEqual(try b.export(doc, rev: rev, author: author, visible: visible).digest, main.digest)
+
+        let u = ids(4)
+        let one = "\"3ff0000000000000\""
+        func payload(points: String = "", shape: String = "") -> String {
+            #"{"color":null,"createdAt":"41da4cf0d0100000","fromId":"\#(u[1].string)","id":"\#(u[2].string)","label":null,\#(points)\#(shape)"style":null,"toId":"\#(u[3].string)"}"#
+        }
+        func decode(_ json: String) throws -> LienzoSyncCodec.ConnectionRecord? {
+            guard case .connection(let c) = try LienzoSyncCodec.decode(Data(json.utf8), type: "lienzo.connection.v1", path: "r") else { return nil }
+            return c
+        }
+        XCTAssertEqual(try decode(payload(points: "\"points\":[\(one),\(one)],"))?.points, [ConnectionPoint(x: 1, y: 1)])
+        XCTAssertEqual(try decode(payload(shape: "\"shape\":\"elbow\","))?.shape, .elbow)
+        let tooMany = Array(repeating: one, count: 66).joined(separator: ",")
+        let bad = [
+            payload(points: "\"points\":[],"), payload(points: "\"points\":[\(one)],"), payload(points: "\"points\":null,"),
+            payload(points: "\"points\":[1,2],"), payload(points: "\"points\":[\(tooMany)],"),
+            payload(points: "\"points\":[\"7fe0000000000000\",\(one)],"), payload(shape: "\"shape\":null,"), payload(shape: "\"shape\":\"wavy\","),
+        ]
+        for json in bad {
+            XCTAssertThrowsError(try decode(json), json) { XCTAssertEqual(($0 as? SyncAdapterError)?.code, .invalidObject) }
+        }
+    }
+
     func testInvalidConnectionEndpointOrColumnParentPublishesNothing() throws {
         let u = ids(4)
         let doc = u[0]
