@@ -18,7 +18,7 @@ struct LibraryScreen: View {
                     // Dismissing a ficha can restore focus after the reader has taken over.
                     .disabled(!app.libraryShown)
                 if !model.allBooks.isEmpty {
-                    if model.trimmedQuery.isEmpty, model.viewMode != .topics, !model.continueReading.isEmpty {
+                    if model.trimmedQuery.isEmpty, model.viewMode != .topics, model.viewMode != .shelf, !model.continueReading.isEmpty {
                         ContinueReadingRow(model: model)
                     }
                     ChipsRow(model: model, width: geo.size.width)
@@ -28,6 +28,7 @@ struct LibraryScreen: View {
             }
         }
         .background(Theme.ground)
+        .overlay { ShelfCardOverlay(model: model) }
         .overlay(alignment: .bottom) {
             if let b = model.banner {
                 BannerView(text: b.text, actionTitle: b.actionTitle, action: { model.performBannerAction() },
@@ -85,6 +86,8 @@ struct LibraryScreen: View {
             TopicGallery(model: model, type: type, width: width)
         } else if model.books.isEmpty {
             NoMatchesView(model: model)
+        } else if model.viewMode == .shelf {
+            ShelfView(model: model)
         } else if model.viewMode == .focus {
             FocusCarousel(model: model)
         } else {
@@ -168,9 +171,11 @@ struct LibraryHeader: View {
             SearchField(text: model.viewMode == .topics ? $model.galleryQuery : $model.query,
                         focused: searchFocused, compact: !full, wide: width >= 1000, topics: model.viewMode == .topics)
             IconButton(systemName: model.viewMode == .focus ? "rectangle.stack" :
-                        model.viewMode == .grid ? "square.grid.2x2" : "square.grid.3x3",
+                        model.viewMode == .grid ? "square.grid.2x2" :
+                        model.viewMode == .topics ? "square.grid.3x3" : "books.vertical",
                        label: model.viewMode == .focus ? "Ver en cuadrícula" :
-                        model.viewMode == .grid ? "Ver categorías" : "Ver en Focus",
+                        model.viewMode == .grid ? "Ver categorías" :
+                        model.viewMode == .topics ? "Ver en estante" : "Ver en Focus",
                        size: Adaptive.minHit) { model.cycleView() }
             .accessibilityIdentifier(AXID.viewToggle)
             if full {

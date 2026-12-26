@@ -266,7 +266,28 @@ struct PadKeyboard: ViewModifier {
         }
         guard press.phase != .up else { return .ignored }
         let lib = app.libraryModel
-        guard lib.viewMode == .focus, lib.query.isEmpty, lib.ficha == nil else { return .ignored }
+        guard lib.query.isEmpty, lib.ficha == nil else { return .ignored }
+        if lib.viewMode == .shelf {
+            // Estante: the arrows walk the shelf, Space opens or closes the selected book's card, Escape closes it.
+            switch press.key {
+            case .leftArrow: lib.shelfMove(dx: -1); return .handled
+            case .rightArrow: lib.shelfMove(dx: 1); return .handled
+            case .upArrow: lib.shelfMove(dy: -1); return .handled
+            case .downArrow: lib.shelfMove(dy: 1); return .handled
+            case .space:
+                if lib.shelfCard != nil { lib.shelfCard = nil } else if let b = lib.focusedBook { lib.openShelfCard(b.id) }
+                return .handled
+            case .escape:
+                guard lib.shelfCard != nil else { return .ignored }
+                lib.shelfCard = nil
+                return .handled
+            case .return:
+                if let b = lib.focusedBook { app.openReader(b.id) }
+                return .handled
+            default: return .ignored
+            }
+        }
+        guard lib.viewMode == .focus else { return .ignored }
         switch press.key {
         case .leftArrow: FocusCarousel.step(lib, by: -1); return .handled
         case .rightArrow: FocusCarousel.step(lib, by: 1); return .handled

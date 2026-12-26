@@ -91,6 +91,21 @@ final class LibraryUITests: LecturasUITestCase {
         XCTAssertTrue(element(AXID.readerBack).waitForExistence(timeout: uiTimeout))
     }
 
+    /// Estante: a click opens the book's card over the shelf, Escape closes it, Enter resumes reading.
+    func testShelfCardOpensAndEnterResumesReading() throws {
+        let book = try shared.addPDF("En el estante", pages: 3, index: false)
+        launch()
+        app.typeKey("4", modifierFlags: [.command, .option])
+        XCTAssertTrue(element(AXID.shelfItem(book.id)).waitForExistence(timeout: uiTimeout))
+        XCTAssertEqual(element(AXID.viewToggle).label, "Ver en Focus")
+        click(AXID.shelfItem(book.id))
+        XCTAssertTrue(element(AXID.shelfCardRead).waitForExistence(timeout: uiTimeout))
+        app.typeKey(.escape, modifierFlags: [])
+        XCTAssertFalse(element(AXID.shelfCardRead).waitForExistence(timeout: 1))
+        app.typeKey(.return, modifierFlags: [])
+        XCTAssertTrue(element(AXID.readerBack).waitForExistence(timeout: uiTimeout))
+    }
+
     func testFichaHidesTagsWithoutChangingStoredMetadata() throws {
         let tagged = try shared.addPDF("Con etiqueta", pages: 3, index: false, tags: ["Juegos de rol"])
         let plain = try shared.addPDF("Sin etiqueta", pages: 3, index: false)

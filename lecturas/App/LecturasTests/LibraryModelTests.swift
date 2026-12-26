@@ -307,6 +307,108 @@ final class LibraryModelTests: XCTestCase {
         XCTAssertEqual(m.continueReading.map(\.id), [a.id])
         XCTAssertEqual(m.continueReading.first?.progress?.page, 7)
     }
+
+    // MARK: Estante (docs/SPEC.md «Library UI» Estante)
+
+    func test_shelfSectionsPutReadingFirstThenOneSectionPerType() throws {
+        let reading = try t.addPDF("a.pdf", title: "En curso", author: "Ana Paz", pages: 30, index: false)
+        let book = try t.addPDF("b.pdf", title: "Manual", author: "Leo Sosa", pages: 40, index: false)
+        let paper = try t.addPDF("c.pdf", title: "Artículo", author: "Eva Luna", pages: 12, index: false)
+        _ = try t.library.edit(paper.id, BookEdit(category: "papers"))
+        let r = try t.open(reading, at: .pdf(page: 7, y: nil))
+        r.saveProgressNow()
+        t.app.closeReader()
+        let m = t.app.libraryModel
+        m.reload()
+        let sections = m.shelfSections
+        XCTAssertEqual(sections.map(\.title), ["Leyendo", "Libros", "Papers"])
+        XCTAssertEqual(sections.map(\.featured), [true, false, false])
+        // A book being read stands on «Leyendo» only.
+        XCTAssertEqual(sections.map { $0.books.map(\.id) }, [[reading.id], [book.id], [paper.id]])
+
+        let rows = m.shelfRows(width: 900)
+        XCTAssertEqual(rows.map(\.label), ["LEYENDO · 1", "LIBROS · 1", "PAPERS · 1"])
+        XCTAssertEqual(rows.flatMap { $0.entries.map(\.id) }, [reading.id, book.id, paper.id])
+        XCTAssertEqual(m.shelfOrder, [[reading.id], [book.id], [paper.id]])
+
+        // The filters apply to every section, «Leyendo» included.
+        m.toggle(try XCTUnwrap(m.categoryChips.first { $0.name == "Papers" }))
+        XCTAssertEqual(m.shelfSections.map(\.title), ["Papers"])
+        XCTAssertEqual(m.shelfRows(width: 900).flatMap { $0.entries.map(\.id) }, [paper.id])
+    }
+
+    func test_shelfViewIsRememberedAndRestoredAfterTheGallery() throws {
+        _ = try t.addPDF("a.pdf", title: "Uno", author: "A", pages: 3, index: false)
+        let m = t.app.libraryModel
+        m.reload()
+        m.setViewMode(.shelf)
+        XCTAssertEqual(UserDefaults.standard.string(forKey: "library.viewMode"), "shelf")
+        m.openGallery()
+        XCTAssertEqual(m.viewMode, .topics)
+        XCTAssertEqual(UserDefaults.standard.string(forKey: "library.viewMode"), "shelf")
+        let type = try XCTUnwrap(m.galleryType)
+        m.showTopics(["Sin categoría"], in: type)
+        XCTAssertEqual(m.viewMode, .shelf)
+        let reopened = try AppModel(library: t.library, services: t.services, launcher: t.launcher).libraryModel
+        XCTAssertEqual(reopened.viewMode, .shelf)
+        reopened.stopWatching()
+    }
+
+    func test_shelfNeighbourWalksReadingOrderAndRows() {
+        let rows = [["a", "b", "c"], [], ["d"], ["e", "f"]]
+        typealias M = LibraryModel
+        XCTAssertEqual(M.shelfNeighbour(rows: rows, from: nil, dx: 1, dy: 0), "a")
+        XCTAssertEqual(M.shelfNeighbour(rows: rows, from: "zz", dx: 0, dy: 1), "a")
+        XCTAssertEqual(M.shelfNeighbour(rows: rows, from: "c", dx: 1, dy: 0), "d")
+        XCTAssertEqual(M.shelfNeighbour(rows: rows, from: "d", dx: -1, dy: 0), "c")
+        XCTAssertEqual(M.shelfNeighbour(rows: rows, from: "a", dx: -1, dy: 0), "a")
+        XCTAssertEqual(M.shelfNeighbour(rows: rows, from: "f", dx: 1, dy: 0), "f")
+        XCTAssertEqual(M.shelfNeighbour(rows: rows, from: "c", dx: 0, dy: 1), "d")
+        XCTAssertEqual(M.shelfNeighbour(rows: rows, from: "d", dx: 0, dy: 1), "e")
+        XCTAssertEqual(M.shelfNeighbour(rows: rows, from: "f", dx: 0, dy: -1), "d")
+        XCTAssertEqual(M.shelfNeighbour(rows: rows, from: "b", dx: 0, dy: -1), "b")
+        XCTAssertNil(M.shelfNeighbour(rows: [[]], from: "a", dx: 1, dy: 0))
+    }
+
+    func test_shelfCardFollowsTheSelectionAndClosesWithItsBook() throws {
+        let a = try t.addPDF("a.pdf", title: "Alfa", author: "A", pages: 3, index: false)
+        let b = try t.addPDF("b.pdf", title: "Beta", author: "B", pages: 3, index: false)
+        let m = t.app.libraryModel
+        m.reload()
+        m.setViewMode(.shelf)
+        let order = m.shelfRows(width: 900).flatMap { $0.entries.map(\.id) }
+        XCTAssertEqual(Set(order), [a.id, b.id])
+        m.openShelfCard(order[0])
+        XCTAssertEqual(m.shelfCard, order[0])
+        XCTAssertEqual(m.focusedBook?.id, order[0])
+        m.shelfMove(dx: 1)
+        XCTAssertEqual(m.shelfCard, order[1])
+        m.shelfMove(dx: 1)
+        XCTAssertEqual(m.shelfCard, order[1])
+        // Deleting the book closes its card; leaving the shelf closes any card.
+        m.delete([order[1]])
+        XCTAssertNil(m.shelfCard)
+        m.openShelfCard(order[0])
+        m.setViewMode(.grid)
+        XCTAssertNil(m.shelfCard)
+        // Without a card the arrows only move the selection.
+        m.setViewMode(.shelf)
+        _ = m.shelfRows(width: 900)
+        m.shelfMove(dx: -1)
+        XCTAssertNil(m.shelfCard)
+        XCTAssertEqual(m.focusedBook?.id, order[0])
+        // Opening the reader closes the card.
+        m.openShelfCard(order[0])
+        _ = try t.open(try XCTUnwrap(m.book(order[0])))
+        XCTAssertNil(m.shelfCard)
+        t.app.closeReader()
+    }
+
+    func test_shelfSpineShowsTheFirstAuthorsSurname() {
+        XCTAssertEqual(ShelfBookView.surname("Gabriel García Márquez"), "Márquez")
+        XCTAssertEqual(ShelfBookView.surname("Ana Paz; Leo Sosa"), "Paz")
+        XCTAssertEqual(ShelfBookView.surname(""), "")
+    }
 }
 
 extension LibraryModelTests {
@@ -425,6 +527,8 @@ extension LibraryModelTests {
         m.cycleView()
         XCTAssertEqual(m.viewMode, .topics)
         XCTAssertEqual(m.galleryGroups(for: try XCTUnwrap(m.galleryType))["Redes"]?.count, 2)
+        m.cycleView()
+        XCTAssertEqual(m.viewMode, .shelf)
         m.cycleView()
         XCTAssertEqual(m.viewMode, .focus)
         XCTAssertEqual(m.galleryGroups(for: papers)["Redes"]?.map(\.id), [paper.id])
