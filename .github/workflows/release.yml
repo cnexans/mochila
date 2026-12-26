@@ -1,0 +1,162 @@
+# Release builds. Publishing a GitHub release tagged `<app>-v<version>` (lecturas, libreta or lienzo) from a commit of
+# main builds that app and attaches the results to the release:
+#
+#   <App>-<version>-android.apk        the Android app (signed when the keystore secrets are set, see below)
+#   <App>-<version>-macos.zip          the Mac app, Release configuration
+#   <app>-<version>-macos-arm64.tar.gz the CLI
+#   SHA256SUMS-android.txt, SHA256SUMS-macos.txt
+#
+# «Run workflow» with a tag rebuilds an existing release (its files are replaced).
+#
+# Signing:
+# - Android: with the secrets ANDROID_KEYSTORE_BASE64 (the keystore, base64), ANDROID_KEYSTORE_PASSWORD,
+#   ANDROID_KEY_ALIAS and ANDROID_KEY_PASSWORD the APK is signed with that key. Without them the APK is attached
+#   unsigned, named `…-android-unsigned.apk`: it has to be signed before a device accepts it.
+# - Mac: the app is signed ad hoc (the projects' setting), not with a Developer ID, and is not notarized: macOS asks
+#   for confirmation the first time it is opened. The iPad apps are not built here (they need a provisioning profile).
+name: Release build
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to build, <app>-v<version> (for example lecturas-v0.1.0)"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.event.release.tag_name || inputs.tag }}
+  cancel-in-progress: false
+
+env:
+  TAG: ${{ github.event.release.tag_name || inputs.tag }}
+
+jobs:
+  resolve:
+    name: Check the tag
+    runs-on: ubuntu-24.04
+    outputs:
+      app: ${{ steps.info.outputs.app }}
+      name: ${{ steps.info.outputs.name }}
+      version: ${{ steps.info.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: refs/tags/${{ env.TAG }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: The release is cut from main
+        run: |
+          git fetch --quiet origin main
+          if ! git merge-base --is-ancestor HEAD FETCH_HEAD; then
+            echo "::error::$TAG is not a commit of main; release builds only run for releases of main."
+            exit 1
+          fi
+      - name: The tag matches the versions in the repository
+        id: info
+        run: scripts/release-info.sh "$TAG"
+      - name: The release exists
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json tagName,isDraft
+
+  android:
+    name: Android APK
+    needs: resolve
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: write
+    env:
+      APP: ${{ needs.resolve.outputs.app }}
+      NAME: ${{ needs.resolve.outputs.name }}
+      VERSION: ${{ needs.resolve.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: refs/tags/${{ env.TAG }}
+          persist-credentials: false
+      - name: Build the release APK
+        working-directory: ${{ env.APP }}/android
+        run: |
+          export JAVA_HOME="$JAVA_HOME_17_X64"
+          ./gradlew --console=plain --no-daemon :app:assembleRelease
+      - name: Sign the APK
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          mkdir -p dist
+          built="$(find "$APP/android/app/build/outputs/apk/release" -name '*.apk' | head -1)"
+          test -n "$built"
+          tools="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)"
+          if [ -z "$KEYSTORE_BASE64" ]; then
+            echo "::warning::No signing keystore is configured (secret ANDROID_KEYSTORE_BASE64): the APK is attached unsigned."
+            cp "$built" "dist/$NAME-$VERSION-android-unsigned.apk"
+            exit 0
+          fi
+          keystore="$RUNNER_TEMP/release.keystore"
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$keystore"
+          "$tools/zipalign" -f -p 4 "$built" "$RUNNER_TEMP/aligned.apk"
+          "$tools/apksigner" sign --ks "$keystore" --ks-pass env:KEYSTORE_PASSWORD --ks-key-alias "$KEY_ALIAS" \
+            --key-pass env:KEY_PASSWORD --out "dist/$NAME-$VERSION-android.apk" "$RUNNER_TEMP/aligned.apk"
+          rm -f "$keystore"
+          "$tools/apksigner" verify --print-certs "dist/$NAME-$VERSION-android.apk"
+      - name: Attach to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          (cd dist && sha256sum -- *.apk > SHA256SUMS-android.txt && cat SHA256SUMS-android.txt)
+          gh release upload "$TAG" dist/* --clobber --repo "$GITHUB_REPOSITORY"
+
+  macos:
+    name: Mac app and CLI
+    needs: resolve
+    runs-on: macos-26
+    timeout-minutes: 60
+    permissions:
+      contents: write
+    env:
+      APP: ${{ needs.resolve.outputs.app }}
+      NAME: ${{ needs.resolve.outputs.name }}
+      VERSION: ${{ needs.resolve.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: refs/tags/${{ env.TAG }}
+          persist-credentials: false
+      - name: Install XcodeGen
+        run: brew install xcodegen
+      - name: Build the CLI
+        working-directory: ${{ env.APP }}
+        run: |
+          swift build -c release --product "$APP"
+          mkdir -p "$GITHUB_WORKSPACE/dist"
+          tar -czf "$GITHUB_WORKSPACE/dist/$APP-$VERSION-macos-arm64.tar.gz" -C "$(swift build -c release --show-bin-path)" "$APP"
+      - name: Build the app
+        working-directory: ${{ env.APP }}
+        run: |
+          (cd App && xcodegen generate --quiet)
+          xcodebuild -project "App/$NAME.xcodeproj" -scheme "$NAME" -configuration Release \
+            -derivedDataPath App/.build -destination 'platform=macOS' build
+          built="App/.build/Build/Products/Release/$NAME.app"
+          codesign --verify --deep --strict "$built"
+          got="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$built/Contents/Info.plist")"
+          if [ "$got" != "$VERSION" ]; then
+            echo "::error::$NAME.app says version $got, the release is $VERSION."
+            exit 1
+          fi
+          ditto -c -k --keepParent "$built" "$GITHUB_WORKSPACE/dist/$NAME-$VERSION-macos.zip"
+      - name: Attach to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          (cd dist && shasum -a 256 -- *.zip *.tar.gz > SHA256SUMS-macos.txt && cat SHA256SUMS-macos.txt)
+          gh release upload "$TAG" dist/* --clobber --repo "$GITHUB_REPOSITORY"
