@@ -59,4 +59,5 @@ Functions in `pure/`: `textkey.lower`, `textkey.coverTitleKey`, `textkey.fileNam
 `isbn.find`, `isbn.forEdit`, `metadata.language`, `metadata.yearIn`, `length.bucket`, `cover.colorIndex`,
 `cover.looksLikeCover`, `tint.background`, `format.number`, `format.batchHeader` (with `rejected`, CR2), `search.ftsQuery`
 (quoted phrases, RC4), `locator.parse`, and from round 3 `metadata.pdfAuthor` (Info vs XMP authors, RC1),
-`metadata.authorClean` and `epub.authorNames` (RC9, RC11). Files are written one case per line (canonical JSON) so diffs stay readable.
+`metadata.authorClean` and `epub.authorNames` (RC9, RC11), and for the Estante view `shelf.spine` (a book's generated
+spine) and `shelf.rows` (a shelf section arranged in rows; `metrics` forces `regular` or `compact`, else by width). Files are written one case per line (canonical JSON) so diffs stay readable.

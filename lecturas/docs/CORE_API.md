@@ -46,6 +46,10 @@ Errors are `LibretaError` (codes `not_found`, `invalid`, `io`, `database`, `conf
 
 ## Text and search (`Search/`)
 
+- Estante: `ShelfLayout.spine(title:pageCount:coverColor:scale:)` (thickness, height, band, background, ink,
+  `showsAuthor`), `ShelfLayout.Metrics` (`.regular`, `.compact`, `.forWidth`, `padding`, `faceHeight`, `rowHeight`) and
+  `ShelfLayout.rows(_:width:metrics:featured:)` → rows of `Item` (`placement` standing / leaning / stacked / faceOut,
+  `x`, `y`, `width`, `height`, colors), each with `.json`; `background(_:)`, `ink(on:)`, `leanDegrees`
 - `Indexer(library:owner:)`: `releaseStaleClaims()`, `claim(_:)`, `claimNext()`, `index(_:progress:isCancelled:)`,
   `runAll(progress:isCancelled:)`, `requeue(_:)`. Claims per D9; 25 units per transaction; `none` when ≥ 90 % of the
   units have < 20 letters (such books are never text hits of `Search.run`, CR1).
