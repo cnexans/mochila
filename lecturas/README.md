@@ -22,11 +22,11 @@ Libreta) y una primera revisión corregida.
   notas, los paquetes `.libreta`, el PDF con anotaciones (idéntico byte a byte al de Swift) y la revisión de la
   biblioteca. Lo que hace cada plataforma a su manera (dibujar páginas, el PDF de las notas) está en
   `docs/ANDROID_NOTES.md`.
-- `android/app` — la app de Android (Compose, Android 14 o más nuevo, sin permiso de internet): carrusel Focus y
-  cuadrícula, búsqueda, ficha, carga de archivos, lector de PDF y EPUB con Mano, Resaltar, Marcador y Nota (S Pen),
+- `android/app` — la app de Android (Compose, Android 14 o más nuevo, sin permiso de internet): carrusel Focus,
+  cuadrícula y estante, búsqueda, ficha, carga de archivos, lector de PDF y EPUB con Mano, Resaltar, Marcador y Nota (S Pen),
   hojas de notas y envío a Libreta.
 - `App/` — las apps de Mac (`Lecturas`) y de iPad (`LecturasPad`), SwiftUI con el código compartido en `App/Shared`:
-  carrusel Focus y cuadrícula (etiquetas por cantidad de libros, con filtro), búsqueda que abre la página del
+  carrusel Focus, cuadrícula y estante (etiquetas por cantidad de libros, con filtro), búsqueda que abre la página del
   resultado, ficha, lector de PDF (zoom nítido por regiones, centrado en el puntero) y de EPUB (se abre en segundo
   plano), índice con miniaturas de páginas cuando el libro no trae uno, resaltado, marcador libre también en EPUB,
   notas adhesivas y marcadores, y las hojas de notas (panel o calco) con bolígrafo, lápiz, resaltador, goma, lazo

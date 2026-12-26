@@ -222,7 +222,7 @@ private fun ShelfBook(entry: Shelf.Entry, featured: Boolean, onCard: (Book) -> U
 }
 
 /**
- * The card of the book chosen on the shelf, a sheet along the bottom edge: the cover, title, author, «Libros · Leído
+ * The card of the book chosen on the shelf, a sheet along the bottom edge: the cover, title, author, «Libro · Leído
  * 32 %», the progress bar with «p. 132 de 412 · hace 2 h», and «Seguir en p. 132», «Ficha» and «⋯» (Eliminar…). Back,
  * a swipe down or a tap outside closes it.
  */

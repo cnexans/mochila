@@ -259,7 +259,8 @@ struct ShelfCardOverlay: View {
     @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
     /// On the Mac the card ignores clicks for the length of a double click after it opens: the second click of a
     /// double click lands on the dimmed background and resumes reading instead (the card may cover the book).
-    @State private var armed = false
+    @State private var armed = true
+    @State private var armGeneration = 0
 
     private var reduceMotion: Bool { systemReduceMotion || AppEnvironment.forcedReduceMotion }
     private var book: Book? {
@@ -275,7 +276,7 @@ struct ShelfCardOverlay: View {
                     Color.black.opacity(0.55)
                         .ignoresSafeArea()
                         .onTapGesture { armed ? close() : read(book) }
-                        .accessibilityLabel("Cerrar la tarjeta")
+                        .accessibilityLabel(armed ? "Cerrar la tarjeta" : "Leer")
                         .accessibilityAddTraits(.isButton)
                         .transition(.opacity)
                     ShelfCard(book: book, location: model.library.location, compact: compact,
@@ -283,22 +284,27 @@ struct ShelfCardOverlay: View {
                         .frame(maxWidth: compact ? .infinity : 620)
                         .padding(compact ? 0 : 24)
                         .allowsHitTesting(armed)
-                        .transition(reduceMotion ? .opacity : .scale(scale: 0.96).combined(with: .opacity))
+                        .transition(reduceMotion ? AnyTransition.opacity : AnyTransition.scale(scale: 0.96).combined(with: .opacity))
                         .id(book.id)
-                        .onAppear(perform: arm)
                 }
             }
             .frame(width: geo.size.width, height: geo.size.height, alignment: compact ? .bottom : .center)
         }
         .animation(.easeOut(duration: 0.18), value: model.shelfCard)
+        // Only a card that opens is disarmed; moving it with the arrows keeps it armed.
+        .onChange(of: model.shelfCard) { old, new in
+            if old == nil, new != nil { arm() }
+        }
     }
 
     private func arm() {
         #if os(macOS)
         armed = false
-        DispatchQueue.main.asyncAfter(deadline: .now() + NSEvent.doubleClickInterval) { armed = true }
-        #else
-        armed = true
+        armGeneration += 1
+        let generation = armGeneration
+        DispatchQueue.main.asyncAfter(deadline: .now() + NSEvent.doubleClickInterval) {
+            if generation == armGeneration { armed = true }
+        }
         #endif
     }
 
@@ -441,7 +447,7 @@ struct ShelfCard: View {
                     .overlay(Circle().strokeBorder(Theme.chipBorder, lineWidth: 1))
                     .contentShape(Circle())
             }
-            .buttonStyle(.plain)
+            .menuStyle(.borderlessButton)
             .menuIndicator(.hidden)
             .fixedSize()
             .accessibilityLabel("Más acciones")

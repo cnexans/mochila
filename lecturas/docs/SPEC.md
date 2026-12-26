@@ -508,8 +508,8 @@ Per mockups Main, Search, Android. Header (56 pt bar): logo + «Lecturas» + «n
     has four or more. Every book appears exactly once. Face-out covers draw the book's cover (its image or the generated
     one); in «Leyendo» with a 4 pt progress bar along the foot.
   - **Card**: a tap or click on a book (Space on Mac) opens its card over the dimmed shelf (iPad and Mac: centred,
-    620 pt wide at most; Android and windows under 600 pt: a bottom sheet): the cover, title, author, «Libros · Leído
-    32 %», the progress bar with «p. 132 de 412 · hace 2 h», and the buttons «Seguir en p. 132» (the Focus button's
+    620 pt wide at most; Android and windows under 600 pt: a bottom sheet): the cover, title, author, «Libro · Leído
+    32 %» (the type as the ficha names it), the progress bar with «p. 132 de 412 · hace 2 h», and the buttons «Seguir en p. 132» (the Focus button's
     texts), «Ficha» and «⋯» (Eliminar…). Escape, the ✕, Back on Android or a tap outside closes it. Enter or a double
     click on a book resumes reading without the card; ⌘I opens the ficha; ←/→ move the selection along the shelf in
     reading order and ↑/↓ by row (with the card open, the card follows). A long press or a right click on Mac and

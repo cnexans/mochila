@@ -101,7 +101,7 @@ final class LibraryUITests: LecturasUITestCase {
         click(AXID.shelfItem(book.id))
         XCTAssertTrue(element(AXID.shelfCardRead).waitForExistence(timeout: uiTimeout))
         app.typeKey(.escape, modifierFlags: [])
-        XCTAssertFalse(element(AXID.shelfCardRead).waitForExistence(timeout: 1))
+        XCTAssertTrue(waitUntil { !self.element(AXID.shelfCardRead).exists })
         app.typeKey(.return, modifierFlags: [])
         XCTAssertTrue(element(AXID.readerBack).waitForExistence(timeout: uiTimeout))
     }
