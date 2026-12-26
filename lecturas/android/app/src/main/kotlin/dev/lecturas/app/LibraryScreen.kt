@@ -47,6 +47,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Sort
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Apps
+import androidx.compose.material.icons.filled.AutoStories
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.MoreVert
@@ -141,6 +142,8 @@ fun LibraryScreen(model: LibraryModel, onOpen: (OpenRequest) -> Unit) {
     var ficha by rememberSaveable { mutableStateOf<String?>(null) }
     var searching by rememberSaveable { mutableStateOf(false) }
     var settings by rememberSaveable { mutableStateOf(false) }
+    // Estante: the book whose card is open.
+    var shelfCard by rememberSaveable { mutableStateOf<String?>(null) }
     val snackbar = remember { SnackbarHostState() }
 
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris -> model.import(uris) }
@@ -191,11 +194,20 @@ fun LibraryScreen(model: LibraryModel, onOpen: (OpenRequest) -> Unit) {
                     onBookSearch = { id -> onOpen(OpenRequest(id, null, query)) }, onNote = { id -> onOpen(OpenRequest(id)) })
                 !state.loaded -> Unit
                 state.total == 0 -> EmptyLibrary(launchPicker)
-                else -> LibraryContent(model, state, wide, onFicha = { ficha = it.id }, onRead = { onOpen(OpenRequest(it.id)) })
+                else -> LibraryContent(model, state, wide, onFicha = { ficha = it.id }, onRead = { onOpen(OpenRequest(it.id)) }, onCard = { shelfCard = it.id })
             }
         }
     }
 
+    shelfCard?.let { id ->
+        val b = state.books.firstOrNull { it.id == id }
+        if (b == null || state.view != LibraryView.SHELF || gallery || searching) {
+            LaunchedEffect(id) { shelfCard = null }
+        } else {
+            ShelfCardSheet(b, onDismiss = { shelfCard = null }, onRead = { shelfCard = null; onOpen(OpenRequest(id)) },
+                onFicha = { shelfCard = null; ficha = id }, onDelete = { shelfCard = null; model.delete(b) })
+        }
+    }
     ficha?.let { id ->
         FichaSheet(model, id, onDismiss = { ficha = null; fichaEditing = false }, onRead = { ficha = null; onOpen(OpenRequest(id)) }, startEditing = fichaEditing)
     }
@@ -228,11 +240,13 @@ private fun TopBar(
                 } else {
                     Text("Lecturas", fontFamily = Fonts.StixSemiBold, fontSize = 26.sp, color = p.text, modifier = Modifier.semantics { heading() })
                     Spacer(Modifier.width(10.dp))
-                    Text("${Format.number(total)} ${if (total == 1) "libro" else "libros"}", color = p.secondary, fontSize = 13.sp, fontFamily = Fonts.Inter)
-                    Spacer(Modifier.weight(1f))
+                    // The count takes what the buttons leave (four view buttons fill a phone's bar).
+                    Text("${Format.number(total)} ${if (total == 1) "libro" else "libros"}", color = p.secondary, fontSize = 13.sp, fontFamily = Fonts.Inter,
+                        maxLines = 1, softWrap = false, overflow = TextOverflow.Clip, modifier = Modifier.weight(1f))
                     IconButton(onClick = { onSearch(true) }, Modifier.testTag("buscar")) { Icon(Icons.Default.Search, "Buscar") }
                     ViewModeButton(Icons.Default.ViewCarousel, "Focus", !gallery && view == LibraryView.FOCUS) { onView(LibraryView.FOCUS) }
                     ViewModeButton(Icons.Default.GridView, "Cuadrícula", !gallery && view == LibraryView.GRID) { onView(LibraryView.GRID) }
+                    ViewModeButton(Icons.Default.AutoStories, "Estante", !gallery && view == LibraryView.SHELF) { onView(LibraryView.SHELF) }
                     ViewModeButton(Icons.Default.Apps, "Categorías", gallery) { onView(LibraryView.TOPICS) }
                     Box {
                         IconButton(onClick = { more = true }, Modifier.testTag("library-more")) { Icon(Icons.Default.MoreVert, "Más opciones") }
@@ -283,7 +297,9 @@ private fun SearchField(query: String, onQuery: (String) -> Unit, modifier: Modi
 
 
 @Composable
-private fun LibraryContent(model: LibraryModel, state: LibraryState, wide: Boolean, onFicha: (Book) -> Unit, onRead: (Book) -> Unit) {
+private fun LibraryContent(
+    model: LibraryModel, state: LibraryState, wide: Boolean, onFicha: (Book) -> Unit, onRead: (Book) -> Unit, onCard: (Book) -> Unit,
+) {
     val p = LocalPalette.current
     val header: @Composable () -> Unit = {
         Column {
@@ -291,7 +307,10 @@ private fun LibraryContent(model: LibraryModel, state: LibraryState, wide: Boole
             ChipRow(model, state)
         }
     }
-    if (state.view == LibraryView.FOCUS) {
+    if (state.view == LibraryView.SHELF) {
+        // «Leyendo» is the first shelf: the «Seguir leyendo» row is not shown above it.
+        ShelfView(state, header = { ChipRow(model, state) }, empty = { NoMatches(model) }, onCard = onCard, onFicha = onFicha)
+    } else if (state.view == LibraryView.FOCUS) {
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val viewport = maxHeight
             val density = LocalDensity.current
