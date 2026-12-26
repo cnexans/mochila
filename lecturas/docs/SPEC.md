@@ -450,9 +450,9 @@ ZWJ-joined scalars (no platform segmentation).
 ## Library UI
 
 Per mockups Main, Search, Android. Header (56 pt bar): logo + «Lecturas» + «n libros»; segmented «Focus» /
-«Cuadrícula» / «Estante» (remembered); search field «Buscar títulos, autores y dentro de los libros» with «⌘F» hint (Android: a
-search icon); «+ Cargar» (accent); «Ajustes». Android compact: title + search + view toggle + «⋯», «Cargar» as a
-58 dp FAB (mockup Android).
+«Cuadrícula» / «Estante» (remembered); search field «Buscar títulos, autores y dentro de los libros» with «⌘F» hint
+(Android: a search icon); «+ Cargar» (accent); «Ajustes». Android compact: title + search + view toggle + «⋯»,
+«Cargar» as a 58 dp FAB (mockup Android).
 
 - **«Seguir leyendo»** row (hidden when empty): books opened in the last 60 days and not finished (fraction < 0.98),
   newest `opened_at` first; as many cards as fit (iPad landscape 3, Mac by width, Android compact 1): cover (40 × 56),
@@ -511,8 +511,11 @@ search icon); «+ Cargar» (accent); «Ajustes». Android compact: title + searc
     620 pt wide at most; Android and windows under 600 pt: a bottom sheet): the cover, title, author, «Libros · Leído
     32 %», the progress bar with «p. 132 de 412 · hace 2 h», and the buttons «Seguir en p. 132» (the Focus button's
     texts), «Ficha» and «⋯» (Eliminar…). Escape, the ✕, Back on Android or a tap outside closes it. Enter or a double
-    click on a book resumes reading without the card; long press, right click or ⌘I open the ficha; ←/→ move the
-    selection along the shelf in reading order and ↑/↓ by row.
+    click on a book resumes reading without the card; ⌘I opens the ficha; ←/→ move the selection along the shelf in
+    reading order and ↑/↓ by row (with the card open, the card follows). A long press or a right click on Mac and
+    iPad opens the book's menu (Leer, Ficha, Eliminar…); a long press on Android opens the ficha, as in Cuadrícula.
+  - Choosing the view: the header's view button goes Focus → Cuadrícula → Categorías → Estante → Focus (the view
+    menu on Mac: «Estante», ⌥⌘4); Android has a fourth view button in the top bar.
   - Accessibility: every book is a button named like a grid item; the boards and the wood are decoration; Reduce
     Motion: the card appears without the scale animation. The view is remembered like Focus and Cuadrícula.
 - **Search** (⌘F or the magnifier; mockup Search): one field searching at the same time **metadata** (title, author,

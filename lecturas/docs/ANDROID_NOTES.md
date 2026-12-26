@@ -375,6 +375,18 @@ Known gaps:
   - Reloads of the notes panel are «latest wins» and keep a pending selection. Before, an older reload finishing
     late could leave the new sheet unselected.
 
+### Estante (2026-12-26)
+
+- `ShelfLayout.kt` (core) is the port of the Swift layout; `pure/shelf.json` pins it. `Shelf.kt` (app, plain Kotlin,
+  JVM-tested in `ShelfTest`) decides the sections and pairs the placed items with their books; `ShelfView.kt` draws
+  them in dp inside a `LazyColumn` (one item per row, so long libraries stay cheap) and `ShelfCardSheet` is the card,
+  a `ModalBottomSheet` at every width.
+- `LibraryView.SHELF` is saved in the device prefs as `view = "shelf"` (`LibraryView.restored`).
+- Spine text is sized in dp (it does not follow the font scale; the card does). A tap opens the card, a long press the
+  ficha. There are no arrow-key shortcuts on Android.
+- The top bar's «n libros» now takes the width the buttons leave (four view buttons fill a phone's bar).
+- `ShelfTests` (instrumented) covers the remembered view, the card, Back and reading from the card.
+
 ### Tests (`android/app/src/test`, `android/app/src/androidTest`)
 
 - JVM: `BookTextTest` (Spanish labels on real libraries made from the corpus, `.lecturas` sniffing). It uses the
