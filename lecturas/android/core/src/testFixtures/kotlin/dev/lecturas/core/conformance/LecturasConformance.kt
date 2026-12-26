@@ -15,6 +15,7 @@ import dev.lecturas.core.LengthBucket
 import dev.lecturas.core.Locator
 import dev.lecturas.core.MetadataRules
 import dev.lecturas.core.SearchQueryBuilder
+import dev.lecturas.core.ShelfLayout
 import dev.lecturas.core.SpanishHyphenation
 import dev.lecturas.core.TagRules
 import dev.lecturas.core.TextKey
@@ -126,6 +127,25 @@ object LecturasConformance {
                         f("title")?.stringValue ?: "", f("author")?.stringValue ?: "", f("showAuthor")?.boolValue ?: true,
                         f("color")?.stringValue, variant,
                     ).json
+                }
+                "shelf.spine" -> ShelfLayout.spine(
+                    f("title")?.stringValue ?: "", f("pages")?.intValue ?: 0, f("color")?.stringValue ?: "",
+                    f("scale")?.doubleValue ?: 1.0,
+                ).json
+                "shelf.rows" -> {
+                    val books = ((f("books") as? JsonValue.Arr)?.items ?: emptyList()).mapIndexed { i, b ->
+                        ShelfLayout.Book(
+                            b.field("id")?.stringValue ?: "b$i", b.field("title")?.stringValue ?: "", b.field("pages")?.intValue ?: 0,
+                            b.field("color")?.stringValue ?: "",
+                        )
+                    }
+                    val width = f("width")?.doubleValue ?: 0.0
+                    val metrics = when (f("metrics")?.stringValue) {
+                        "compact" -> ShelfLayout.Metrics.COMPACT
+                        "regular" -> ShelfLayout.Metrics.REGULAR
+                        else -> ShelfLayout.Metrics.forWidth(width)
+                    }
+                    JsonValue.Arr(ShelfLayout.rows(books, width, metrics, f("featured")?.boolValue ?: false).map { it.json })
                 }
                 else -> obj("error" to JsonValue.Str("unknown function $fn"))
             }
