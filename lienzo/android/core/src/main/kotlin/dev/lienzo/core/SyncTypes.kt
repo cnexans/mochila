@@ -12,8 +12,19 @@ val ItemKind.syncTypeID: String
         ItemKind.COLUMN -> "lienzo.column.v1"
     }
 
+/**
+ * Notes with a look (sticky, shapes…): versions that cannot draw them refuse the document («Actualización necesaria»)
+ * instead of receiving it as plain notes and sending it back without its look.
+ */
+const val ELEMENT_SYNC_TYPE_ID = "lienzo.note.v2"
+
+/** Every card type this version understands, unordered. */
+val ItemKind.Companion.allSyncTypeIDs: List<String> get() = ItemKind.entries.map { it.syncTypeID } + ELEMENT_SYNC_TYPE_ID
+
 fun ItemKind.Companion.fromSyncTypeID(id: String): ItemKind? =
-    ItemKind.entries.firstOrNull { it.syncTypeID == id }
+    if (id == ELEMENT_SYNC_TYPE_ID) ItemKind.NOTE else ItemKind.entries.firstOrNull { it.syncTypeID == id }
+
+val Item.syncTypeID: String get() = if (kind == ItemKind.NOTE && content.look != null) ELEMENT_SYNC_TYPE_ID else kind.syncTypeID
 
 /**
  * Structural sync records that are not cards (WIRE.md «Manifest and records»): the board row of a board document and

@@ -93,6 +93,10 @@ class LienzoSyncExporter(val store: LienzoStore, val ids: LienzoSyncIds) {
                     content.add("linkedBoardId" to SyncJson.Str(target.value))
                     c.linkedItemId?.let { li -> itemTarget(li, target)?.let { content.add("linkedItemId" to SyncJson.Str(it.value)) } }
                 }
+                c.look?.let {
+                    s("look", it)
+                    s("icon", c.icon)
+                }
                 s("siteName", c.siteName)
                 s("summary", c.summary)
                 c.text?.let { text ->
@@ -106,7 +110,7 @@ class LienzoSyncExporter(val store: LienzoStore, val ids: LienzoSyncIds) {
                 c.titleEdited?.let { content.add("titleEdited" to SyncJson.Bool(it)) }
                 s("url", c.url)
                 s("videoId", c.videoId)
-                add(id, item.kind.syncTypeID, LienzoSyncCodec.itemPayload(id, item, parentItem, content), listOfNotNull(parentItem), assets)
+                add(id, item.syncTypeID, LienzoSyncCodec.itemPayload(id, item, parentItem, content), listOfNotNull(parentItem), assets)
             }
 
             for (c in state.connections) {

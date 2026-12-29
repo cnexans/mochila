@@ -22,6 +22,10 @@ data class NewItem(
         fun note(text: String, color: ItemColor? = null, placement: Placement = Placement.Auto) =
             NewItem(ItemKind.NOTE, ItemContent(text = text), color, placement = placement)
 
+        /** A sticky note, a shape or any other entry of the catalogue. */
+        fun element(preset: ElementPreset, text: String, color: ItemColor? = null, placement: Placement = Placement.Auto) =
+            NewItem(ItemKind.NOTE, preset.content(text), color, w = preset.width, placement = placement)
+
         fun column(title: String, placement: Placement = Placement.Auto) = NewItem(ItemKind.COLUMN, ItemContent(title = title), placement = placement)
 
         fun link(url: String, title: String? = null, metadata: LinkMetadata? = null, placement: Placement = Placement.Auto) = NewItem(
@@ -65,11 +69,17 @@ data class ItemPatch(
     val contentType: String? = null,
     /** video: channel name (`""` clears). */
     val channel: String? = null,
+    /**
+     * note only: turns it into this element (`note` = the plain card). When the look changes, the card takes the
+     * element's width and an automatic height, unless the patch sets them.
+     */
+    val element: ElementPreset? = null,
 ) {
     val isEmpty: Boolean
         get() = text == null && title == null && url == null && summary == null && imageURL == null && siteName == null &&
             imageAssetId == null && iconAssetId == null && contentType == null && channel == null &&
-            color == null && x == null && y == null && w == null && h == null && z == null && linkedBoardId == null && linkedItemId == null
+            color == null && x == null && y == null && w == null && h == null && z == null && linkedBoardId == null && linkedItemId == null &&
+            element == null
 }
 
 /** Where [Writer.moveItems] puts cards. */
@@ -315,7 +325,7 @@ fun Writer.addItem(boardId: String, spec: NewItem): Item {
     spec.w?.let { Geometry.validateSize(it, "width") }
     h?.let { Geometry.validateSize(it, "height") }
     when (kind) {
-        ItemKind.NOTE -> content = ItemContent(text = content.text ?: "")
+        ItemKind.NOTE -> content = ItemContent(text = content.text ?: "", look = content.look, icon = content.icon.takeIf { content.look != null })
         ItemKind.LINK, ItemKind.VIDEO -> {
             val raw = content.url ?: (content.videoId?.let { "https://www.youtube.com/watch?v=$it" } ?: "")
             val url = URLTools.normalize(raw) ?: throw LienzoException.invalid("a ${kind.raw} needs a valid URL (got '$raw')")
@@ -417,6 +427,14 @@ private fun Writer.applyEdit(id: String, patch: ItemPatch): Item {
     patch.text?.let { text ->
         if (item.kind != ItemKind.NOTE) throw LienzoException.invalid("--text only applies to notes (card is a ${item.kind.raw})", hint = "use --title")
         item.content = item.content.copy(text = text)
+    }
+    patch.element?.let { element ->
+        if (item.kind != ItemKind.NOTE) throw LienzoException.invalid("only notes can become an element (card is a ${item.kind.raw})")
+        if (item.content.look != element.look?.raw) {
+            if (patch.w == null) item.w = element.width
+            if (patch.h == null) item.h = null
+        }
+        item.content = item.content.copy(look = element.look?.raw, icon = element.icon)
     }
     patch.title?.let { title ->
         when (item.kind) {

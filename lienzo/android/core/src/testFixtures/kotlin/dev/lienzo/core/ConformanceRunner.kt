@@ -238,6 +238,33 @@ internal object PureFunctions {
                 Geometry.validateSize(v.doubleValue ?: Double.NaN, "width")
                 jsonObject("ok" to true)
             }
+            "element.catalog" -> {
+                fun raw(s: String?) = if (s == null) JsonValue.Null else JsonValue.Str(s)
+                JsonValue.Obj(
+                    mapOf(
+                        "groups" to JsonValue.Arr(ElementPreset.groups.map { JsonValue.Arr(listOf(raw(it.first), raw(it.second))) }),
+                        "elements" to JsonValue.Arr(
+                            ElementPreset.all.map {
+                                JsonValue.Arr(listOf(raw(it.id), raw(it.title), raw(it.group), raw(it.look?.raw), raw(it.icon), JsonValue.Number(it.width)))
+                            },
+                        ),
+                    ),
+                )
+            }
+            "element.icon" -> ElementIcon.path(s())?.let(::pathJson) ?: JsonValue.Null
+            "element.search" -> JsonValue.Arr(ElementPreset.search(s()).map { JsonValue.Str(it.id) })
+            "element.paths" -> {
+                val look = ElementLook.from(v["look"]?.stringValue) ?: throw LienzoException.invalid("bad look")
+                val w = v["w"]?.doubleValue ?: 0.0
+                val p = look.paths(w, v["h"]?.doubleValue ?: 0.0, v["scale"]?.doubleValue ?: 1.0)
+                JsonValue.Obj(
+                    mapOf(
+                        "outline" to pathJson(p.outline), "detail" to (p.detail?.let(::pathJson) ?: JsonValue.Null),
+                        "minHeight" to JsonValue.Number(look.minHeight(w)), "isShape" to JsonValue.Bool(look.isShape),
+                        "textArea" to JsonValue.Arr(listOf(JsonValue.Number(look.textWidth), JsonValue.Number(look.textHeight))),
+                    ),
+                )
+            }
             "connection.route" -> connectionRoute(v)?.let(::routeJson) ?: JsonValue.Null
             "connection.preset" -> {
                 val preset = ConnectionPreset.from(v["preset"]?.stringValue) ?: throw LienzoException.invalid("bad preset")
@@ -421,6 +448,11 @@ internal object PureFunctions {
     fun connectionRoute(v: JsonValue): ConnectionRoute? = ConnectionRoute.between(
         rect(v["from"]!!), rect(v["to"]!!), ConnectionShape.from(v["shape"]?.stringValue) ?: throw LienzoException.invalid("bad shape"),
         v["points"]?.let(ConnectionPoint::listFromJson), v["gap"]?.doubleValue ?: ConnectionRoute.GAP, v["scale"]?.doubleValue ?: 1.0,
+        ElementLook.from(v["fromLook"]?.stringValue), ElementLook.from(v["toLook"]?.stringValue),
+    )
+
+    fun pathJson(p: ElementPath): JsonValue = JsonValue.Arr(
+        p.commands.map { c -> JsonValue.Arr(listOf(JsonValue.Str(c.op.toString())) + c.values.map { JsonValue.Number(it) }) },
     )
 
     /** The route's bends, ends and measures, plus samples of the line (every 8th point) and its handles. */

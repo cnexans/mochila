@@ -155,6 +155,13 @@ data class ItemContent(
      * refresh ([LinkPreviewMode.REFRESH]) then keeps it. Null otherwise; cleared with the title.
      */
     val titleEdited: Boolean? = null,
+    /**
+     * note: how it is drawn ([ElementLook]); absent = the plain card. Kept as text so that a look added by a later
+     * version survives an edit made here.
+     */
+    val look: String? = null,
+    /** note: icon drawn above the text of a shape ([ElementIcon]). */
+    val icon: String? = null,
 ) : JsonEncodable {
     /** Asset ids the card shows: [assetId] (image cards), [imageAssetId], [iconAssetId]. */
     val assetIds: List<String> get() = listOfNotNull(assetId, imageAssetId, iconAssetId)
@@ -164,6 +171,7 @@ data class ItemContent(
         "siteName" to siteName, "assetId" to assetId, "videoId" to videoId, "linkedBoardId" to linkedBoardId,
         "linkedItemId" to linkedItemId, "imageAssetId" to imageAssetId, "iconAssetId" to iconAssetId,
         "contentType" to contentType, "channel" to channel, "titleEdited" to titleEdited,
+        "look" to look, "icon" to icon,
     )
 
     companion object {
@@ -178,6 +186,7 @@ data class ItemContent(
                 videoId = v.typedStr("videoId"), linkedBoardId = v.typedStr("linkedBoardId"), linkedItemId = v.typedStr("linkedItemId"),
                 imageAssetId = v.typedStr("imageAssetId"), iconAssetId = v.typedStr("iconAssetId"),
                 contentType = v.typedStr("contentType"), channel = v.typedStr("channel"), titleEdited = v.typedBool("titleEdited"),
+                look = v.typedStr("look"), icon = v.typedStr("icon"),
             )
         }
     }
@@ -255,6 +264,7 @@ data class Item(
             return when (kind) {
                 ItemKind.NOTE -> {
                     val text = content.text ?: ""
+                    look?.let { return it.estimatedHeight(text, w, icon = content.icon != null) }
                     val charsPerLine = max(10.0, (w - 24) / 7.2)
                     val lines = text.splitLines(omittingEmpty = false)
                         .fold(0.0) { acc, line -> acc + max(1.0, ceil(line.graphemeCount() / charsPerLine)) }

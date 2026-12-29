@@ -206,7 +206,7 @@ class ExportTest {
         assertEquals(listOf(la, lb).sorted(), roots.filter { it.listsAsDocument }.map { it.id }.sorted())
         assertEquals(listOf(la, lb).sorted(), adapter.documents(listOf(SyncMessage.SubscribeRoot(la, true))))
         assertEquals(listOf(la), adapter.documents(listOf(SyncMessage.SubscribeRoot(la, false))))
-        assertEquals(9, adapter.supportedTypes.size)
+        assertEquals(10, adapter.supportedTypes.size)
         store.write(Actor.USER) { it.addItem(b.id, NewItem.note("x")) }
         assertEquals(listOf(lb), adapter.changes(feed.generation).documents)
     }

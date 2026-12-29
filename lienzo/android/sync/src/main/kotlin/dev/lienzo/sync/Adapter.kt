@@ -19,6 +19,7 @@ import dev.lienzo.core.syncPendingBoards
 import dev.lienzo.core.syncExecute
 import dev.lienzo.core.syncQuery
 import dev.lienzo.core.syncTransaction
+import dev.lienzo.core.allSyncTypeIDs
 import dev.lienzo.core.syncTypeID
 import dev.mochila.sync.Sha256Hex
 import dev.mochila.sync.SqlSyncStore
@@ -450,7 +451,7 @@ class LienzoSyncAdapter(val store: LienzoStore) : SyncAdapter {
         internal const val LIBRARY_LOCAL_ID = "library"
 
         val SUPPORTED_TYPES: List<String> =
-            (SyncStructuralType.entries.map { it.syncTypeID } + ItemKind.entries.map { it.syncTypeID })
+            (SyncStructuralType.entries.map { it.syncTypeID } + ItemKind.allSyncTypeIDs)
                 .sortedWith { a, b -> if (a == b) 0 else if (SyncWire.precedes(a, b)) -1 else 1 }
     }
 }

@@ -244,7 +244,7 @@ class LienzoSyncApplier(
                 url = s("url"), title = s("title"), summary = s("summary"), imageURL = s("imageURL"), siteName = s("siteName"),
                 assetId = s("assetId"), videoId = s("videoId"), linkedBoardId = linkedBoard, linkedItemId = linkedItem,
                 imageAssetId = s("imageAssetId"), iconAssetId = s("iconAssetId"), contentType = s("contentType"), channel = s("channel"),
-                titleEdited = (r.content["titleEdited"] as? SyncJson.Bool)?.value,
+                titleEdited = (r.content["titleEdited"] as? SyncJson.Bool)?.value, look = s("look"), icon = s("icon"),
             )
             Item(
                 id = allocate(LienzoSyncIds.Kind.ITEM, r.id), boardId = boardLocal, kind = r.kind, x = r.x ?: 0.0, y = r.y ?: 0.0,

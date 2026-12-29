@@ -249,6 +249,8 @@ private class PlanContext(val writer: Writer, val boardId: String) {
         val kind = ItemKind.from(kindRaw) ?: throw LienzoException.invalid("unknown kind '$kindRaw'", hint = "note, link, video, image, column, board, ref")
         val placement = placement(o, dest)
         val colorValue = color(o)?.value
+        val element = str(o, "element")?.let(ElementPreset::required)
+        if (element != null && kind != ItemKind.NOTE) throw LienzoException.invalid("\"element\" only applies to notes (kind is ${kind.raw})")
         if (kind == ItemKind.BOARD) {
             val title = str(o, "title") ?: str(o, "text") ?: throw LienzoException.invalid("board needs a title")
             val creation = writer.createBoard(title, dest, placement, cardColor = colorValue)
@@ -259,7 +261,9 @@ private class PlanContext(val writer: Writer, val boardId: String) {
         }
         var content = ItemContent()
         when (kind) {
-            ItemKind.NOTE -> content = content.copy(text = str(o, "text") ?: str(o, "title") ?: "")
+            ItemKind.NOTE -> content = content.copy(
+                text = str(o, "text") ?: str(o, "title") ?: "", look = element?.look?.raw, icon = element?.icon,
+            )
             ItemKind.COLUMN -> content = content.copy(title = str(o, "title") ?: str(o, "text"))
             ItemKind.LINK, ItemKind.VIDEO -> content = content.copy(
                 url = str(o, "url"), title = str(o, "title"), summary = str(o, "summary"), imageURL = str(o, "imageURL"),
@@ -285,7 +289,7 @@ private class PlanContext(val writer: Writer, val boardId: String) {
             }
             ItemKind.BOARD -> {}
         }
-        var spec = NewItem(kind, content, colorValue, num(o, "w"), num(o, "h"), placement)
+        var spec = NewItem(kind, content, colorValue, num(o, "w") ?: element?.width, num(o, "h"), placement)
         val col = str(o, "in") ?: str(o, "column")
         if (col != null) spec = spec.copy(columnId = item(col).id, columnIndex = int(o, "index"))
         val created = writer.addItem(dest, spec)
@@ -313,6 +317,7 @@ private class PlanContext(val writer: Writer, val boardId: String) {
             val title = str(o, "title")
             val url = str(o, "url")
             val summary = str(o, "summary")
+            val element = str(o, "element")?.let(ElementPreset::required)
             val color = color(o)
             val x = num(o, "x")
             val y = num(o, "y")
@@ -322,7 +327,9 @@ private class PlanContext(val writer: Writer, val boardId: String) {
                 h = if (v.isNull || v.stringValue?.lowercase() == "auto") Some(null) else Some(num(o, "h"))
             }
             val z = int(o, "z")
-            val patch = ItemPatch(text = text, title = title, url = url, summary = summary, color = color, x = x, y = y, w = w, h = h, z = z)
+            val patch = ItemPatch(
+                text = text, title = title, url = url, summary = summary, color = color, x = x, y = y, w = w, h = h, z = z, element = element,
+            )
             val col = str(o, "in") ?: str(o, "column")
             if (col != null) {
                 writer.editItem(it.id, patch)

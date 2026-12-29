@@ -177,24 +177,26 @@ class ConnectionRoute private constructor(
 
         /**
          * Route between two card frames. [points] are the stored bend points (relative to the midpoint between both
-         * centers, board units). Null when nothing sensible can be drawn: overlapping cards without bend points.
+         * centers, board units). [fromLook], [toLook]: looks of the cards; arrows touch the outline of a shape, not its box.
+         * Null when nothing sensible can be drawn: overlapping cards without bend points.
          */
         fun between(
             from: Rect, to: Rect, shape: ConnectionShape, points: List<ConnectionPoint>? = null, gap: Double = GAP, scale: Double = 1.0,
+            fromLook: ElementLook? = null, toLook: ElementLook? = null,
         ): ConnectionRoute? {
             val mid = middle(from, to)
             val vertices = when {
                 shape == ConnectionShape.STRAIGHT -> emptyList()
                 !points.isNullOrEmpty() -> points.map { ConnectionPoint(mid.x + it.x * scale, mid.y + it.y * scale) }
-                shape == ConnectionShape.CURVED -> arcVertices(from, to, gap)
+                shape == ConnectionShape.CURVED -> arcVertices(from, to, gap, fromLook, toLook)
                 else -> stepVertices(from, to, scale)
             }
             if (vertices.isEmpty()) {
-                val (a, b) = straightSegment(from, to, gap) ?: return null
+                val (a, b) = straightSegment(from, to, gap, fromLook, toLook) ?: return null
                 return ConnectionRoute(shape, from, to, scale, vertices, listOf(listOf(a, b)))
             }
-            val start = attach(shape, from, vertices.first(), gap)
-            val end = attach(shape, to, vertices.last(), gap)
+            val start = attach(shape, from, vertices.first(), gap, fromLook)
+            val end = attach(shape, to, vertices.last(), gap, toLook)
             val nodes = listOf(start) + vertices + listOf(end)
             val pieces = if (shape == ConnectionShape.CURVED) curvePieces(nodes) else elbowPieces(nodes, CORNER_RADIUS * scale)
             return ConnectionRoute(shape, from, to, scale, vertices, pieces)
@@ -292,7 +294,7 @@ class ConnectionRoute private constructor(
         private fun isOutside(p: ConnectionPoint, r: Rect) = p.x < r.x || p.x > r.maxX || p.y < r.y || p.y > r.maxY
 
         /** Where the ray from the center of [r] toward [target] leaves it, pushed [gap] further. */
-        private fun borderPoint(r: Rect, target: ConnectionPoint, gap: Double): ConnectionPoint {
+        private fun borderPoint(r: Rect, target: ConnectionPoint, gap: Double, look: ElementLook?): ConnectionPoint {
             val c = center(r)
             val dx = target.x - c.x
             val dy = target.y - c.y
@@ -301,37 +303,58 @@ class ConnectionRoute private constructor(
             val tx = if (dx == 0.0) Double.POSITIVE_INFINITY else r.w / 2 / abs(dx)
             val ty = if (dy == 0.0) Double.POSITIVE_INFINITY else r.h / 2 / abs(dy)
             val t = min(tx, ty)
-            return ConnectionPoint(c.x + dx * t + dx / l * gap, c.y + dy * t + dy / l * gap)
+            val border = outlinePoint(look, r, ConnectionPoint(c.x + dx * t, c.y + dy * t), c)
+            return ConnectionPoint(border.x + dx / l * gap, border.y + dy / l * gap)
+        }
+
+        /** Where the segment from [outer] (on the border of [r]) to [inner] enters the outline of [look]; [outer] when [inner] is outside. */
+        private fun outlinePoint(look: ElementLook?, r: Rect, outer: ConnectionPoint, inner: ConnectionPoint): ConnectionPoint {
+            if (look == null || !look.hasOwnBorder) return outer
+            val c = center(r)
+            fun inside(p: ConnectionPoint) = look.contains(p.x - c.x, p.y - c.y, r.w, r.h)
+            if (!inside(inner)) return outer
+            var out = 0.0
+            var into = 1.0
+            repeat(30) {
+                val m = (out + into) / 2
+                if (inside(lerp(outer, inner, m))) into = m else out = m
+            }
+            return lerp(outer, inner, into)
         }
 
         /** End of the arrow at [r] when its first bend is [p]. An elbow leaves the side facing the bend at a right angle. */
-        private fun attach(shape: ConnectionShape, r: Rect, p: ConnectionPoint, gap: Double): ConnectionPoint {
+        private fun attach(shape: ConnectionShape, r: Rect, p: ConnectionPoint, gap: Double, look: ElementLook?): ConnectionPoint {
             if (shape == ConnectionShape.ELBOW) {
+                val c = center(r)
                 if (p.x >= r.x && p.x <= r.maxX) {
-                    if (p.y < r.y) return ConnectionPoint(p.x, r.y - gap)
-                    if (p.y > r.maxY) return ConnectionPoint(p.x, r.maxY + gap)
+                    if (p.y < r.y) return ConnectionPoint(p.x, outlinePoint(look, r, ConnectionPoint(p.x, r.y), ConnectionPoint(p.x, c.y)).y - gap)
+                    if (p.y > r.maxY) return ConnectionPoint(p.x, outlinePoint(look, r, ConnectionPoint(p.x, r.maxY), ConnectionPoint(p.x, c.y)).y + gap)
                 } else if (p.y >= r.y && p.y <= r.maxY) {
-                    return ConnectionPoint(if (p.x < r.x) r.x - gap else r.maxX + gap, p.y)
+                    val left = p.x < r.x
+                    val side = outlinePoint(look, r, ConnectionPoint(if (left) r.x else r.maxX, p.y), ConnectionPoint(c.x, p.y)).x
+                    return ConnectionPoint(if (left) side - gap else side + gap, p.y)
                 }
             }
-            return borderPoint(r, p, gap)
+            return borderPoint(r, p, gap, look)
         }
 
         /** Segment between the borders along the line joining the centers; null when the cards overlap. */
-        private fun straightSegment(from: Rect, to: Rect, gap: Double): Pair<ConnectionPoint, ConnectionPoint>? {
+        private fun straightSegment(
+            from: Rect, to: Rect, gap: Double, fromLook: ElementLook? = null, toLook: ElementLook? = null,
+        ): Pair<ConnectionPoint, ConnectionPoint>? {
             val a = center(from)
             val b = center(to)
             if (dist(a, b) <= 1) return null
-            val start = borderPoint(from, b, gap)
-            val end = borderPoint(to, a, gap)
+            val start = borderPoint(from, b, gap, fromLook)
+            val end = borderPoint(to, a, gap, toLook)
             // When the frames overlap the border points cross.
             if ((end.x - start.x) * (b.x - a.x) + (end.y - start.y) * (b.y - a.y) <= 2) return null
             return start to end
         }
 
         /** Automatic bend of a curve (C): halfway, to the left of the arrow's direction (above, left to right). */
-        private fun arcVertices(from: Rect, to: Rect, gap: Double): List<ConnectionPoint> {
-            val (s, e) = straightSegment(from, to, gap) ?: return emptyList()
+        private fun arcVertices(from: Rect, to: Rect, gap: Double, fromLook: ElementLook?, toLook: ElementLook?): List<ConnectionPoint> {
+            val (s, e) = straightSegment(from, to, gap, fromLook, toLook) ?: return emptyList()
             val m = lerp(s, e, 0.5)
             return listOf(ConnectionPoint(m.x + (e.y - s.y) * 0.25, m.y - (e.x - s.x) * 0.25))
         }
