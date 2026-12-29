@@ -113,7 +113,7 @@ private struct BoardMapCanvas: View, Equatable {
     let hoveredId: String?
 
     var body: some View {
-        Canvas { context, _ in
+        Canvas { context, size in
             var points: [String: CGPoint] = [:]
             for node in graph.nodes { points[node.id] = placement.point(for: node) }
             for edge in graph.edges {
@@ -146,15 +146,23 @@ private struct BoardMapCanvas: View, Equatable {
                                    with: .color(Theme.selection.opacity(isCurrent ? 0.45 : 0.3)), lineWidth: 1.5)
                 }
             }
-            // Labels only when they fit (few boards) or for the current board.
-            let showAll = graph.nodes.count <= 6
-            for node in graph.nodes where showAll || node.id == currentId {
-                guard let p = points[node.id] else { continue }
-                let label = node.title.count > 18 ? String(node.title.prefix(17)) + "…" : node.title
-                let text = Text(label)
-                    .font(.system(size: 9, weight: node.id == currentId ? .semibold : .regular))
-                    .foregroundStyle(node.id == currentId ? Theme.selection : Theme.secondaryText)
-                context.draw(text, at: CGPoint(x: p.x, y: p.y + 11), anchor: .top)
+            // Only the current board is named: neighbours are closer than their names are long. The pointed one
+            // shows its name in the header.
+            if let node = graph.nodes.first(where: { $0.id == currentId }), let p = points[node.id] {
+                func label(_ title: String) -> GraphicsContext.ResolvedText {
+                    context.resolve(Text(title).font(.system(size: 9, weight: .semibold)).foregroundStyle(Theme.selection))
+                }
+                let room = size.width - 12
+                var title = node.title
+                var text = label(title)
+                while !title.isEmpty, text.measure(in: CGSize(width: 10_000, height: 100)).width > room {
+                    title.removeLast()
+                    text = label(title + "…")
+                }
+                // Whole inside the map, even for a board next to its border.
+                let half = text.measure(in: CGSize(width: 10_000, height: 100)).width / 2
+                let x = min(max(p.x, half + 6), size.width - half - 6)
+                context.draw(text, at: CGPoint(x: x, y: p.y + 11), anchor: .top)
             }
         }
         .allowsHitTesting(false)
