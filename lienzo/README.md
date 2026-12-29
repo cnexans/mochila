@@ -1,6 +1,6 @@
 # Lienzo
 
-Tableros visuales para ideas: notas, enlaces, vídeos de YouTube, imágenes y columnas sobre un lienzo
+Tableros visuales para ideas: notas, notas adhesivas, formas, piezas de sistemas (colas, bases de datos…), enlaces, vídeos de YouTube, imágenes y columnas sobre un lienzo
 infinito, unidos por flechas con etiqueta y organizados en un árbol de tableros (sub-tableros, tarjetas de
 referencia y enlaces `[[wiki]]`). Lienzo es **nativo para IA**: los agentes (Claude Code) leen y editan la
 misma biblioteca local con la CLI `lienzo` o su servidor MCP, y tú ves sus cambios en vivo, resaltados en

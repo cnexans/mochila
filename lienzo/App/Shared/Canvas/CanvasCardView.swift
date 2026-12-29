@@ -314,15 +314,15 @@ struct CanvasCardView: View, Equatable {
                         .font(.system(size: 18))
                         .symbolRenderingMode(.palette)
                         .foregroundStyle(.white, Theme.selection)
-                        .padding(6)
+                        .frame(width: 30, height: 30)
                         .contentShape(Circle())
                 }
                 .buttonStyle(.plain)
                 .help("Añadir otra nota adhesiva debajo")
                 .accessibilityLabel("Añadir otra nota adhesiva")
                 .accessibilityIdentifier(AccessibilityID.cardAddSticky(item.id))
-                .scaleEffect(1 / scale, anchor: .top)
-                .alignmentGuide(.bottom) { d in d[.top] }
+                .scaleEffect(1 / scale, anchor: .bottom)
+                .offset(y: 30 / scale)
             }
         }
     }

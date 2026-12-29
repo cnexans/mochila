@@ -2,7 +2,7 @@ import Foundation
 
 /// Library version string reported by the CLI/MCP server.
 public enum LienzoVersion {
-    public static let current = "0.2.1"
+    public static let current = "0.3.0"
     /// Current schema version (`PRAGMA user_version`).
     public static let schema = 3
 }
