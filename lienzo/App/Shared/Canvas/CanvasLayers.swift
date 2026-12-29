@@ -75,10 +75,9 @@ struct WorldContent: View {
     var body: some View {
         let render = app.canvas.cardRender
         ZStack(alignment: .topLeading) {
-            CanvasCardsLayer(cullRect: render.cullRect, lod: render.lod, mediaScale: render.mediaScale)
+            CanvasCardsLayer(cullRect: render.cullRect, isFar: render.isFar, mediaScale: render.mediaScale)
                 .equatable()
-            ConnectionLabelsLayer(labels: connectionLabels(in: render.cullRect), editingId: app.canvas.labelEditing?.connectionId,
-                                  showsText: !render.lod, canvas: app.canvas)
+            ConnectionLabelsLayer(labels: connectionLabels(in: render.cullRect), editingId: app.canvas.labelEditing?.connectionId)
                 .equatable()
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -124,13 +123,13 @@ enum CardCulling {
 struct CanvasCardsLayer: View, Equatable {
     @Environment(AppModel.self) private var app
     let cullRect: CGRect
-    /// Zoomed far out (`CardRenderState.lodScale`): cards show their title only.
-    let lod: Bool
+    /// Zoomed far out (`CardRenderState.farScale`): cards look the same, but offer no handles.
+    let isFar: Bool
     /// `CardScale.media` of the zoom.
     let mediaScale: CGFloat
 
     nonisolated static func == (a: CanvasCardsLayer, b: CanvasCardsLayer) -> Bool {
-        a.cullRect == b.cullRect && a.lod == b.lod && a.mediaScale == b.mediaScale
+        a.cullRect == b.cullRect && a.isFar == b.isFar && a.mediaScale == b.mediaScale
     }
 
     /// Tiles intersecting `cullRect`, as (key, ids). Dragged cards always render on top of everything else:
@@ -161,7 +160,7 @@ struct CanvasCardsLayer: View, Equatable {
         let drag = canvas.drag
         let connectSource = canvas.connectDrag?.fromId
         let connectTarget = canvas.connectDrag?.targetId
-        let handlesAllowed = !lod && drag == nil && canvas.resize == nil && canvas.marquee == nil
+        let handlesAllowed = !isFar && drag == nil && canvas.resize == nil && canvas.marquee == nil
         let agentEdits = app.library.agentEdits
         let flash = canvas.flash
         let editingId = canvas.editing?.itemId
@@ -180,19 +179,16 @@ struct CanvasCardsLayer: View, Equatable {
                 cards.append(CanvasCardView(
                     item: item,
                     size: frame.size,
-                    // Zoomed-out cards use the layout height (their simplified content must not
-                    // resize them, or column stacks would overlap).
-                    autoHeight: !lod && item.kind != .column && CardMetrics.fixedHeight(of: item, width: frame.width) == nil,
+                    autoHeight: item.kind != .column && CardMetrics.fixedHeight(of: item, width: frame.width) == nil,
                     detail: detail(for: item, drag: drag),
                     isSelected: selection.contains(id),
-                    showsResizeHandle: singleSelection && selection.contains(id) && !inColumn && !lod
+                    showsResizeHandle: singleSelection && selection.contains(id) && !inColumn && !isFar
                         && editingId != id && (drag == nil),
                     connectHandle: connectSource == id ? .forced
                         : (handlesAllowed && connectSource == nil && editingId != id ? .onHover : .hidden),
                     isConnectTarget: connectTarget == id,
                     isDropTarget: drag?.dropTarget?.columnId == id,
                     isLifted: drag.map { $0.startFrames[id] != nil } ?? false,
-                    lodTitle: lod ? lodTitle(for: item) : nil,
                     // Only media cards depend on the zoom bucket.
                     mediaScale: item.kind == .link || item.kind == .video || item.kind == .image ? mediaScale : 1,
                     agentEdit: agentEdits[id],
@@ -231,16 +227,6 @@ struct CanvasCardsLayer: View, Equatable {
             }
             return .column(childCount: children.count, dropLineY: lineY)
         default: return .none
-        }
-    }
-
-    private func lodTitle(for item: Item) -> String {
-        let document = app.document
-        switch item.kind {
-        case .board: return document.boardCards[item.id]?.title ?? "Tablero"
-        case .ref: return document.refCards[item.id].map { $0.cardTitle ?? $0.boardTitle } ?? "Referencia"
-        case .image: return document.images[item.id]?.title ?? "Imagen"
-        default: return item.intrinsicTitle ?? ""
         }
     }
 }

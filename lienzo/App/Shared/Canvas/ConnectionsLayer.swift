@@ -22,8 +22,8 @@ struct ConnectionsLayer: View, Equatable {
 
     var body: some View {
         Canvas(rendersAsynchronously: false) { context, _ in
-            let lineWidth = max(1.2, min(2.5, 1.6 * scale))
-            let arrowSize = max(6, min(14, 10 * scale))
+            let lineWidth = max(0.4, 1.6 * scale) // Arrows shrink and grow with the cards.
+            let arrowSize = max(1.5, 10 * scale)
             for connection in connections {
                 let color = connection.isSelected ? Theme.selection : Theme.connectionColor(connection.color)
                 let width = connection.isSelected ? lineWidth + 1 : lineWidth
@@ -52,8 +52,8 @@ struct ConnectionsLayer: View, Equatable {
     static func strokeStyle(_ style: ConnectionStyle?, width: CGFloat) -> StrokeStyle {
         switch style ?? .solid {
         case .solid: return StrokeStyle(lineWidth: width, lineCap: .round, lineJoin: .round)
-        case .dashed: return StrokeStyle(lineWidth: width, lineCap: .round, lineJoin: .round, dash: [8, 5])
-        case .dotted: return StrokeStyle(lineWidth: width, lineCap: .round, lineJoin: .round, dash: [1, 5])
+        case .dashed: return StrokeStyle(lineWidth: width, lineCap: .round, lineJoin: .round, dash: [5 * width, 3 * width])
+        case .dotted: return StrokeStyle(lineWidth: width, lineCap: .round, lineJoin: .round, dash: [0.6 * width, 3 * width])
         }
     }
 }
@@ -67,24 +67,21 @@ struct ConnectionLabel: Identifiable, Equatable {
 }
 
 /// Clickable labels (and invisible hit targets for unlabeled connections) at connection midpoints, in
-/// world coordinates: it lives in the canvas's world-space container, so panning does not touch it. Visible
-/// chips keep a constant on-screen size (`ZoomReader`).
+/// world coordinates: it lives in the canvas's world-space container, so neither panning nor zooming
+/// touches it: chips scale with the cards.
 struct ConnectionLabelsLayer: View, Equatable {
     let labels: [ConnectionLabel]
     let editingId: String?
-    /// False when zoomed far out: labels collapse to invisible hit targets.
-    let showsText: Bool
-    let canvas: CanvasModel
 
     nonisolated static func == (a: ConnectionLabelsLayer, b: ConnectionLabelsLayer) -> Bool {
-        a.labels == b.labels && a.editingId == b.editingId && a.showsText == b.showsText
+        a.labels == b.labels && a.editingId == b.editingId
     }
 
     var body: some View {
         WorldLayout {
             ForEach(labels) { label in
                 if label.id != editingId {
-                    ConnectionLabelView(connection: label, showsText: showsText, canvas: canvas)
+                    ConnectionLabelView(connection: label)
                         .layoutValue(key: WorldPlacement.self, value: WorldPlacement(point: label.midpoint, anchor: .center))
                 }
             }
@@ -95,13 +92,11 @@ struct ConnectionLabelsLayer: View, Equatable {
 private struct ConnectionLabelView: View {
     @Environment(AppModel.self) private var app
     let connection: ConnectionLabel
-    let showsText: Bool
-    let canvas: CanvasModel
 
     /// A visible label chip is clickable. The invisible target of an unlabeled connection only
     /// exists for accessibility: it must not steal clicks from a card lying under the midpoint
     /// (background clicks already select a connection within 6 pt).
-    private var hasVisibleLabel: Bool { showsText && !(connection.label ?? "").isEmpty }
+    private var hasVisibleLabel: Bool { !(connection.label ?? "").isEmpty }
 
     var body: some View {
         content
@@ -125,9 +120,8 @@ private struct ConnectionLabelView: View {
     }
 
     @ViewBuilder private var content: some View {
-        if showsText, let label = connection.label, !label.isEmpty {
-            // The chip keeps its on-screen size; its hit area is scaled with it.
-            ZoomReader(canvas: canvas) { scale in chip(label).contentShape(Rectangle()).scaleEffect(1 / scale) }
+        if let label = connection.label, !label.isEmpty {
+            chip(label).contentShape(Rectangle())
         } else {
             Color.clear.frame(width: 18, height: 18).contentShape(Rectangle())
         }

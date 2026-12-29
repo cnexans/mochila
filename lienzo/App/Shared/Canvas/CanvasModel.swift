@@ -138,18 +138,18 @@ struct WikiAutocompleteState: Equatable {
     var selectedIndex: Int = 0
 }
 
-/// What the canvas renders of the board's cards (CA6): the world rectangle whose cards are rendered, the
-/// level of detail and the image resolution bucket. Separate from the viewport so that a pan or zoom step
+/// What the canvas renders of the board's cards (CA6): the world rectangle whose cards are rendered,
+/// whether it is zoomed far out and the image resolution bucket. Separate from the viewport so that a pan or zoom step
 /// that stays inside the rendered area does not touch the cards at all.
 struct CardRenderState: Equatable {
     /// World rectangle whose cards are rendered (`CardCulling`); `.null` before the canvas has a size.
     var cullRect: CGRect
-    /// Zoomed far out (`lodScale`): cards show their title only.
-    var lod: Bool
+    /// Zoomed far out (`farScale`): handles, which keep their on-screen size, would cover the cards.
+    var isFar: Bool
     /// `CardScale.media` of the zoom: resolution of preview images.
     var mediaScale: CGFloat
 
-    static let empty = CardRenderState(cullRect: .null, lod: false, mediaScale: 1)
+    static let empty = CardRenderState(cullRect: .null, isFar: false, mediaScale: 1)
 
     /// Screen points rendered beyond each edge of the canvas, so that pan steps and zoom-out steps (a ⌘−
     /// step grows the visible area by 12.5 % per side) usually stay inside the rendered area.
@@ -159,14 +159,14 @@ struct CardRenderState: Equatable {
     static let guardBand: CGFloat = 32
     /// After the viewport has been still this long, the rendered rectangle is re-centered when needed.
     static let settleDelay: TimeInterval = 0.25
-    /// Below this zoom cards render as title-only blocks.
-    static let lodScale: CGFloat = 0.4
+    /// Below this zoom cards have no connect dot nor resize grip. Their content never depends on the zoom.
+    static let farScale: CGFloat = 0.4
 
     static func next(after current: CardRenderState, viewport: Viewport, canvasSize: CGSize, recenter: Bool) -> CardRenderState {
         guard canvasSize.width > 0, canvasSize.height > 0 else { return current }
         let scale = max(viewport.scale, 0.01)
         var next = current
-        next.lod = viewport.scale < lodScale
+        next.isFar = viewport.scale < farScale
         next.mediaScale = CardScale.media(viewport.scale)
         let fresh = CardCulling.rect(viewport: viewport, canvasSize: canvasSize, margin: 2 * margin)
         let visible = viewport.visibleWorldRect(in: canvasSize)
@@ -189,7 +189,7 @@ final class CanvasModel {
     /// Screen position of the world origin (`viewport.offset`), observed on its own.
     private(set) var viewportOffset = Viewport().offset
     /// Zoom (`viewport.scale`), observed on its own: views that only depend on the zoom (card chrome
-    /// that keeps a constant on-screen size, zoomed-out titles) are not re-evaluated by panning.
+    /// that keeps a constant on-screen size) are not re-evaluated by panning.
     private(set) var zoomScale = Viewport().scale
 
     /// The canvas transform. Setting it only notifies observers of the parts that changed.
@@ -214,7 +214,7 @@ final class CanvasModel {
     private var canvasSizeStorage: CGSize = .zero
 
     /// What the cards layer renders (`CardRenderState`). It changes only when the visible area leaves the
-    /// rendered rectangle or the level of detail changes, and, once the viewport has been still for
+    /// rendered rectangle or `isFar` changes, and, once the viewport has been still for
     /// `CardRenderState.settleDelay`, to re-center the rectangle: most pan / zoom steps leave it untouched.
     private(set) var cardRender = CardRenderState.empty
     @ObservationIgnored private var settleGeneration = 0

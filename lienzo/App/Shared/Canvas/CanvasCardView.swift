@@ -57,7 +57,7 @@ enum CardDetail: Equatable {
 ///
 /// The view is `Equatable` (the app model reference is ignored) and does not take the zoom: neither
 /// panning nor zooming re-evaluates card bodies (CA6). What must keep a constant on-screen size (selection
-/// outline, handles, agent badge, zoomed-out titles) reads the zoom itself through `ZoomReader`, so only
+/// outline, handles, agent badge) reads the zoom itself through `ZoomReader`, so only
 /// the chrome on screen follows each zoom step. Media cards get `mediaScale`, the zoom rounded up to a power
 /// of two, for the pixel size of their images.
 struct CanvasCardView: View, Equatable {
@@ -72,8 +72,6 @@ struct CanvasCardView: View, Equatable {
     let isConnectTarget: Bool
     let isDropTarget: Bool
     let isLifted: Bool
-    /// Low level of detail (zoomed far out): title only, no shadow, no measuring.
-    let lodTitle: String?
     /// The zoom rounded up to a power of two (`CardScale.media`): resolution of preview images.
     let mediaScale: CGFloat
     let agentEdit: AgentEdit?
@@ -96,7 +94,7 @@ struct CanvasCardView: View, Equatable {
         a.item == b.item && a.size == b.size && a.autoHeight == b.autoHeight && a.detail == b.detail
             && a.isSelected == b.isSelected && a.showsResizeHandle == b.showsResizeHandle
             && a.connectHandle == b.connectHandle && a.isConnectTarget == b.isConnectTarget
-            && a.isDropTarget == b.isDropTarget && a.isLifted == b.isLifted && a.lodTitle == b.lodTitle
+            && a.isDropTarget == b.isDropTarget && a.isLifted == b.isLifted
             && a.mediaScale == b.mediaScale && a.agentEdit == b.agentEdit && a.flash == b.flash
             && a.isPlayingVideo == b.isPlayingVideo && a.isLoadingPreview == b.isLoadingPreview && a.isHidden == b.isHidden
     }
@@ -110,21 +108,11 @@ struct CanvasCardView: View, Equatable {
     }
 
     var body: some View {
-        ZStack(alignment: .topLeading) {
-            // Images stay images when zoomed out (they are their own best overview).
-            if let lodTitle, item.kind != .image {
-                ZoomReader(canvas: app.canvas) { scale in
-                    CardLODView(title: lodTitle, kind: item.kind, scale: scale,
-                                maxLines: max(1, Int((size.height * scale - 6) / 11)))
-                }
-            } else {
-                content
-            }
-        }
+        ZStack(alignment: .topLeading) { content }
         .frame(width: size.width, height: autoHeight ? nil : size.height, alignment: .topLeading)
         .fixedSize(horizontal: false, vertical: autoHeight)
         .onGeometryChange(for: CGFloat.self, of: { $0.size.height }, action: { height in
-            if autoHeight, lodTitle == nil { app.document.reportMeasuredHeight(height, for: item.id) }
+            if autoHeight { app.document.reportMeasuredHeight(height, for: item.id) }
         })
         .background(background)
         .clipShape(shape)
@@ -141,7 +129,7 @@ struct CanvasCardView: View, Equatable {
         .simultaneousGesture(SpatialTapGesture().onEnded { value in
             // A click on a link of the note opens it (the location is in the card's coordinates, which
             // are the note's: the content sits at the card's origin).
-            let link = item.kind == .note && lodTitle == nil ? linkHits.url(at: value.location) : nil
+            let link = item.kind == .note ? linkHits.url(at: value.location) : nil
             app.cardTapped(item.id, link: link)
         })
         .contextMenu { CardContextMenu(app: app, item: item) }
@@ -194,8 +182,6 @@ struct CanvasCardView: View, Equatable {
     @ViewBuilder private var background: some View {
         if item.kind == .column {
             shape.fill(item.color == nil ? Theme.columnBackground : Theme.cardFill(item.color))
-        } else if lodTitle != nil {
-            shape.fill(Theme.cardFill(item.color))
         } else {
             shape.fill(Theme.cardFill(item.color))
                 .shadow(color: Theme.cardShadow.opacity(isLifted ? 2.2 : 1), radius: isLifted ? 10 : 3, y: isLifted ? 6 : 1)
@@ -245,7 +231,7 @@ struct CanvasCardView: View, Equatable {
     }
 
     @ViewBuilder private var agentBadge: some View {
-        if let agentEdit, lodTitle == nil {
+        if let agentEdit {
             ZoomReader(canvas: app.canvas) { scale in
                 // Computed outside the (nonisolated) alignment-guide closure.
                 let lift = 4 / scale
@@ -382,26 +368,6 @@ extension CardDetail {
     var linkPreview: LinkPreviewInfo? { if case .link(let i) = self { return i } else { return nil } }
     var columnChildCount: Int { if case .column(let n, _) = self { return n } else { return 0 } }
     var columnDropLineY: CGFloat? { if case .column(_, let y) = self { return y } else { return nil } }
-}
-
-/// Zoomed-out rendering: title only, in a font that stays legible on screen.
-struct CardLODView: View {
-    let title: String
-    let kind: ItemKind
-    let scale: CGFloat
-    /// Lines that fit in the card's on-screen height.
-    let maxLines: Int
-
-    var body: some View {
-        let s = max(scale, 0.05)
-        Text(kind == .ref ? "↗ \(title)" : title)
-            .font(.system(size: 9 / s, weight: .semibold))
-            .foregroundStyle(kind == .ref ? Theme.reference : Color.primary)
-            .lineLimit(min(3, maxLines))
-            .padding(.horizontal, 5 / s)
-            .padding(.vertical, 3 / s)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-    }
 }
 
 /// Bottom-right resize grip (two diagonal strokes).

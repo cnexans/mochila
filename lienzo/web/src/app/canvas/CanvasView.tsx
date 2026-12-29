@@ -237,7 +237,7 @@ export function CanvasView() {
   const showDots = dot >= 8
   const empty = doc != null && doc.snapshot.items.length === 0 && app.pendingCards.value.length === 0
   return (
-    <div ref={rootRef} class={`canvas${v.scale < 0.3 ? ' lod' : ''}`} data-testid="canvas" tabIndex={0} role="application"
+    <div ref={rootRef} class="canvas" data-testid="canvas" tabIndex={0} role="application"
       aria-label={doc ? `Lienzo de ${doc.snapshot.board.title}` : 'Lienzo'}
       style={showDots ? { backgroundSize: `${dot}px ${dot}px`, backgroundPosition: `${v.x}px ${v.y}px` } : { backgroundImage: 'none' }}>
       <ConnectionsCanvas />

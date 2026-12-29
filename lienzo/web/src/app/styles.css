@@ -122,7 +122,6 @@ button { cursor: pointer; }
 .card.color-blue { background: var(--fill-blue); border-color: color-mix(in srgb, var(--accent-blue) 35%, var(--card-border)); }
 .card.color-red { background: var(--fill-red); border-color: color-mix(in srgb, var(--accent-red) 40%, var(--card-border)); }
 .card.color-purple { background: var(--fill-purple); border-color: color-mix(in srgb, var(--accent-purple) 40%, var(--card-border)); }
-.canvas.lod .card-content > * { visibility: hidden; }
 
 .agent-badge {
   position: absolute; top: -9px; right: 8px; padding: 1px 7px; border-radius: 9px;

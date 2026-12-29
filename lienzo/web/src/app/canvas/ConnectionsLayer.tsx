@@ -78,8 +78,8 @@ export function ConnectionsCanvas() {
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
       ctx.clearRect(0, 0, size.width, size.height)
       const scale = app.viewport.peek().scale
-      const lineWidth = Math.min(2.5, Math.max(1.2, 1.6 * scale))
-      const head = Math.min(14, Math.max(6, 10 * scale))
+      const lineWidth = Math.max(0.4, 1.6 * scale) // Arrows shrink and grow with the cards.
+      const head = Math.max(1.5, 10 * scale)
       const selectedId = app.selectedConnectionId.peek()
       const bounds = { x: -40, y: -40, width: size.width + 80, height: size.height + 80 }
       for (const { connection, route } of connectionRoutes(app)) {
@@ -89,7 +89,7 @@ export function ConnectionsCanvas() {
         const color = connectionColor(canvas, connection.color, selected)
         ctx.strokeStyle = color
         ctx.fillStyle = color
-        const dash = connection.style === 'dashed' ? [8, 5] : connection.style === 'dotted' ? [1, 5] : []
+        const dash = connection.style === 'dashed' ? [8 * scale, 5 * scale] : connection.style === 'dotted' ? [0.01, 5 * scale] : []
         drawArrow(ctx, route.trimmed(head * 0.8), route.start, route.end, selected ? lineWidth + 1 : lineWidth, head, dash)
       }
       const connect = app.connectDrag.peek()
@@ -132,6 +132,7 @@ export function ConnectionLabels() {
   const editing = app.labelEditing.value
   const selectedId = app.selectedConnectionId.value
   const size = app.canvasSize.value
+  const scale = app.viewport.value.scale
   const chips = []
   for (const { connection, route } of connectionRoutes(app)) {
     const isEditing = editing?.connectionId === connection.id
@@ -144,7 +145,7 @@ export function ConnectionLabels() {
       <LabelEditor key={connection.id} style={style} />
     ) : (
       <div key={connection.id} class={`connection-label${connection.id === selectedId ? ' selected' : ''}${connection.color ? ` accent-${connection.color}` : ''}`}
-        style={style} data-testid={`connection.label.${connection.id}`}>{label}</div>
+        style={{ ...style, transform: `translate(-50%, -50%) scale(${scale})` }} data-testid={`connection.label.${connection.id}`}>{label}</div>
     ))
   }
   return <div class="connection-labels">{chips}</div>

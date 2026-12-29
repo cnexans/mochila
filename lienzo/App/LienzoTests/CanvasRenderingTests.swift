@@ -66,12 +66,12 @@ final class CanvasRenderingTests: XCTestCase {
         XCTAssertLessThan(small.cullRect.width, kept.cullRect.width / 2)
     }
 
-    func testLevelOfDetailAndMediaScaleFollowTheZoom() {
+    func testHandlesAndMediaScaleFollowTheZoom() {
         let far = CardRenderState.next(after: .empty, viewport: Viewport(offset: .zero, scale: 0.3), canvasSize: size, recenter: false)
-        XCTAssertTrue(far.lod)
+        XCTAssertTrue(far.isFar)
         XCTAssertEqual(far.mediaScale, 0.5)
         let near = CardRenderState.next(after: far, viewport: Viewport(offset: .zero, scale: 1.3), canvasSize: size, recenter: false)
-        XCTAssertFalse(near.lod)
+        XCTAssertFalse(near.isFar)
         XCTAssertEqual(near.mediaScale, 2)
         // No canvas size yet: nothing is rendered.
         XCTAssertEqual(CardRenderState.next(after: .empty, viewport: Viewport(), canvasSize: .zero, recenter: false), .empty)

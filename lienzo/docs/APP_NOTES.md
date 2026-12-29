@@ -142,7 +142,8 @@ Nothing but `AppModel` / `LibraryModel` writes to the store.
   rectangle (`CardCulling.rect`) is the visible world rect grown by half the 240 pt screen margin and
   snapped outward to a power-of-two world grid of about that size, so pan steps that do not cross a grid
   line keep exactly the same rectangle (`LienzoTests/CardCullingTests`).
-  Below 40 % zoom cards render as title-only blocks (`CardLODView`) at their layout height.
+  Zooming only scales: cards, connection labels and arrows look the same at any zoom (no simplified far view).
+  Below 40 % cards just lose their handles, which keep their on-screen size (`CardRenderState.isFar`).
 - Cards live in one world-space layer (`CanvasCardsLayer`): each card (`CanvasCardView`) is laid out at its
   world size and offset to its world origin, and the canvas applies `scaleEffect(scale, anchor: .topLeading)`
   plus the viewport offset to the layer as a whole. The layer is `Equatable` on (culling rect, scale) and
@@ -303,7 +304,7 @@ window views (`ContentView`, `MainToolbar`, `BreadcrumbView`, `SidebarView`).
 | `Canvas/CanvasView.swift` (macOS) | canvas composition, background gestures, marquee, empty hint, zoom control |
 | `Canvas/WorldHostView.swift` (macOS) | the cards hosted in AppKit with the viewport in the container's bounds, raster scale, hover tracking (CA6) |
 | `Support/RenderLatencyProbe.swift`, `Support/PerfAutopilot.swift` | pan / zoom frame timing and the self-driving CA6 sequence (`LIENZO_EXPOSE_TIMINGS` only) |
-| `Canvas/CanvasCardView.swift` | card chrome, gestures, connect dot, resize handle, agent badge, flash, LOD view, context menu |
+| `Canvas/CanvasCardView.swift` | card chrome, gestures, connect dot, resize handle, agent badge, flash, context menu |
 | `Canvas/ConnectionsLayer.swift`, `Canvas/ConnectionGeometry.swift` | arrows, labels, geometry |
 | `Canvas/ConnectionEditing.swift` | bending arrows: drag state, handles, form bar |
 | `Canvas/CanvasEventMonitor.swift` | NSEvent monitor (scroll, pinch, space-pan, keys) |
@@ -378,8 +379,7 @@ coordinate conversion (see "CA6 rendering").
    single `store.read`) into a dictionary keyed by item id, add a `CardDetail` case and fill it in
    `CanvasContentLayers.detail(for:)`.
 4. Add the `switch` case in `CanvasCardView.content`, the double-click behavior in `AppModel.openItem`,
-   title editing in `AppModel.startEditing` (if any), context-menu entries in `CardContextMenu`, the
-   LOD title in `CanvasContentLayers.lodTitle(for:)` and an icon in `CardIcon`.
+   title editing in `AppModel.startEditing` (if any), context-menu entries in `CardContextMenu` and an icon in `CardIcon`.
 5. AppKit-backed content (WKWebView, text views, `ProgressView`) must not live inside the scaled card:
    render a placeholder in the card and put the live view in a screen-space overlay like
    `InlineEditorsLayer` / `VideoPlayerLayer` (one player, for `canvas.playingVideoId` only).
@@ -537,7 +537,7 @@ in the note editor `[[` opens suggestions (↑/↓, ⏎ or ⇥ accepts, ⎋ dism
   nudge, context menu (open, color, copy deep link, copy id, duplicate, delete), double-click → note.
 - Cards: markdown notes with clickable checklists and wiki/deep links, inline editing; board cards with
   preview; ref cards with navigation + center + flash; columns with drag in/out and insertion line;
-  simple link/video/image cards; title-only LOD when zoomed out; viewport culling (500 cards).
+  simple link/video/image cards; viewport culling (500 cards).
 
 ### Done (part 2)
 - Rich cards: link (og:image hidden on failure, site · domain, title, summary; double-click opens the
