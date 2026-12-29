@@ -18,6 +18,7 @@ export const SHORTCUT_GROUPS: ShortcutGroup[] = [
     title: 'Crear',
     shortcuts: [
       { keys: 'Mod+N / N', label: 'Nueva nota' },
+      { keys: 'E', label: 'Elementos…' },
       { keys: 'C', label: 'Nueva columna' },
       { keys: 'Mod+Alt+N / B', label: 'Nuevo sub-tablero' },
       { keys: 'Mod+Shift+N / Shift+N', label: 'Nuevo tablero' },

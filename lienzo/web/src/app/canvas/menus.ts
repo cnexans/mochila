@@ -1,5 +1,7 @@
 // Context menus of the canvas (twins of CardContextMenu and the connection menu of ConnectionsLayer.swift).
-import type { ItemColor } from '../../core'
+import { ElementPreset } from '../../core'
+import type { Item, ItemColor } from '../../core'
+import { isElement } from '../model'
 import type { AppModel } from '../model'
 import type { ContextMenuItem } from '../state'
 
@@ -20,6 +22,17 @@ export function colorName(color: ItemColor | null): string {
 function colorItems(current: ItemColor | null, pick: (c: ItemColor | null) => void): ContextMenuItem[] {
   return [null, ...ITEM_COLORS].map((color) => ({
     label: colorName(color), checked: current === color, action: () => pick(color), testId: `menu.color.${color ?? 'default'}`,
+  }))
+}
+
+/** «Convertir en»: the catalogue by group. */
+function convertItems(app: AppModel, item: Item, targets: () => string[]): ContextMenuItem[] {
+  return ElementPreset.groups.map((group) => ({
+    label: group.title,
+    testId: `menu.convert.${group.id}`,
+    submenu: ElementPreset.all.filter((e) => e.group === group.id).map((preset) => ({
+      label: preset.title, checked: isElement(item, preset), action: () => app.convert(targets(), preset), testId: `menu.element.${preset.id}`,
+    })),
   }))
 }
 
@@ -59,6 +72,7 @@ export function cardMenu(app: AppModel, id: string): ContextMenuItem[] {
   }
   const targets = () => app.targetIds(id)
   items.push({ label: 'Color', submenu: colorItems(item.color, (c) => app.setColor(c, targets())), testId: 'menu.color' })
+  if (item.kind === 'note') items.push({ label: 'Convertir en', submenu: convertItems(app, item, targets), testId: 'menu.convert' })
   if (app.layout.value.columnOf.has(id)) items.push({ label: 'Sacar de la columna', action: () => app.moveOutOfColumn(targets()) })
   items.push({ label: 'Traer al frente', action: () => app.bringToFront(targets()) })
   if (app.selection.value.length === 2 && app.isSelected(id)) items.push({ label: 'Conectar las dos tarjetas', action: () => app.connectSelection() })
@@ -94,6 +108,7 @@ export function connectionMenu(app: AppModel, id: string): ContextMenuItem[] {
 export function backgroundMenu(app: AppModel, world: { x: number; y: number }): ContextMenuItem[] {
   return [
     { label: 'Nueva nota aquí', action: () => app.createNote(world), testId: 'menu.newNote' },
+    { label: 'Elementos…', action: () => { app.showsElements.value = true }, testId: 'menu.elements' },
     { label: 'Nueva columna', action: () => app.createColumn() },
     { label: 'Nuevo sub-tablero', action: () => app.createChildBoardCard() },
     { label: 'Añadir enlace…', action: () => { app.urlPrompt.value = 'link' } },

@@ -4,7 +4,7 @@ import { useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks'
 import { useApp } from '../context'
 import type { AppModel } from '../model'
 import type { PaletteMode } from '../state'
-import { IconActivity, IconBoard, IconDoc, IconInfo, IconSearch, IconSquareCheck, IconText, IconUpload, KindIcon } from './icons'
+import { IconActivity, IconBoard, IconDoc, IconElements, IconInfo, IconSearch, IconSquareCheck, IconText, IconUpload, KindIcon } from './icons'
 import { Segmented, trapTab, useEscape, useRestoreFocus } from './modal'
 import {
   PALETTE_SCOPES, emptyResultsText, movedSelection, palettePlaceholder, paletteResults, paletteScopeTitle, resultCountText, snippetParts,
@@ -27,6 +27,7 @@ function EntryIcon({ icon }: { icon: PaletteIcon }) {
     case 'json': return <IconBraces size={15} />
     case 'archive': return <IconBox size={15} />
     case 'newBoard': return <IconNewBoard size={15} />
+    case 'elements': return <IconElements size={15} />
     case 'doc': return <IconText size={15} />
     default: return <KindIcon kind={icon} size={15} />
   }

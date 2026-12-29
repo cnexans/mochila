@@ -9,8 +9,9 @@ import { saveState } from '../saveState'
 import { BoardMap } from './BoardMap'
 import { toggleBoardMap } from './boardGraph'
 import { CommandPalette } from './CommandPalette'
+import { ElementsPanel } from './ElementsPanel'
 import {
-  IconActivity, IconBack, IconBoard, IconColumn, IconConnect, IconDownload, IconForward, IconHelp, IconImage, IconInfo, IconLink,
+  IconActivity, IconBack, IconBoard, IconColumn, IconConnect, IconDownload, IconElements, IconForward, IconHelp, IconImage, IconInfo, IconLink,
   IconNote, IconRedo, IconSearch, IconSidebar, IconUndo, IconUp, IconUpload, IconVideo,
 } from './icons'
 import { Inspector } from './Inspector'
@@ -70,6 +71,7 @@ function Toolbar() {
       </div>
       <div class="toolbar-group tools">
         <ToolButton label="Nota" help="Nueva nota (N)" testId="toolbar.newNote" disabled={!has} onClick={() => app.createNote()}><IconNote size={17} /></ToolButton>
+        <ToolButton label="Elementos" help="Notas adhesivas, formas y piezas de sistemas (E)" testId="toolbar.elements" disabled={!has} onClick={() => { app.showsElements.value = true }}><IconElements size={17} /></ToolButton>
         <ToolButton label="Enlace" help="Añadir un enlace (L)" testId="toolbar.newLink" disabled={!has} onClick={() => { app.urlPrompt.value = 'link' }}><IconLink size={17} /></ToolButton>
         <ToolButton label="Imagen" help="Añadir imágenes (I)" testId="toolbar.newImage" disabled={!has} onClick={() => app.chooseImages()}><IconImage size={17} /></ToolButton>
         <ToolButton label="Video" help="Añadir un video de YouTube (V)" testId="toolbar.newVideo" disabled={!has} onClick={() => { app.urlPrompt.value = 'video' }}><IconVideo size={17} /></ToolButton>
@@ -203,6 +205,7 @@ export function App({ app }: { app: AppModel }) {
         <BoardMap />
         <TrashDialog />
         <CommandPalette />
+        <ElementsPanel />
         <UrlPrompt />
         <ExportDialog />
         <ConfirmDialog />

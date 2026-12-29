@@ -100,6 +100,8 @@ export const GRID_GAP = 40
 
 export const CardMetrics = {
   minWidth: 120,
+  /** Smallest side of a note with a look. */
+  minElementSide: 40,
   maxWidth: 1600,
   /** Minimum rendered height of an auto-height card. */
   minAutoHeight: 40,

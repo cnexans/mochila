@@ -143,6 +143,67 @@ describe('editing', () => {
     expect(text.height).toBeLessThanOrEqual(grown.height * 0.6 + 1)
   })
 
+  it('creates elements from the panel, adds another sticky below, converts and resizes both sides', async () => {
+    await fresh()
+    await newBoard(page)
+    await page.keyboard.press('Escape')
+    const editing = () => page.waitForFunction(() => document.activeElement?.getAttribute('data-testid') === 'note.editor')
+    const shots = process.env.LIENZO_SHOTS
+    const shot = async (o: { path: string }) => { await page.waitForTimeout(400); await page.screenshot(o) }
+    await page.getByTestId('toolbar.elements').click()
+    if (shots) await shot({ path: `${shots}/panel.png` })
+    await page.getByTestId('elements.search').fill('cola')
+    await page.getByTestId('element.queue').click()
+    // The name is selected: typing replaces it.
+    await editing()
+    await page.keyboard.type('Pedidos')
+    await page.keyboard.press('Escape')
+    expect((await items(page)).map((i) => [i.content.look, i.content.text])).toEqual([['queue', 'Pedidos']])
+
+    // An empty shape stays; an empty text goes away.
+    await page.keyboard.press('e')
+    await page.getByTestId('element.text').click()
+    await editing()
+    await page.keyboard.press('Escape')
+    expect((await items(page)).length).toBe(1)
+
+    await page.keyboard.press('e')
+    await page.getByTestId('elements.search').fill('adhesiva')
+    await page.keyboard.press('Enter')
+    await editing()
+    await page.keyboard.type('Uno')
+    await page.keyboard.press('Escape')
+    const first = (await items(page)).find((i) => i.content.look === 'sticky')
+    await model(`(app) => app.setColor('blue', ['${first.id}'])`)
+    if (shots) await shot({ path: `${shots}/sticky.png` })
+    // The place below must be free for the new one to land there.
+    await model(`(app) => app.deleteItems(app.doc.value.snapshot.items.filter((i) => i.id !== '${first.id}').map((i) => i.id))`)
+    await page.getByTestId(`card.${first.id}`).click()
+    await page.getByTestId(`card.${first.id}.addSticky`).click()
+    await editing()
+    await page.keyboard.press('Escape')
+    const second = (await items(page)).find((i) => i.content.look === 'sticky' && i.id !== first.id)
+    expect([second.color, second.x, second.content.text]).toEqual(['blue', first.x, ''])
+    expect(second.y).toBeGreaterThan(first.y)
+
+    await page.getByTestId(`card.${first.id}`).click({ button: 'right' })
+    await page.getByTestId('menu.convert').click()
+    await page.getByTestId('menu.convert.systems').click()
+    if (shots) await shot({ path: `${shots}/convert.png` })
+    await page.getByTestId('menu.element.database').click()
+    const converted = (await items(page)).find((i) => i.id === first.id)
+    expect([converted.content.look, converted.content.icon ?? null, converted.content.text]).toEqual(['cylinder', 'database', 'Uno'])
+    await page.getByTestId('toolbar.undo').click()
+    expect((await items(page)).find((i) => i.id === first.id).content.look).toBe('sticky')
+
+    await page.getByTestId(`card.${second.id}`).click()
+    const handle = await center(page, `card.${second.id}.resize`)
+    const before = await model<any>(`(app) => app.displayFrame('${second.id}')`)
+    await drag(page, handle, { x: handle.x - 40, y: handle.y + 60 })
+    const resized = (await items(page)).find((i) => i.id === second.id)
+    expect([resized.w, resized.h]).toEqual([before.width - 40, before.height + 60])
+  })
+
   it('navigates into a sub-board and back, and follows wiki links', async () => {
     await fresh()
     await newBoard(page)

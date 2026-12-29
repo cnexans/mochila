@@ -2,7 +2,7 @@
 // arrows on a <canvas>, marquee, drop indicator, pending cards, zoom control and minimap.
 import { memo } from 'preact/compat'
 import { useEffect, useLayoutEffect, useRef } from 'preact/hooks'
-import { ElementLook, itemLook } from '../../core'
+import { ElementLook, ElementPreset, itemLook } from '../../core'
 import type { Item } from '../../core'
 import { useApp } from '../context'
 import { CardMetrics, R, VP } from '../geometry'
@@ -133,7 +133,11 @@ const CardShell = memo(function CardShell({ id }: { id: string }) {
         </div>
       </div>
       {agentActive ? <div class="agent-badge" data-testid={`card.${id}.agentBadge`} title="Tarjeta resaltada">{agent!.imported ? 'importada' : agent!.actor}</div> : null}
-      {showResize ? <div class="resize-handle" data-handle="resize" data-testid={`card.${id}.resize`} role="separator" aria-label="Cambiar tamaño" /> : null}
+      {showResize && look === 'sticky' ? (
+        <button type="button" class="sticky-add" data-interactive data-testid={`card.${id}.addSticky`} title="Añadir otra nota adhesiva debajo" aria-label="Añadir otra nota adhesiva debajo"
+          style={{ transform: `scale(${1 / app.viewport.value.scale})` }} onClick={() => app.createElement(ElementPreset.required('sticky'), item)}><IconPlus size={14} /></button>
+      ) : null}
+      {showResize ? <div class={`resize-handle${look && look !== 'text' ? ' corner' : ''}`} data-handle="resize" data-testid={`card.${id}.resize`} role="separator" aria-label="Cambiar tamaño" /> : null}
       {showConnect ? <div class="connect-dot" data-handle="connect" data-testid={`card.${id}.connect`} role="button" aria-label="Conectar" title="Arrastra hasta otra tarjeta para conectar" /> : null}
     </div>
   )

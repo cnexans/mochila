@@ -24,10 +24,15 @@ export function elementTextOffset(look: ElementLook, width: number, height: numb
 }
 
 export function ElementGlyph({ item }: { item: Item }) {
-  const icon = ElementIcon.data(item.content.icon)
+  return <IconGlyph name={item.content.icon} size={32} />
+}
+
+/** Icon of the catalogue; nothing for an unknown name. */
+export function IconGlyph({ name, size }: { name: string | null | undefined; size: number }) {
+  const icon = ElementIcon.data(name)
   if (!icon) return null
   return (
-    <svg class="element-icon" width={32} height={32} viewBox={`0 0 ${ElementIcon.box} ${ElementIcon.box}`} fill="none"
+    <svg class="element-icon" width={size} height={size} viewBox={`0 0 ${ElementIcon.box} ${ElementIcon.box}`} fill="none"
       stroke="currentColor" stroke-width={2} stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
       {icon.tint ? <path d={icon.tint} fill="currentColor" fill-opacity={0.18} stroke="none" /> : null}
       <path d={icon.path} />

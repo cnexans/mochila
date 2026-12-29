@@ -75,7 +75,7 @@ export function NoteEditor({ app, itemId }: { app: AppModel; itemId: string }) {
     const el = ref.current
     if (!el) return
     el.focus({ preventScroll: true })
-    el.setSelectionRange(el.value.length, el.value.length)
+    el.setSelectionRange(app.editing.peek()?.selectsAll ? 0 : el.value.length, el.value.length)
   }, [])
 
   const suggestions = wiki ? wikiSuggestions(app, wiki.query) : []

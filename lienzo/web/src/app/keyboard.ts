@@ -10,7 +10,7 @@ const typing = (t: EventTarget | null) =>
 
 /** A dialog, menu or overlay is open: canvas shortcuts, paste and copy do not apply. */
 export function isModalOpen(app: AppModel): boolean {
-  return app.palette.value != null || app.urlPrompt.value != null || app.confirm.value != null ||
+  return app.palette.value != null || app.urlPrompt.value != null || app.showsElements.value || app.confirm.value != null ||
     app.exportDialog.value != null || app.lightbox.value != null || app.helpVisible.value ||
     app.contextMenu.value != null || boardMapVisible.value || trashVisible.value
 }
@@ -113,6 +113,7 @@ export function installKeyboard(app: AppModel, hooks: KeyboardHooks): () => void
     }
     switch (key) {
       case 'n': return run(() => app.createNote())
+      case 'e': return run(() => { if (app.currentBoardId.value) app.showsElements.value = true })
       case 'c': return run(() => app.createColumn())
       case 'b': return run(() => app.createChildBoardCard())
       case 'l': return run(() => { app.urlPrompt.value = 'link' })

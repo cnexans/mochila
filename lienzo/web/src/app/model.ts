@@ -29,6 +29,11 @@ const CONNECT_DOT_REACH = 28
 const placeAt = (x: number, y: number): core.Placement => ({ type: 'at', x, y })
 const PLACE_AUTO: core.Placement = { type: 'auto' }
 
+/** Whether a note already is this element. */
+export function isElement(item: core.Item, preset: core.ElementPreset): boolean {
+  return (item.content.look ?? null) === preset.look && (item.content.icon ?? null) === preset.icon
+}
+
 export class AppModel {
   // MARK: Library
   readonly boardList = signal<BoardListEntry[]>([])
@@ -92,6 +97,8 @@ export class AppModel {
 
   // MARK: Window
   readonly statusMessage = signal<StatusMessage | null>(null)
+  /** «Elementos» is open. */
+  readonly showsElements = signal(false)
   readonly urlPrompt = signal<URLPromptKind | null>(null)
   readonly sidebarRenamingId = signal<string | null>(null)
   readonly sidebarVisible = signal(true)
@@ -824,7 +831,9 @@ export class AppModel {
         frame = { ...frame, width: resize.width }
         const item = this.item(id)
         if (item) {
-          if (core.itemLook(item)) frame.height = CanvasLayout.heightOf(item, resize.width, this.measured.get(id))
+          if (core.itemLook(item)) {
+            frame.height = CanvasLayout.heightOf(resize.height == null ? item : { ...item, h: resize.height }, resize.width, this.measured.get(id))
+          }
           const fixed = CardMetrics.fixedHeight(item, resize.width)
           if (fixed != null) frame.height = fixed
         }
@@ -1030,34 +1039,48 @@ export class AppModel {
     this.perform('Conectar tarjetas', (w) => core.connect(w, fromId, target))
   }
 
-  resizeChanged(id: string, startX: number, locationX: number): void {
+  resizeChanged(id: string, start: Point, location: Point): void {
     if (this.cancelledGestureId === id) return
     if (this.resize.value && this.resize.value.id !== id) this.resize.value = null
     const v = this.viewport.value
     if (!this.resize.value) {
       this.commitEditing()
       const frame = this.layout.value.frame(id)
-      if (!this.item(id) || !frame) return
+      const item = this.item(id)
+      if (!item || !frame) return
       this.flushNudge()
-      this.resize.value = { id, startWidth: frame.width, width: frame.width, startPointerX: (startX - v.x) / v.scale }
+      const look = core.itemLook(item)
+      this.resize.value = {
+        id, startWidth: frame.width, width: frame.width, startPointerX: (start.x - v.x) / v.scale,
+        startHeight: look && look !== 'text' ? frame.height : null, startPointerY: (start.y - v.y) / v.scale, height: null,
+      }
     }
     const resize = this.resize.value!
-    const delta = (locationX - v.x) / v.scale - resize.startPointerX
-    const width = Math.round(Math.min(CardMetrics.maxWidth, Math.max(CardMetrics.minWidth, resize.startWidth + delta)))
-    if (width !== resize.width) this.resize.value = { ...resize, width }
+    const delta = (location.x - v.x) / v.scale - resize.startPointerX
+    const minWidth = core.itemLook(this.item(id)) ? CardMetrics.minElementSide : CardMetrics.minWidth
+    const width = Math.round(Math.min(CardMetrics.maxWidth, Math.max(minWidth, resize.startWidth + delta)))
+    let height = resize.height
+    if (resize.startHeight != null) {
+      const dy = (location.y - v.y) / v.scale - resize.startPointerY
+      // Untouched until the pointer moves vertically, so a sideways drag keeps the automatic height.
+      if (height != null || Math.abs(dy) >= 2) {
+        height = Math.round(Math.min(CardMetrics.maxWidth, Math.max(CardMetrics.minElementSide, resize.startHeight + dy)))
+      }
+    }
+    if (width !== resize.width || height !== resize.height) this.resize.value = { ...resize, width, height }
   }
 
-  resizeEnded(id: string, startX: number, locationX: number): void {
+  resizeEnded(id: string, start: Point, location: Point): void {
     if (this.cancelledGestureId === id) {
       this.cancelledGestureId = null
       return
     }
-    this.resizeChanged(id, startX, locationX)
+    this.resizeChanged(id, start, location)
     const resize = this.resize.value
     if (!resize || resize.id !== id) return
     this.resize.value = null
-    if (Math.abs(resize.width - resize.startWidth) < 1 || !this.item(id)) return
-    this.perform('Cambiar tamaño', (w) => core.editItem(w, id, { w: resize.width }))
+    if ((Math.abs(resize.width - resize.startWidth) < 1 && resize.height == null) || !this.item(id)) return
+    this.perform('Cambiar tamaño', (w) => core.editItem(w, id, { w: resize.width, h: resize.height == null ? null : { value: resize.height } }))
   }
 
   // MARK: - Viewport
@@ -1184,6 +1207,48 @@ export class AppModel {
     const origin = this.creationOrigin({ width: probe.w, height: core.estimatedHeight(probe) })
     const result = this.perform('Nueva nota', (w) => core.addNote(w, boardId, text, null, null, placeAt(origin.x, origin.y)))
     if (result) this.select(result.value.id)
+  }
+
+  /**
+   * Adds an element of the catalogue at the center of the canvas (or below `sibling`, with its color and size) and
+   * starts editing its text. System pieces start with their name, selected so that typing replaces it.
+   */
+  createElement(preset: core.ElementPreset, sibling: core.Item | null = null): void {
+    const boardId = this.currentBoardId.value
+    if (!boardId) return
+    if (!preset.look) return this.createNote()
+    this.commitEditing()
+    this.commitLabelEditing()
+    const text = preset.icon == null && preset.id !== 'queue' ? '' : preset.title
+    const content = core.ElementPreset.content(preset, text)
+    let placement: core.Placement
+    if (sibling) {
+      placement = { type: 'near', itemId: sibling.id, direction: 'below' }
+    } else {
+      const probe = core.makeItem({ boardId: '', kind: 'note', content, w: preset.width })
+      const origin = this.creationOrigin({ width: preset.width, height: core.estimatedHeight(probe) })
+      placement = placeAt(origin.x, origin.y)
+    }
+    const result = this.perform(`Añadir ${preset.title.toLowerCase()}`, (w) => core.addItem(w, boardId, {
+      kind: 'note', content, w: sibling?.w ?? preset.width, h: sibling?.h ?? null, color: sibling?.color ?? null, placement,
+    }))
+    if (!result) return
+    this.select(result.value.id)
+    // An empty text cannot be seen, so it goes away like an empty note; an empty shape stays.
+    this.startEditing(result.value.id, preset.look === 'text' ? result.batch?.id ?? null : null, text.length > 0)
+  }
+
+  /** «Convertir en»: turns the notes among `ids` into an element. */
+  convert(ids: string[], preset: core.ElementPreset): void {
+    this.commitEditing()
+    const notes = ids.filter((id) => {
+      const item = this.item(id)
+      return item?.kind === 'note' && !isElement(item, preset)
+    })
+    if (notes.length === 0) return
+    this.perform(`Convertir en ${preset.title.toLowerCase()}`, (w) => {
+      for (const id of notes) core.editItem(w, id, { element: preset })
+    })
   }
 
   createColumn(): void {
@@ -1482,7 +1547,7 @@ export class AppModel {
 
   // MARK: - Editing
 
-  startEditing(id: string, creationBatchId: string | null = null): void {
+  startEditing(id: string, creationBatchId: string | null = null, selectsAll = false): void {
     const item = this.item(id)
     if (!item || this.editing.value?.itemId === id) return
     this.commitEditing()
@@ -1490,7 +1555,7 @@ export class AppModel {
     let state: EditingState
     if (item.kind === 'note') {
       const text = item.content.text ?? ''
-      state = { itemId: id, mode: 'noteText', text, original: text, creationBatchId }
+      state = { itemId: id, mode: 'noteText', text, original: text, creationBatchId, selectsAll }
     } else if (item.kind === 'ref') {
       this.openItem(id)
       return

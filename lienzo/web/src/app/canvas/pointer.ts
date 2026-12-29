@@ -16,7 +16,7 @@ type Gesture =
   | { kind: 'card'; pointerId: number; id: string; start: Point; moved: boolean; extend: boolean; target: Element; pan: boolean; last: Point }
   | { kind: 'background'; pointerId: number; start: Point; moved: boolean; extend: boolean; pan: boolean; last: Point }
   | { kind: 'pan'; pointerId: number; last: Point }
-  | { kind: 'resize'; pointerId: number; id: string; startX: number }
+  | { kind: 'resize'; pointerId: number; id: string; start: Point }
   | { kind: 'connect'; pointerId: number; id: string }
 
 export function installCanvasInput(root: HTMLElement, app: AppModel): () => void {
@@ -107,7 +107,7 @@ export function installCanvasInput(root: HTMLElement, app: AppModel): () => void
     if (handle && id) {
       e.preventDefault()
       gesture = handle.getAttribute('data-handle') === 'resize'
-        ? { kind: 'resize', pointerId: e.pointerId, id, startX: point.x }
+        ? { kind: 'resize', pointerId: e.pointerId, id, start: point }
         : { kind: 'connect', pointerId: e.pointerId, id }
       capture()
       return
@@ -162,7 +162,7 @@ export function installCanvasInput(root: HTMLElement, app: AppModel): () => void
         gesture.last = point
         break
       case 'resize':
-        app.resizeChanged(gesture.id, gesture.startX, point.x)
+        app.resizeChanged(gesture.id, gesture.start, point)
         break
       case 'connect':
         app.connectDragChanged(gesture.id, point)
@@ -247,7 +247,7 @@ export function installCanvasInput(root: HTMLElement, app: AppModel): () => void
         break
       case 'resize':
         if (cancelled) app.resize.value = null
-        else app.resizeEnded(g.id, g.startX, point.x)
+        else app.resizeEnded(g.id, g.start, point)
         break
       case 'connect':
         if (cancelled) app.connectDrag.value = null

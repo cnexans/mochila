@@ -65,7 +65,7 @@ describe('palette logic', () => {
     const results = paletteResults({ mode: 'quick', query: '', scope: 'library' }, context())
     expect(titles(results).slice(0, 5)).toEqual(['Ir a Diseño', 'Ir a Diseño web', 'Ir a Plan de diseño', 'Ir a Rediseñar', 'Ir a Notas'])
     expect(titles(results).slice(5)).toEqual([
-      'Nueva nota', 'Nueva columna', 'Nuevo sub-tablero', 'Añadir enlace…', 'Añadir video de YouTube…', 'Añadir imágenes…',
+      'Nueva nota', 'Elementos…', 'Nueva columna', 'Nuevo sub-tablero', 'Añadir enlace…', 'Añadir video de YouTube…', 'Añadir imágenes…',
       'Mostrar «Este tablero»', 'Mostrar actividad', 'Importar archivo .lienzo…', 'Exportar tablero como Markdown…',
       'Exportar tablero como JSON…', 'Exportar tablero como archivo .lienzo…',
     ])
@@ -81,6 +81,13 @@ describe('palette logic', () => {
     expect(paletteCommands(true).every((c) => c.available)).toBe(true)
     const typed = paletteResults({ mode: 'quick', query: 'hola', scope: 'library' }, context({ hasBoard: false, currentBoardId: null, boardList: [] }))
     expect(titles(typed)).toEqual(['Buscar «hola»'])
+  })
+
+  it('offers the elements that match the text', () => {
+    const results = paletteResults({ mode: 'quick', query: 'postgres', scope: 'library' }, context())
+    expect(results[0]).toMatchObject({ id: 'element.database', title: 'Añadir base de datos', action: { type: 'command', command: { type: 'newElement', id: 'database' } } })
+    const closed = paletteResults({ mode: 'quick', query: 'postgres', scope: 'library' }, context({ hasBoard: false, currentBoardId: null, boardList: [] }))
+    expect(titles(closed)).toEqual(['Buscar «postgres»'])
   })
 
   it('filters commands and adds dynamic entries for typed text', () => {

@@ -98,6 +98,12 @@ export function runPaletteCommand(app: AppModel, command: PaletteCommand): void 
       if (command.text) app.createNoteWithText(command.text)
       else app.createNote()
       break
+    case 'showElements':
+      app.showsElements.value = true
+      break
+    case 'newElement':
+      app.createElement(core.ElementPreset.required(command.id))
+      break
     case 'newColumn':
       app.createColumn()
       break

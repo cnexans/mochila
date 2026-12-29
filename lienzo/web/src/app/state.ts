@@ -62,7 +62,10 @@ export interface CardDragState {
   dropTarget: ColumnDropTarget | null
 }
 
-export interface ResizeState { id: string; startWidth: number; width: number; startPointerX: number }
+export interface ResizeState { id: string; startWidth: number; width: number; startPointerX: number
+  /** Only notes with a box of their own change height; `height` is null until the pointer moves vertically. */
+  startHeight: number | null; startPointerY: number; height: number | null
+}
 export interface ConnectDragState { fromId: string; pointer: Point; targetId: string | null }
 export interface MarqueeState { startWorld: Point; current: Point; baseSelection: string[] }
 export interface NudgeState { ids: string[]; dx: number; dy: number }
@@ -77,6 +80,8 @@ export interface EditingState {
   original: string
   /** Batch that created the note being edited: an empty new note is removed without an undo step. */
   creationBatchId: string | null
+  /** The editor opens with its text selected, so typing replaces it. */
+  selectsAll?: boolean
 }
 export interface LabelEditingState { connectionId: string; text: string; original: string }
 

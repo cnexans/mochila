@@ -1,6 +1,6 @@
 // Results of the command palette (twin of App/Shared/Model/AppModel+Palette.swift and the board ranking of
 // WikiAutocomplete in AppModel+WikiAutocomplete.swift). Pure: no DOM, no app model.
-import { SearchHitMarks, URLTools, YouTube } from '../../core'
+import { ElementPreset, SearchHitMarks, URLTools, YouTube } from '../../core'
 import type { BoardListEntry, ExportFormat, ItemKind, SearchHit } from '../../core'
 import type { InspectorTab, PaletteMode } from '../state'
 
@@ -23,6 +23,8 @@ export function palettePlaceholder(mode: PaletteMode): string {
 /** Commands offered by the quick palette. */
 export type PaletteCommand =
   | { type: 'newNote'; text: string | null }
+  | { type: 'showElements' }
+  | { type: 'newElement'; id: string }
   | { type: 'newColumn' }
   | { type: 'newChildBoard'; title: string | null }
   | { type: 'addLink'; url: string | null }
@@ -39,7 +41,7 @@ export type PaletteAction =
   | { type: 'command'; command: PaletteCommand }
 
 export type PaletteIcon =
-  | ItemKind | 'currentBoard' | 'search' | 'info' | 'activity' | 'import' | 'markdown' | 'json' | 'archive' | 'newBoard' | 'doc'
+  | ItemKind | 'currentBoard' | 'search' | 'info' | 'activity' | 'import' | 'markdown' | 'json' | 'archive' | 'newBoard' | 'doc' | 'elements'
 
 /** One result row. */
 export interface PaletteEntry {
@@ -157,6 +159,7 @@ interface CommandRow { icon: PaletteIcon; title: string; command: PaletteCommand
 export function paletteCommands(hasBoard: boolean): CommandRow[] {
   return [
     { icon: 'note', title: 'Nueva nota', command: { type: 'newNote', text: null }, available: hasBoard },
+    { icon: 'elements', title: 'Elementos…', command: { type: 'showElements' }, available: hasBoard },
     { icon: 'column', title: 'Nueva columna', command: { type: 'newColumn' }, available: hasBoard },
     { icon: 'board', title: 'Nuevo sub-tablero', command: { type: 'newChildBoard', title: null }, available: hasBoard },
     { icon: 'link', title: 'Añadir enlace…', command: { type: 'addLink', url: null }, available: hasBoard },
@@ -183,6 +186,14 @@ function quickResults(query: string, context: PaletteContext): PaletteEntry[] {
       result.push({ id: `command.${index}.${c.title}`, icon: c.icon, title: c.title, subtitle: null, snippet: null, action: { type: 'command', command: c.command } })
     })
   if (trimmed.length === 0) return result
+  if (boardOpen) {
+    for (const preset of ElementPreset.search(trimmed).filter((e) => e.look != null).slice(0, 5)) {
+      result.push({
+        id: `element.${preset.id}`, icon: 'elements', title: `Añadir ${preset.title.toLowerCase()}`, subtitle: null, snippet: null,
+        action: { type: 'command', command: { type: 'newElement', id: preset.id } },
+      })
+    }
+  }
   if (boardOpen && URLTools.looksLikeURL(trimmed)) {
     const url = URLTools.normalize(trimmed)
     if (url != null) {

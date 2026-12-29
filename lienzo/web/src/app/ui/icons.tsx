@@ -17,6 +17,7 @@ export const IconLink = (p: P) => <Svg {...p}><path d="M10 14a4.5 4.5 0 0 0 6.4 
 export const IconImage = (p: P) => <Svg {...p}><rect x="3.5" y="5" width="17" height="14" rx="2.5" /><circle cx="9" cy="10" r="1.6" /><path d="m5 17 4.5-4 3.5 3 2.5-2 3.5 3" /></Svg>
 export const IconVideo = (p: P) => <Svg {...p}><rect x="3.5" y="5.5" width="17" height="13" rx="2.5" /><path d="m10.5 9.5 4 2.5-4 2.5z" fill="currentColor" /></Svg>
 export const IconColumn = (p: P) => <Svg {...p}><rect x="3.5" y="5" width="17" height="14" rx="2.5" /><path d="M9.2 5v14M14.8 5v14" /></Svg>
+export const IconElements = (p: P) => <Svg {...p}><rect x="4" y="4" width="11" height="11" rx="2" /><circle cx="14.5" cy="14.5" r="5.5" /></Svg>
 export const IconBoard = (p: P) => <Svg {...p}><rect x="4" y="4" width="7" height="7" rx="1.5" /><rect x="13" y="4" width="7" height="7" rx="1.5" /><rect x="4" y="13" width="7" height="7" rx="1.5" /><rect x="13" y="13" width="7" height="7" rx="1.5" /></Svg>
 export const IconBoardFill = (p: P) => <Svg {...p} fill><rect x="4" y="4" width="7" height="7" rx="1.5" /><rect x="13" y="4" width="7" height="7" rx="1.5" /><rect x="4" y="13" width="7" height="7" rx="1.5" /><rect x="13" y="13" width="7" height="7" rx="1.5" /></Svg>
 export const IconConnect = (p: P) => <Svg {...p}><circle cx="6" cy="18" r="2.2" /><circle cx="6" cy="6" r="2.2" /><circle cx="18" cy="9" r="2.2" /><path d="M6 8.2v7.6M15.8 9.4C10 10.5 6.5 12 6 15.8" /></Svg>
