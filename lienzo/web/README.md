@@ -31,6 +31,12 @@ npm test           # unit + conformance tests (vitest, Node)
 npm run e2e        # browser tests (needs Chromium: `npx playwright install chromium`)
 ```
 
+## Deployment
+
+<https://lienzo.mochila.page> is the Vercel project `lienzo-web` (root directory `lienzo/web`, settings in `vercel.json`).
+It builds and publishes every push to `main`. The library belongs to the address it was made in: moving to another one
+means downloading the boards as `.lienzo` and opening them there.
+
 ## How it stores data
 
 - The whole library is one SQLite database kept in memory and written to IndexedDB (database `lienzo`) after
