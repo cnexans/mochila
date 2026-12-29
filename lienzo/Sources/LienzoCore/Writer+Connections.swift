@@ -5,17 +5,31 @@ public struct ConnectionPatch: Sendable {
     public var label: String??
     public var color: ItemColor??
     public var style: ConnectionStyle??
-    public init(label: String?? = nil, color: ItemColor?? = nil, style: ConnectionStyle?? = nil) {
+    /// Changing the shape without `points` drops the bend points of the previous shape.
+    public var shape: ConnectionShape??
+    public var points: [ConnectionPoint]??
+    public init(label: String?? = nil, color: ItemColor?? = nil, style: ConnectionStyle?? = nil,
+                shape: ConnectionShape?? = nil, points: [ConnectionPoint]?? = nil) {
         self.label = label; self.color = color; self.style = style
+        self.shape = shape; self.points = points
+    }
+}
+
+extension Connection {
+    /// Bend points belong to the shape they were drawn for.
+    mutating func setShape(_ new: ConnectionShape?) {
+        guard new != shape else { return }
+        shape = new
+        points = nil
     }
 }
 
 extension Writer {
     /// Connects two cards of the same board. If a live connection from -> to already exists it is
-    /// updated with the given label/color/style (when non-nil) and returned.
+    /// updated with the given label/color/style/shape (when non-nil) and returned.
     @discardableResult
     public func connect(from fromId: String, to toId: String, label: String? = nil, color: ItemColor? = nil,
-                        style: ConnectionStyle? = nil) throws -> Connection {
+                        style: ConnectionStyle? = nil, shape: ConnectionShape? = nil) throws -> Connection {
         let from = try store.requireItem(fromId)
         let to = try store.requireItem(toId)
         guard from.id != to.id else { throw LienzoError(.invalid, "cannot connect a card to itself") }
@@ -28,14 +42,15 @@ extension Writer {
             if let cleanLabel { n.label = cleanLabel }
             if let color { n.color = color }
             if let style { n.style = style }
+            if let shape { n.setShape(shape) }
             return try commit(connection: n, before: existing)
         }
         let c = Connection(boardId: from.boardId, fromId: from.id, toId: to.id, label: cleanLabel, color: color,
-                           style: style, updatedBy: actor)
+                           style: style, shape: shape, updatedBy: actor)
         return try commit(connection: c, before: nil)
     }
 
-    /// Updates label/color/style of a connection.
+    /// Updates label/color/style/shape/points of a connection.
     @discardableResult
     public func updateConnection(_ id: String, _ patch: ConnectionPatch) throws -> Connection {
         guard let before = try store.connection(id) else { throw LienzoError.notFound("connection", id) }
@@ -43,6 +58,8 @@ extension Writer {
         if let l = patch.label { c.label = l.flatMap { $0.isEmpty ? nil : $0 } }
         if let col = patch.color { c.color = col }
         if let s = patch.style { c.style = s }
+        if let s = patch.shape { c.setShape(s) }
+        if let p = patch.points { c.points = p }
         return try commit(connection: c, before: before)
     }
 

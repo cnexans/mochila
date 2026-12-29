@@ -74,6 +74,9 @@ import java.io.File
 /** Text style of card bodies (14/20 as in the mockup). */
 val CardText = TextStyle(fontSize = 14.sp, lineHeight = 20.sp)
 
+/** Title of a link card: larger than the body text, so it leads the card. */
+val LinkTitleText = TextStyle(fontSize = 17.sp, lineHeight = 22.sp)
+
 /** Callbacks of interactive card content (links, wiki links, checklists, video). */
 class CardCallbacks(
     val onToggleTask: (Item, Int) -> Unit,
@@ -246,7 +249,7 @@ fun LinkCardContent(item: Item, title: String, files: (String) -> File?, loading
         }
         val titleText = @Composable {
             Text(
-                LinkDisplay.title(c, title), style = CardText, fontWeight = FontWeight.SemiBold, maxLines = 3, overflow = TextOverflow.Ellipsis,
+                LinkDisplay.title(c, title), style = LinkTitleText, fontWeight = FontWeight.SemiBold, maxLines = 3, overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.testTag("card.${item.id}.title"),
             )
         }

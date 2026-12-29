@@ -137,6 +137,8 @@ Plan errors are prefixed with the op index: `"op #2 (connect): unknown plan refe
   nil/""/`default`/`none`/`null` → `.some(nil)` (clear); valid name → `.some(color)`; unknown → `nil` (reject).
 - `BoardPermission: String` — `free confirm readonly`.
 - `ConnectionStyle: String` — `solid dashed dotted`.
+- `ConnectionShape: String` — `straight curved elbow`. `ConnectionPreset: String` — `straight curveC curveS curveU elbowL elbowZ elbowU`
+  (the «Forma» menu; `shape` gives the shape of each).
 - `BatchStatus: String` — `applied pending undone discarded`.
 - `EntityType: String` — `board item connection`.
 - `ChangeOp: String` — `create update delete` (restoring a soft-deleted entity is recorded as `create`).
@@ -165,7 +167,13 @@ order in column), content, createdAt, updatedAt, updatedBy, version, deleted`.
   coordinates (column x + 12, stacked y) but are drawn inside the column; `Geometry.frames` excludes them.
 
 ### `Connection`
-`id, boardId, fromId, toId, label?, color?, style?, createdAt, updatedAt, updatedBy, version, deleted`. Both ends on the same board.
+`id, boardId, fromId, toId, label?, color?, style?, shape?, points?, createdAt, updatedAt, updatedBy, version, deleted`. Both ends on the same board.
+- `shape` nil = never chosen (Mac and iPad draw it straight, Android with its default curve). `points: [ConnectionPoint]?` are the bend
+  points `{x, y}` in board units relative to the midpoint between both card centers, so they follow the cards; nil = automatic. Stored
+  points are finite, within ±10,000,000 and at most 32; an empty list is nil.
+- `ConnectionRoute.between(_:_:shape:points:gap:scale:)` computes the drawn polyline between two frames (nil for overlapping cards
+  without bend points): `line`, `vertices`, `pieces`, `midpoint`, `distance(toX:y:)`, `bounds`, `trimmed(by:)`, and for editing
+  `handles`, `dragging`, `removingVertex` and `presetPoints`. Pinned by `conformance/pure/connections.json`.
 
 ### `Asset`
 `id (sha256 hex), mime, size, originalName?, width?, height? (pixels, EXIF-rotated), createdAt`, `isImage`.
@@ -365,9 +373,10 @@ JSON, updates the links index and FTS. Writes that change nothing are skipped (n
   `withBoards`. Ids already deleted are ignored; unknown ids → `not_found`.
 
 ### Connections
-- `connect(from:, to:, label: nil, color: nil, style: nil) -> Connection` — same board (`invalid` otherwise), not self.
+- `connect(from:, to:, label: nil, color: nil, style: nil, shape: nil) -> Connection` — same board (`invalid` otherwise), not self.
   If a live from→to connection exists it is updated with the non-nil values and returned (no duplicates).
-- `updateConnection(_ id, _ patch: ConnectionPatch) -> Connection` — `ConnectionPatch { label: String??, color: ItemColor??, style: ConnectionStyle?? }`.
+- `updateConnection(_ id, _ patch: ConnectionPatch) -> Connection` — `ConnectionPatch { label: String??, color: ItemColor??, style: ConnectionStyle??, shape: ConnectionShape??, points: [ConnectionPoint]?? }`.
+  Changing the shape without `points` drops the bend points of the previous one.
 - `disconnect(_ id) -> Connection`; `disconnect(from:, to:) -> [Connection]` (from→to, else to→from; `not_found` if none).
 
 ### Layout
@@ -432,7 +441,7 @@ Ops (`"op"` is case-insensitive; aliases in parentheses):
 | `add` | `kind` (note\|link\|video\|image\|column\|board\|ref; default note), `text`, `title`, `url`, `summary`, `imageURL`, `siteName`, `path` (image: local file, imported as asset) or `assetId`, `to` (ref target `<board>[#card]` or `$name`), `color`, `w`, `h`, placement (`x`+`y`, or `at: [x,y]` / `"x,y"` / `{x,y}`, or `near` + `dir` right\|below), `in`/`column` (+ `index`), `board` (other board; default plan board). `kind: board` creates a child board (`title`). |
 | `edit` (`update`) | `id`/`ids`, `text`, `title`, `url`, `summary`, `color` (`"default"`/null clears), `x`, `y`, `w`, `h` (`"auto"`/null clears), `z`, `in`/`column` (+`index`) |
 | `move` | `id`/`ids` and one of `to: [x,y]` (or `x`+`y`), `by: [dx,dy]`, `near` (+`dir`), `in` (+`index`), `out: true`, `board` |
-| `connect` | `from`, `to`, `label`, `color`, `style` (solid\|dashed\|dotted) |
+| `connect` | `from`, `to`, `label`, `color`, `style` (solid\|dashed\|dotted), `shape` (straight\|curved\|elbow) |
 | `disconnect` | `id`, or `from` + `to` |
 | `rm` (`delete`, `remove`) | `id`/`ids` (cards/connections; `$name` of a plan-created board deletes it), `withBoard` |
 | `link` | `to` (`<board>[#card]` or `$name`), placement fields, `color`, `board` (source; default plan board) → ref card |
@@ -1016,11 +1025,11 @@ let out = try await store.fillLinkPreview(itemId: r.value.id, actor: Actor.user,
 
 ---
 
-## 17. Storage schema (v1) — for reference only (use the API)
+## 17. Storage schema (v3) — for reference only (use the API)
 
 `boards(id, title, parent_id, permission, created_at, updated_at, updated_by, version, deleted)`,
 `items(id, board_id, kind, x, y, w, h, z, color, parent_item_id, sort_index REAL, content JSON, created_at, updated_at, updated_by, version, deleted)`,
-`connections(id, board_id, from_id, to_id, label, color, style, …common)`,
+`connections(id, board_id, from_id, to_id, label, color, style, …common, shape, points JSON)`,
 `assets(id, mime, size, original_name, width, height, created_at)`,
 `batches(id, actor, intent, status, created_at, undo_of)`,
 `changes(seq PK AUTOINCREMENT, batch_id, board_id, entity, entity_id, op, actor, "before" JSON, "after" JSON, at)`,

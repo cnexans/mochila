@@ -146,7 +146,7 @@ public final class LienzoStore: @unchecked Sendable {
 
 let boardColumns = "id, title, parent_id, permission, created_at, updated_at, updated_by, version, deleted"
 let itemColumns = "id, board_id, kind, x, y, w, h, z, color, parent_item_id, sort_index, content, created_at, updated_at, updated_by, version, deleted"
-let connectionColumns = "id, board_id, from_id, to_id, label, color, style, created_at, updated_at, updated_by, version, deleted"
+let connectionColumns = "id, board_id, from_id, to_id, label, color, style, shape, points, created_at, updated_at, updated_by, version, deleted"
 
 extension Board {
     init(row: SQLRow) {
@@ -181,6 +181,8 @@ extension Connection {
                   fromId: row.string("from_id") ?? "", toId: row.string("to_id") ?? "",
                   label: row.string("label"), color: row.string("color").flatMap(ItemColor.init(rawValue:)),
                   style: row.string("style").flatMap(ConnectionStyle.init(rawValue:)),
+                  shape: row.string("shape").flatMap(ConnectionShape.init(rawValue:)),
+                  points: row.string("points").flatMap { try? LienzoJSON.decoder.decode([ConnectionPoint].self, from: Data($0.utf8)) },
                   createdAt: row.date("created_at"), updatedAt: row.date("updated_at"),
                   updatedBy: row.string("updated_by") ?? "", version: row.int("version") ?? 1,
                   deleted: row.bool("deleted"))

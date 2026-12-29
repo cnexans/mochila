@@ -74,6 +74,37 @@ public enum ConnectionStyle: String, Codable, CaseIterable, Sendable {
     case solid, dashed, dotted
 }
 
+/// How a connection is drawn between its two cards (see `ConnectionRoute`).
+/// `curved` and `elbow` pass through `Connection.points`; without points they get an automatic bend.
+public enum ConnectionShape: String, Codable, CaseIterable, Sendable {
+    /// One straight segment.
+    case straight
+    /// Smooth curve through the bend points.
+    case curved
+    /// Straight stretches joined by rounded corners at the bend points.
+    case elbow
+}
+
+/// A bend point of a connection, relative to the midpoint between the centers of its two cards: the bend
+/// follows the cards when they move, without writing the connection.
+public struct ConnectionPoint: Codable, Hashable, Sendable {
+    public var x: Double
+    public var y: Double
+    public init(x: Double, y: Double) { self.x = x; self.y = y }
+
+    /// Most bend points a connection keeps.
+    public static let maxCount = 32
+
+    /// Points as stored: finite, within ±`Geometry.maxCoordinate`, at most `maxCount`; nil when there are none.
+    static func normalized(_ points: [ConnectionPoint]?) -> [ConnectionPoint]? {
+        guard let points, !points.isEmpty else { return nil }
+        func clamp(_ v: Double) -> Double {
+            v.isFinite && v != 0 ? min(max(v, -Geometry.maxCoordinate), Geometry.maxCoordinate) : 0
+        }
+        return points.prefix(maxCount).map { ConnectionPoint(x: clamp($0.x), y: clamp($0.y)) }
+    }
+}
+
 /// Status of a batch.
 public enum BatchStatus: String, Codable, CaseIterable, Sendable {
     case applied, pending, undone, discarded
@@ -274,6 +305,10 @@ public struct Connection: Codable, Identifiable, Hashable, Sendable {
     public var label: String?
     public var color: ItemColor?
     public var style: ConnectionStyle?
+    /// Nil: never chosen; each app draws its default arrow.
+    public var shape: ConnectionShape?
+    /// Bend points from the source to the target (nil when there are none; unused by `straight`).
+    public var points: [ConnectionPoint]?
     public var createdAt: Date
     public var updatedAt: Date
     public var updatedBy: String
@@ -282,10 +317,12 @@ public struct Connection: Codable, Identifiable, Hashable, Sendable {
 
     public init(id: String = IDGenerator.make(), boardId: String, fromId: String, toId: String,
                 label: String? = nil, color: ItemColor? = nil, style: ConnectionStyle? = nil,
+                shape: ConnectionShape? = nil, points: [ConnectionPoint]? = nil,
                 createdAt: Date = Date(), updatedAt: Date = Date(), updatedBy: String = Actor.user,
                 version: Int = 1, deleted: Bool = false) {
         self.id = id; self.boardId = boardId; self.fromId = fromId; self.toId = toId
         self.label = label; self.color = color; self.style = style
+        self.shape = shape; self.points = points
         self.createdAt = createdAt; self.updatedAt = updatedAt; self.updatedBy = updatedBy
         self.version = version; self.deleted = deleted
     }

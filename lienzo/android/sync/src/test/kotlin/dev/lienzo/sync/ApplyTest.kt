@@ -1,7 +1,12 @@
 package dev.lienzo.sync
 
 import dev.lienzo.core.Actor
+import dev.lienzo.core.ConnectionPatch
+import dev.lienzo.core.ConnectionPoint
+import dev.lienzo.core.ConnectionShape
+import dev.lienzo.core.Some
 import dev.lienzo.core.batches
+import dev.lienzo.core.updateConnection
 import dev.lienzo.core.moveBoard
 import dev.lienzo.core.createBoard
 import dev.lienzo.core.syncPendingBoards
@@ -221,6 +226,36 @@ class ApplyTest {
         } catch (e: SyncAdapterException) {
             assertEquals(code, e.code)
         }
+    }
+
+    /** Twin of testBentConnectionsTravelAndMalformedShapesAreRejected (WIRE.md: `shape` and `points` only when set). */
+    @Test
+    fun bentConnectionsTravelAndMalformedShapesAreRejected() = Replica().use { b ->
+        val plain = exportA(doc).manifest.records.first { it.type == "lienzo.connection.v1" }
+        val local = a.adapter.ids.local(LienzoSyncIds.Kind.CONNECTION, plain.id)!!
+        assertFalse(String(a.adapter.readObject(plain.hash, 0, plain.bytes.toInt())).contains("shape"))
+        val points = listOf(ConnectionPoint(10.5, -20.0), ConnectionPoint(0.0, 40.0))
+        a.store.write(Actor.USER, "doblar") { it.updateConnection(local, ConnectionPatch(shape = Some(ConnectionShape.CURVED), points = Some(points))) }
+        assertEquals(SyncApplyOutcome.APPLIED, b.apply(exportA(child), a.adapter))
+        val main = exportA(doc)
+        assertEquals(SyncApplyOutcome.APPLIED, b.apply(main, a.adapter))
+        val received = b.store.connection(b.adapter.ids.local(LienzoSyncIds.Kind.CONNECTION, plain.id)!!)!!
+        assertEquals(ConnectionShape.CURVED, received.shape)
+        assertEquals(points, received.points)
+        assertEquals(SyncFixtures.summary(main), SyncFixtures.summary(b.export(doc, rev, author, visible)))
+
+        val one = "\"3ff0000000000000\""
+        fun payload(points: String, shape: String = "") =
+            """{"color":null,"createdAt":"41da4cf0d0100000","fromId":"${u(2).value}","id":"${u(3).value}","label":null,$points$shape"style":null,"toId":"${u(4).value}"}"""
+        fun decode(json: String) = LienzoSyncCodec.decode(json.toByteArray(), "lienzo.connection.v1", "r") as LienzoSyncCodec.ConnectionRecord
+        assertEquals(listOf(ConnectionPoint(1.0, 1.0)), decode(payload("\"points\":[$one,$one],")).points)
+        assertEquals(ConnectionShape.ELBOW, decode(payload("", "\"shape\":\"elbow\",")).shape)
+        val bad = listOf(
+            payload("\"points\":[],"), payload("\"points\":[$one],"), payload("\"points\":null,"), payload("\"points\":[1,2],"),
+            payload("\"points\":[${List(66) { one }.joinToString(",")}],"), payload("\"points\":[\"7fe0000000000000\",$one],"),
+            payload("", "\"shape\":null,"), payload("", "\"shape\":\"wavy\","),
+        )
+        for (json in bad) expectCode(SyncErrorCode.INVALID_OBJECT) { decode(json) }
     }
 
     @Test

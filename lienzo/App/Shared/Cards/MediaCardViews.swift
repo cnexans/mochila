@@ -75,6 +75,9 @@ struct LinkCardView: View {
     let scale: CGFloat
     var isLoading = false
 
+    /// Larger than a note's text (13), so the title leads the card.
+    static let titleSize: CGFloat = 16
+
     /// Image sources that failed to load (the next candidate is tried).
     @State private var failedSources: Set<URL> = []
 
@@ -218,7 +221,7 @@ struct LinkCardView: View {
 
     private var title: some View {
         Text(LinkDisplay.title(of: content, fallback: "Enlace"))
-            .font(.system(size: 13, weight: .semibold))
+            .font(.system(size: Self.titleSize, weight: .semibold))
             .foregroundStyle(Color.primary)
             .lineLimit(3)
             .fixedSize(horizontal: false, vertical: true)

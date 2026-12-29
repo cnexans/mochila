@@ -255,7 +255,8 @@ class LienzoSyncApplier(
         val connections = d.connections.map { r ->
             Connection(
                 id = allocate(LienzoSyncIds.Kind.CONNECTION, r.id), boardId = boardLocal, fromId = allocate(LienzoSyncIds.Kind.ITEM, r.fromId),
-                toId = allocate(LienzoSyncIds.Kind.ITEM, r.toId), label = r.label, color = r.color, style = r.style, createdAt = r.createdAt,
+                toId = allocate(LienzoSyncIds.Kind.ITEM, r.toId), label = r.label, color = r.color, style = r.style,
+                shape = r.shape, points = r.points, createdAt = r.createdAt,
             )
         }
         return SyncedBoard(board, items, connections)

@@ -193,7 +193,8 @@ Nothing but `AppModel` / `LibraryModel` writes to the store.
 | ⎋ during a drag / resize | cancels it (cards go back) |
 | arrows / ⇧ arrows | nudge 1 / 10 pt, saved as one batch when the keys rest |
 | ⌫, ⌘D, context menu | delete, duplicate (+30,+30), color, copy deep link, copy id, open, edit |
-| connection label: click / double-click / menu | select / edit label / edit, delete |
+| connection label: click / double-click / menu | select / edit label / edit, «Forma», delete |
+| selected connection | shows its handles and the form bar (recta, C, S, U, L, Z, U en ángulo). Dragging a small dot bends that stretch, a ring moves its bend point (saved once, on release; ⎋ cancels); double-click on a ring removes the point. Elbow corners align with their neighbours within 8 pt |
 | sidebar row dragged onto the canvas | `ref` card to that board (drop of `lienzo://` strings) |
 | checklist box in a rendered note | toggles `- [ ]` / `- [x]` on that line |
 | `[[Board]]`, `[[Board#Card]]`, `lienzo://…` in a note | the card's own click opens it (`NoteLinkHits`: link blocks are drawn by `NoteLinkRenderer`, which records the frame of every link run; the card's `SpatialTapGesture` maps the click to the link — the card gestures take clicks before the `Text`'s link handling on macOS; ⇧/⌘-click only selects) and navigates (`LienzoStore.resolveWikiTarget`: a title shared by several boards opens the one nearest the current board — itself, child, sibling, ancestor — like the links index; still ambiguous → toast asking for a path); `http(s)`, `mailto` and `file` links open in their app, any other scheme is refused (`ExternalOpener`) |
@@ -232,7 +233,7 @@ Back/forward (⌘[ / ⌘]) commit inline editors and skip boards deleted since t
   `iconAssetId` when the asset exists in this library) → `CardDetail.link`. `LinkCardView` draws the stored
   image first (offline, after a `.lienzo` import), else the remote `imageURL` (fetched by `ImagePipeline`
   under the previewer's rules and never from a private network address, see below), else the site icon (34 pt,
-  next to site and title), else the globe line; PDFs (`LinkDisplay.isPDF`: `contentType`, `.pdf`, arXiv
+  next to site and title), else the globe line; the title is 16 pt semibold (`LinkCardView.titleSize`); PDFs (`LinkDisplay.isPDF`: `contentType`, `.pdf`, arXiv
   `/pdf/`) show the top of the rendered first page with a "PDF" badge. `VideoCardView` draws the stored
   thumbnail, else `imageURL` / `hqdefault`, and "YouTube · <channel>".
 - **"Actualizar vista previa"** (card menu; on every selected link / video card when the card is selected):
@@ -303,6 +304,7 @@ window views (`ContentView`, `MainToolbar`, `BreadcrumbView`, `SidebarView`).
 | `Support/RenderLatencyProbe.swift`, `Support/PerfAutopilot.swift` | pan / zoom frame timing and the self-driving CA6 sequence (`LIENZO_EXPOSE_TIMINGS` only) |
 | `Canvas/CanvasCardView.swift` | card chrome, gestures, connect dot, resize handle, agent badge, flash, LOD view, context menu |
 | `Canvas/ConnectionsLayer.swift`, `Canvas/ConnectionGeometry.swift` | arrows, labels, geometry |
+| `Canvas/ConnectionEditing.swift` | bending arrows: drag state, handles, form bar |
 | `Canvas/CanvasEventMonitor.swift` | NSEvent monitor (scroll, pinch, space-pan, keys) |
 | `Canvas/InlineEditors.swift`, `Canvas/NoteTextEditor.swift` | screen-space editors |
 | `Canvas/DotGridBackground.swift` | dotted background |

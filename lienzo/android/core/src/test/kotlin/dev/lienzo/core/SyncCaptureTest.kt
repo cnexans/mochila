@@ -46,8 +46,8 @@ class SyncCaptureTest {
     }
 
     @Test
-    fun schemaVersionTwoHasCaptureAndTrashTables() {
-        assertEquals(2, LienzoVersion.SCHEMA)
+    fun schemaHasCaptureAndTrashTables() {
+        assertEquals(3, LienzoVersion.SCHEMA)
         for (t in listOf("sync_tracking", "sync_generation", "sync_dirty", "trash", "trash_members")) {
             assertEquals(t, 1, store.db.scalarInt("SELECT COUNT(*) FROM sqlite_master WHERE name = ?", t))
         }

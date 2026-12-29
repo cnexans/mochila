@@ -1,0 +1,21 @@
+{
+  "description": "Connection shapes: shape and bend points are stored, kept by label/style edits, exported, imported, undone; changing the shape drops the bends of the previous one; points are clamped and an empty list is none.",
+  "seed": {"boards": [{"id": "bbfarms222", "title": "Formas"}], "items": [{"id": "iiaa222222", "boardId": "bbfarms222", "kind": "note", "x": 0, "y": 0, "z": 1, "content": {"text": "a"}}, {"id": "iibb222222", "boardId": "bbfarms222", "kind": "note", "x": 500, "y": 300, "z": 2, "content": {"text": "b"}}], "connections": [{"id": "cc22222222", "boardId": "bbfarms222", "fromId": "iiaa222222", "toId": "iibb222222"}]},
+  "steps": [
+    {"do": "updateConnection", "id": "cc22222222", "shape": "curved", "points": [{"x": 0, "y": 80}, {"x": 40.5, "y": -20}]},
+    {"do": "updateConnection", "id": "cc22222222", "label": "causa"},
+    {"do": "connect", "from": "iiaa222222", "to": "iibb222222", "shape": "curved", "style": "dashed"},
+    {"do": "exportArchive", "board": "Formas", "withChildren": false, "as": "formas"},
+    {"do": "updateConnection", "id": "cc22222222", "shape": "elbow", "nameBatch": "elbow"},
+    {"do": "undo", "batch": "@elbow"},
+    {"do": "updateConnection", "id": "cc22222222", "shape": "elbow", "points": [{"x": -30, "y": 0}, {"x": -30, "y": 90}]},
+    {"do": "updateConnection", "id": "cc22222222", "points": []},
+    {"do": "updateConnection", "id": "cc22222222", "points": [{"x": 1000000000000.0, "y": -5}]},
+    {"do": "connect", "from": "iiaa222222", "to": "iibb222222", "shape": "straight"},
+    {"do": "updateConnection", "id": "cc22222222", "shape": null},
+    {"do": "apply", "board": "Formas", "actor": "agent:test", "plan": [{"op": "connect", "from": "iibb222222", "to": "iiaa222222", "shape": "Elbow", "ref": "back"}]},
+    {"do": "apply", "board": "Formas", "actor": "agent:test", "plan": [{"op": "connect", "from": "iibb222222", "to": "iiaa222222", "shape": "wavy"}]},
+    {"do": "importArchive", "archive": "formas", "as": "copia"},
+    {"do": "snapshot"}
+  ]
+}

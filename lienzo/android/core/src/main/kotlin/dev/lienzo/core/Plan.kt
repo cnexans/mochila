@@ -364,9 +364,13 @@ private class PlanContext(val writer: Writer, val boardId: String) {
         str(o, "style")?.let { s ->
             style = ConnectionStyle.from(s.lowercase()) ?: throw LienzoException.invalid("style must be solid, dashed or dotted")
         }
+        var shape: ConnectionShape? = null
+        str(o, "shape")?.let { s ->
+            shape = ConnectionShape.from(s.lowercase()) ?: throw LienzoException.invalid("shape must be straight, curved or elbow")
+        }
         val fromId = item(f).id
         val toId = item(t).id
-        val c = writer.connect(fromId, toId, str(o, "label"), color(o)?.value, style)
+        val c = writer.connect(fromId, toId, str(o, "label"), color(o)?.value, style, shape)
         remember(o, index, EntityType.CONNECTION, c.id, null)
     }
 

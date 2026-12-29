@@ -304,6 +304,47 @@ final class AppModelTests: XCTestCase {
         XCTAssertEqual(app.statusMessage?.style, .info)
     }
 
+    func testBendingAnArrow() throws {
+        let board = try harness.makeBoard()
+        harness.open(board)
+        let a = try harness.addNote("a", on: board, at: CGPoint(x: 0, y: 0))
+        let b = try harness.addNote("b", on: board, at: CGPoint(x: 600, y: 0))
+        let c = try store.write(actor: Actor.user) { try $0.connect(from: a.id, to: b.id) }.value
+        app.reloadCurrentBoard()
+        app.canvas.selectedConnectionId = c.id
+        let route = try XCTUnwrap(app.connectionRoute(c))
+        XCTAssertTrue(route.vertices.isEmpty, "an arrow without a shape stays straight")
+
+        // Dragging its middle bends it through the pointer; nothing is written until the drag ends.
+        let target = CGPoint(x: route.midpoint.x, y: route.midpoint.y - 150)
+        app.bendDragChanged(c.id, .stretch, 0, location: harness.screen(target))
+        XCTAssertNotNil(app.canvas.bend)
+        XCTAssertNil(try store.connection(c.id)?.shape)
+        app.bendDragEnded(c.id, .stretch, 0, location: harness.screen(target))
+        XCTAssertNil(app.canvas.bend)
+        let bent = try XCTUnwrap(try store.connection(c.id))
+        XCTAssertEqual(bent.shape, .curved)
+        XCTAssertEqual(bent.points?.count, 1)
+        XCTAssertLessThan(try XCTUnwrap(app.connectionRoute(bent)).distance(toX: Double(target.x), y: Double(target.y)), 1)
+
+        // Escape drops a drag in progress, and the rest of the gesture is ignored.
+        app.bendDragChanged(c.id, .vertex, 0, location: harness.screen(CGPoint(x: 0, y: 900)))
+        app.cancelBendDrag()
+        app.bendDragEnded(c.id, .vertex, 0, location: harness.screen(CGPoint(x: 0, y: 900)))
+        XCTAssertEqual(try store.connection(c.id)?.points, bent.points)
+
+        app.removeBendPoint(c.id, at: 0)
+        XCTAssertEqual(try store.connection(c.id)?.shape, .straight)
+        XCTAssertNil(try store.connection(c.id)?.points)
+
+        app.setConnectionForm(c.id, .elbowU)
+        XCTAssertEqual(try store.connection(c.id)?.shape, .elbow)
+        XCTAssertEqual(try store.connection(c.id)?.points?.count, 2)
+        app.setConnectionForm(c.id, .curveC)
+        XCTAssertEqual(try store.connection(c.id)?.shape, .curved)
+        XCTAssertNil(try store.connection(c.id)?.points)
+    }
+
     func testConnectSelectionAndLabelEditing() throws {
         let board = try harness.makeBoard()
         harness.open(board)

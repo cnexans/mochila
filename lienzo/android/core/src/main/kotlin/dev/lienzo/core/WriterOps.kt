@@ -102,6 +102,9 @@ data class ConnectionPatch(
     val label: Some<String?>? = null,
     val color: Some<ItemColor?>? = null,
     val style: Some<ConnectionStyle?>? = null,
+    /** Changing the shape without [points] drops the bend points of the previous shape. */
+    val shape: Some<ConnectionShape?>? = null,
+    val points: Some<List<ConnectionPoint>?>? = null,
 )
 
 // MARK: - Boards
@@ -245,8 +248,17 @@ internal fun Writer.reparentBoard(id: String, parentId: String?, placement: Plac
 
 // MARK: - Connections
 
+/** Bend points belong to the shape they were drawn for. */
+private fun Connection.changeShape(new: ConnectionShape?) {
+    if (new == shape) return
+    shape = new
+    points = null
+}
+
 /** Connects two cards of the same board (updates the existing from→to connection if there is one). */
-fun Writer.connect(fromId: String, toId: String, label: String? = null, color: ItemColor? = null, style: ConnectionStyle? = null): Connection {
+fun Writer.connect(
+    fromId: String, toId: String, label: String? = null, color: ItemColor? = null, style: ConnectionStyle? = null, shape: ConnectionShape? = null,
+): Connection {
     val from = store.requireItem(fromId)
     val to = store.requireItem(toId)
     if (from.id == to.id) throw LienzoException.invalid("cannot connect a card to itself")
@@ -259,9 +271,10 @@ fun Writer.connect(fromId: String, toId: String, label: String? = null, color: I
         if (cleanLabel != null) n.label = cleanLabel
         if (color != null) n.color = color
         if (style != null) n.style = style
+        if (shape != null) n.changeShape(shape)
         return commit(n, existing)
     }
-    return commit(Connection(boardId = from.boardId, fromId = from.id, toId = to.id, label = cleanLabel, color = color, style = style, updatedBy = actor), null)
+    return commit(Connection(boardId = from.boardId, fromId = from.id, toId = to.id, label = cleanLabel, color = color, style = style, shape = shape, updatedBy = actor), null)
 }
 
 fun Writer.updateConnection(id: String, patch: ConnectionPatch): Connection {
@@ -270,6 +283,8 @@ fun Writer.updateConnection(id: String, patch: ConnectionPatch): Connection {
     patch.label?.let { c.label = it.value?.ifEmpty { null } }
     patch.color?.let { c.color = it.value }
     patch.style?.let { c.style = it.value }
+    patch.shape?.let { c.changeShape(it.value) }
+    patch.points?.let { c.points = it.value }
     return commit(c, before)
 }
 

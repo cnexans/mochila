@@ -33,7 +33,7 @@ make e2e-android          # also runs the corpus on the lienzo_e2e emulator
 `fn` names one function (dispatch in `PureFunctions.run` of both runners): `id.*`, `actor.*`, `version.schema`,
 `kind.*`, `color.*`, `permission.strictness`, `error.*`, `url.*`, `youtube.*`, `deeplink.*`, `markdown.*`,
 `item.intrinsicTitle`, `board.validateTitle` / `sanitizeTitle`, `search.ftsQuery`, `archive.remapDeepLinks`,
-`geometry.*`, `rect.ops`, `layout.grid` / `tree` / `cluster`, `outline.*`, `asset.mimeType` / `asset.imageSize`
+`geometry.*`, `connection.route` / `preset` / `drag` / `removeVertex`, `rect.ops`, `layout.grid` / `tree` / `cluster`, `outline.*`, `asset.mimeType` / `asset.imageSize`
 (input `{"file": "assets/…"}`, `{"base64": …}` or `{"text": …}`, optional `name`), `metadata.parse` (`{"html", "baseURL"?}`),
 `metadata.decodeEntities`, and for link previews (`pure/link_previews.json`): `html.metadata` (`{"html", "baseURL"?}` →
 every `HTMLMetadata` field), `html.collapse`, `html.clean` (`{"text", "max"}`), `html.charsetParameter`, `html.canonicalCharset`,

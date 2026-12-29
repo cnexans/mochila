@@ -45,14 +45,15 @@ struct ConnectionsOverlay: View {
         let selected = app.canvas.selectedConnectionId
         var result: [DrawnConnection] = []
         for connection in app.document.connections {
-            guard let from = app.displayFrame(connection.fromId), let to = app.displayFrame(connection.toId) else { continue }
-            let a = viewport.toScreen(from), b = viewport.toScreen(to)
-            guard a.union(b).intersects(screen), let segment = ConnectionGeometry.segment(from: a, to: b) else { continue }
-            result.append(DrawnConnection(id: connection.id, segment: segment, color: connection.color, style: connection.style,
+            guard let route = app.connectionRoute(connection, in: viewport), Self.box(of: route).intersects(screen) else { continue }
+            result.append(DrawnConnection(id: connection.id, route: route, color: connection.color, style: connection.style,
                                           label: connection.label, isSelected: connection.id == selected))
         }
         return result
     }
+
+    /// Bounding box of an arrow; never empty (horizontal and vertical arrows have no height or width).
+    static func box(of route: ConnectionRoute) -> CGRect { CGRect(route.bounds).insetBy(dx: -1, dy: -1) }
 
     private func connectPreview(viewport: Viewport) -> ConnectionGeometry.Segment? {
         guard let state = app.canvas.connectDrag, let from = app.displayFrame(state.fromId) else { return nil }
@@ -83,17 +84,17 @@ struct WorldContent: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
 
-    /// Label chips (and accessibility targets) of the connections whose cards intersect `cullRect`, at the
-    /// world midpoint of each arrow. The midpoint of a segment does not depend on the zoom (the gaps at both
-    /// ends cancel out).
+    /// Label chips (and accessibility targets) of the connections whose arrow or cards intersect `cullRect`,
+    /// halfway along each arrow in world coordinates (the zoom only moves the gaps at both ends).
     private func connectionLabels(in cullRect: CGRect) -> [ConnectionLabel] {
         guard !cullRect.isNull else { return [] }
         let selected = app.canvas.selectedConnectionId
         var result: [ConnectionLabel] = []
         for connection in app.document.connections {
             guard let from = app.displayFrame(connection.fromId), let to = app.displayFrame(connection.toId),
-                  from.union(to).intersects(cullRect), let segment = ConnectionGeometry.segment(from: from, to: to) else { continue }
-            result.append(ConnectionLabel(id: connection.id, midpoint: segment.midpoint, label: connection.label,
+                  let route = app.connectionRoute(connection),
+                  from.union(to).union(ConnectionsOverlay.box(of: route)).intersects(cullRect) else { continue }
+            result.append(ConnectionLabel(id: connection.id, midpoint: CGPoint(route.midpoint), label: connection.label,
                                           isSelected: connection.id == selected))
         }
         return result

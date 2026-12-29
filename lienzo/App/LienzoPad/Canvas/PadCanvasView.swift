@@ -18,6 +18,7 @@ struct PadCanvasView: View {
                 PendingCardsLayer()
                 VideoPlayerLayer()
                 MarqueeOverlay()
+                ConnectionHandlesLayer()
                 InlineEditorsLayer()
                 EmptyBoardHint()
             }
@@ -43,7 +44,13 @@ struct PadCanvasView: View {
         .background(Theme.canvasBackground)
         .overlay(alignment: .bottomLeading) { ZoomControl().padding(12) }
         .overlay(alignment: .bottomTrailing) { MinimapView().padding(12) }
-        .overlay(alignment: .top) { TouchModeBanner().padding(.top, 10) }
+        .overlay(alignment: .top) {
+            VStack(spacing: 8) {
+                TouchModeBanner()
+                ConnectionFormBar()
+            }
+            .padding(.top, 10)
+        }
         .environment(\.openURL, OpenURLAction { url in
             app.openNoteLink(url) ? .handled : .systemAction
         })

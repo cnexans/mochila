@@ -359,20 +359,22 @@ enum MCPTools {
 
     static let connect = MCPTool(
         name: "connect", title: "Connect cards",
-        description: "Draw a labeled arrow from one card to another on the same board (if the arrow exists its label/color/style are updated). Use short verb labels (\"causes\", \"depends on\", \"example of\").",
+        description: "Draw a labeled arrow from one card to another on the same board (if the arrow exists its label/color/style/shape are updated). Use short verb labels (\"causes\", \"depends on\", \"example of\").",
         inputSchema: Schema.object([
             "from": Schema.string(Schema.cardRef),
             "to": Schema.string("\(Schema.cardRef) Titles are looked up on the from card's board."),
             "label": Schema.string("Arrow label (short)."),
             "color": Schema.string("Arrow color.", enum: Schema.colors),
             "style": Schema.string("Line style.", enum: ["solid", "dashed", "dotted"]),
+            "shape": Schema.string("Line shape: straight, curved (smooth arc) or elbow (right angles with rounded corners).", enum: ["straight", "curved", "elbow"]),
             "intent": Schema.intent,
         ], required: ["from", "to"]),
         readOnly: false, destructive: false
     ) { a, s in
         let svc = s
         return json(try svc.connect(from: try a.requireString("from"), to: try a.requireString("to"), label: try a.string("label"),
-                                    color: try a.color() ?? nil, style: try a.enumValue("style", ConnectionStyle.self)))
+                                    color: try a.color() ?? nil, style: try a.enumValue("style", ConnectionStyle.self),
+                                    shape: try a.enumValue("shape", ConnectionShape.self)))
     }
 
     static let disconnect = MCPTool(
@@ -423,7 +425,7 @@ enum MCPTools {
         color, w, h, x+y | near+dir (right|below) | in (column) + index, board (another board), ref (name)
         - edit: id|ids, text, title, url, summary, color, x, y, w, h ("auto"), in/column
         - move: id|ids + one of to:[x,y], by:[dx,dy], near(+dir), in(+index), out:true, board
-        - connect: from, to, label, color, style (solid|dashed|dotted)
+        - connect: from, to, label, color, style (solid|dashed|dotted), shape (straight|curved|elbow)
         - disconnect: id, or from+to
         - rm: id|ids (cards/connections), withBoard
         - link: to (<board>[#card] or $name) → reference card; placement fields; board (source)

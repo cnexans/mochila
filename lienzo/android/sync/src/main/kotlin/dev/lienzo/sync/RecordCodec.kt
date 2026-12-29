@@ -1,7 +1,10 @@
 package dev.lienzo.sync
 
 import dev.lienzo.core.Connection
+import dev.lienzo.core.ConnectionPoint
+import dev.lienzo.core.ConnectionShape
 import dev.lienzo.core.ConnectionStyle
+import dev.lienzo.core.Geometry
 import dev.lienzo.core.Item
 import dev.lienzo.core.ItemColor
 import dev.lienzo.core.ItemKind
@@ -14,6 +17,7 @@ import dev.mochila.sync.SyncAdapterException
 import dev.mochila.sync.SyncErrorCode
 import dev.mochila.sync.SyncJson
 import dev.mochila.sync.WireUuid
+import kotlin.math.abs
 
 /**
  * Lienzo record payloads, byte for byte the same as RecordCodec.swift (WIRE.md «Manifest and records», Lienzo): canonical
@@ -26,6 +30,8 @@ object LienzoSyncCodec {
     val ROOT_KEYS = listOf("createdAt", "id", "parentId", "title")
     val ITEM_KEYS = listOf("color", "content", "createdAt", "h", "id", "parentItemId", "sortIndex", "w", "x", "y", "z")
     val CONNECTION_KEYS = listOf("color", "createdAt", "fromId", "id", "label", "style", "toId")
+    /** Present only when the connection has them: a connection without a shape encodes as it did before shapes existed. */
+    val OPTIONAL_CONNECTION_KEYS = listOf("points", "shape")
     val CONTENT_KEYS = listOf(
         "assetId", "channel", "contentType", "iconAssetId", "imageAssetId", "imageURL", "linkedBoardId", "linkedItemId",
         "siteName", "summary", "text", "title", "titleEdited", "url", "videoId",
@@ -72,6 +78,10 @@ object LienzoSyncCodec {
 
     fun connectionPayload(id: WireUuid, c: Connection, from: WireUuid, to: WireUuid): ByteArray = CanonicalJson.encode(
         obj(
+            *listOfNotNull(
+                c.shape?.let { "shape" to SyncJson.Str(it.raw) },
+                c.points?.takeIf { it.isNotEmpty() }?.let { p -> "points" to SyncJson.Arr(p.flatMap { listOf(SyncJson.Str(hex(it.x)), SyncJson.Str(hex(it.y))) }) },
+            ).toTypedArray(),
             "color" to str(c.color?.raw),
             "createdAt" to SyncJson.Str(hex(c.createdAt)),
             "fromId" to SyncJson.Str(from.value),
@@ -144,6 +154,8 @@ object LienzoSyncCodec {
         val label: String?,
         val color: ItemColor?,
         val style: ConnectionStyle?,
+        val shape: ConnectionShape?,
+        val points: List<ConnectionPoint>?,
         val createdAt: Double,
     ) : Record
 
@@ -164,15 +176,26 @@ object LienzoSyncCodec {
         fun optString(k: String): String? = if (m[k] == SyncJson.Null) null else string(k)
         fun color(k: String): ItemColor? = optString(k)?.let { ItemColor.from(it) ?: throw fail(k) }
 
+        /** Bend points as x, y, x, y… reals; null when absent, never empty. */
+        fun points(k: String): List<ConnectionPoint>? {
+            val a = (m[k] ?: return null) as? SyncJson.Arr ?: throw fail(k)
+            if (a.items.isEmpty() || a.items.size % 2 != 0 || a.items.size > 2 * ConnectionPoint.MAX_COUNT) throw fail(k)
+            val reals = a.items.map { v ->
+                (v as? SyncJson.Str)?.value?.let { this@LienzoSyncCodec.real(it) }?.takeIf { abs(it) <= Geometry.MAX_COORDINATE } ?: throw fail(k)
+            }
+            return reals.chunked(2) { ConnectionPoint(it[0], it[1]) }
+        }
+
         when (SyncStructuralType.fromSyncTypeID(type)) {
             SyncStructuralType.ROOT -> {
                 keys(ROOT_KEYS)
                 return Root(uuid("id"), string("title"), optUuid("parentId"), real("createdAt"))
             }
             SyncStructuralType.CONNECTION -> {
-                keys(CONNECTION_KEYS)
+                keys(CONNECTION_KEYS + OPTIONAL_CONNECTION_KEYS.filter { it in m })
                 val style = optString("style")?.let { ConnectionStyle.from(it) ?: throw fail("style") }
-                return ConnectionRecord(uuid("id"), uuid("fromId"), uuid("toId"), optString("label"), color("color"), style, real("createdAt"))
+                val shape = if ("shape" in m) ConnectionShape.from(string("shape")) ?: throw fail("shape") else null
+                return ConnectionRecord(uuid("id"), uuid("fromId"), uuid("toId"), optString("label"), color("color"), style, shape, points("points"), real("createdAt"))
             }
             null -> {}
         }

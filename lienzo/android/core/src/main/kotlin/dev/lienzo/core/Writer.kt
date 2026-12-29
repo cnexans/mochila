@@ -292,8 +292,9 @@ class Writer internal constructor(val store: LienzoStore, val actor: String, var
         }
     }
 
-    internal fun commit(connection: Connection, before: Connection?): Connection {
-        checkWritable(connection.boardId)
+    internal fun commit(new: Connection, before: Connection?): Connection {
+        checkWritable(new.boardId)
+        val connection = new.copy(points = ConnectionPoint.normalized(new.points))
         if (before != null) {
             val cmp = connection.copy(version = before.version, updatedAt = before.updatedAt, updatedBy = before.updatedBy)
             if (cmp == before) return before
@@ -301,14 +302,15 @@ class Writer internal constructor(val store: LienzoStore, val actor: String, var
         val c = connection.copy(version = (before?.version ?: 0) + 1, updatedAt = LienzoClock.now(), updatedBy = actor)
         db.run(
             """
-            INSERT INTO connections ($CONNECTION_COLUMNS) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            INSERT INTO connections ($CONNECTION_COLUMNS) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             ON CONFLICT(id) DO UPDATE SET board_id = excluded.board_id, from_id = excluded.from_id, to_id = excluded.to_id,
-              label = excluded.label, color = excluded.color, style = excluded.style, created_at = excluded.created_at,
+              label = excluded.label, color = excluded.color, style = excluded.style, shape = excluded.shape,
+              points = excluded.points, created_at = excluded.created_at,
               updated_at = excluded.updated_at, updated_by = excluded.updated_by, version = excluded.version,
               deleted = excluded.deleted
             """.trimIndent(),
-            c.id, c.boardId, c.fromId, c.toId, c.label, c.color?.raw, c.style?.raw, c.createdAt, c.updatedAt, c.updatedBy,
-            c.version, c.deleted,
+            c.id, c.boardId, c.fromId, c.toId, c.label, c.color?.raw, c.style?.raw, c.shape?.raw,
+            c.points?.let { Json.encode(toJsonValue(it)!!) }, c.createdAt, c.updatedAt, c.updatedBy, c.version, c.deleted,
         )
         record(EntityType.CONNECTION, c.id, c.boardId, op(before?.deleted, c.deleted), before, c)
         touchedBoards.add(c.boardId)

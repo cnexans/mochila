@@ -4,7 +4,8 @@ import SwiftUI
 /// A connection resolved to screen geometry for one frame.
 struct DrawnConnection: Identifiable, Equatable {
     var id: String
-    var segment: ConnectionGeometry.Segment
+    /// The arrow in screen coordinates.
+    var route: ConnectionRoute
     var color: ItemColor?
     var style: ConnectionStyle?
     var label: String?
@@ -26,14 +27,14 @@ struct ConnectionsLayer: View, Equatable {
             for connection in connections {
                 let color = connection.isSelected ? Theme.selection : Theme.connectionColor(connection.color)
                 let width = connection.isSelected ? lineWidth + 1 : lineWidth
+                // Stop the line at the base of the arrowhead, which points along the last stretch.
+                let end = connection.route.end
+                let line = connection.route.trimmed(by: Double(arrowSize * 0.8))
+                let base = line.last.flatMap { $0 == end ? nil : $0 } ?? connection.route.start
                 var path = Path()
-                path.move(to: connection.segment.start)
-                // Stop the line at the base of the arrowhead.
-                let base = Self.point(connection.segment.end, backFrom: connection.segment.start, by: arrowSize * 0.8)
-                path.addLine(to: base)
+                path.addLines(line.map { CGPoint($0) })
                 context.stroke(path, with: .color(color), style: Self.strokeStyle(connection.style, width: width))
-                context.fill(ConnectionGeometry.arrowHead(tip: connection.segment.end, from: connection.segment.start, size: arrowSize),
-                             with: .color(color))
+                context.fill(ConnectionGeometry.arrowHead(tip: CGPoint(end), from: CGPoint(base), size: arrowSize), with: .color(color))
             }
             if let preview {
                 var path = Path()
@@ -50,17 +51,10 @@ struct ConnectionsLayer: View, Equatable {
 
     static func strokeStyle(_ style: ConnectionStyle?, width: CGFloat) -> StrokeStyle {
         switch style ?? .solid {
-        case .solid: return StrokeStyle(lineWidth: width, lineCap: .round)
-        case .dashed: return StrokeStyle(lineWidth: width, lineCap: .round, dash: [8, 5])
-        case .dotted: return StrokeStyle(lineWidth: width, lineCap: .round, dash: [1, 5])
+        case .solid: return StrokeStyle(lineWidth: width, lineCap: .round, lineJoin: .round)
+        case .dashed: return StrokeStyle(lineWidth: width, lineCap: .round, lineJoin: .round, dash: [8, 5])
+        case .dotted: return StrokeStyle(lineWidth: width, lineCap: .round, lineJoin: .round, dash: [1, 5])
         }
-    }
-
-    private static func point(_ p: CGPoint, backFrom from: CGPoint, by distance: CGFloat) -> CGPoint {
-        let dx = p.x - from.x, dy = p.y - from.y
-        let length = hypot(dx, dy)
-        guard length > distance else { return p }
-        return CGPoint(x: p.x - dx / length * distance, y: p.y - dy / length * distance)
     }
 }
 
@@ -116,6 +110,11 @@ private struct ConnectionLabelView: View {
             .simultaneousGesture(TapGesture(count: 2).onEnded { app.startLabelEditing(connection.id) })
             .contextMenu {
                 Button("Editar etiqueta") { app.startLabelEditing(connection.id) }
+                Menu("Forma") {
+                    ForEach(ConnectionPreset.allCases, id: \.self) { preset in
+                        Button(preset.title) { app.setConnectionForm(connection.id, preset) }
+                    }
+                }
                 Button("Eliminar conexión", role: .destructive) { app.deleteConnection(connection.id) }
             }
             .accessibilityElement(children: .ignore)

@@ -90,12 +90,14 @@ struct ConnectCommand: ParsableCommand {
     @Option(help: "Arrow label.") var label: String?
     @Option(help: "Arrow color.") var color: String?
     @Option(help: "solid | dashed | dotted") var style: ConnectionStyle?
+    @Option(help: "straight | curved | elbow") var shape: ConnectionShape?
     @OptionGroup var common: CommonOptions
     @OptionGroup var output: FormatOptions
 
     func run() throws {
         let ctx = CLIContext(common, output)
-        ctx.emit(try ctx.service().connect(from: from, to: to, label: label, color: try Parse.color(color) ?? nil, style: style))
+        ctx.emit(try ctx.service().connect(from: from, to: to, label: label, color: try Parse.color(color) ?? nil, style: style,
+                                           shape: shape))
     }
 }
 

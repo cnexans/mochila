@@ -119,7 +119,7 @@ internal const val BOARD_COLUMNS = "id, title, parent_id, permission, created_at
 internal const val ITEM_COLUMNS =
     "id, board_id, kind, x, y, w, h, z, color, parent_item_id, sort_index, content, created_at, updated_at, updated_by, version, deleted"
 internal const val CONNECTION_COLUMNS =
-    "id, board_id, from_id, to_id, label, color, style, created_at, updated_at, updated_by, version, deleted"
+    "id, board_id, from_id, to_id, label, color, style, shape, points, created_at, updated_at, updated_by, version, deleted"
 
 internal fun boardFromRow(r: SqlRow) = Board(
     id = r.string("id") ?: "", title = r.string("title") ?: "", parentId = r.string("parent_id"),
@@ -144,7 +144,8 @@ internal fun itemFromRow(r: SqlRow): Item {
 internal fun connectionFromRow(r: SqlRow) = Connection(
     id = r.string("id") ?: "", boardId = r.string("board_id") ?: "", fromId = r.string("from_id") ?: "",
     toId = r.string("to_id") ?: "", label = r.string("label"), color = ItemColor.from(r.string("color")),
-    style = ConnectionStyle.from(r.string("style")), createdAt = r.date("created_at"), updatedAt = r.date("updated_at"),
+    style = ConnectionStyle.from(r.string("style")), shape = ConnectionShape.from(r.string("shape")),
+    points = r.string("points")?.let { runCatching { ConnectionPoint.listFromJson(Json.parse(it)) }.getOrNull() }, createdAt = r.date("created_at"), updatedAt = r.date("updated_at"),
     updatedBy = r.string("updated_by") ?: "", version = r.int("version") ?: 1, deleted = r.bool("deleted"),
 )
 

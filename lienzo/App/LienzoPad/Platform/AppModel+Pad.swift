@@ -373,6 +373,7 @@ extension AppModel {
             canvas.resize = nil
         }
         if canvas.connectDrag != nil { cancelConnectDrag() }
+        cancelBendDrag()
         if canvas.marquee != nil { marqueeEnded() }
     }
 }

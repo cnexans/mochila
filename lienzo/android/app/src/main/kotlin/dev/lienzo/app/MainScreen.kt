@@ -110,6 +110,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.lienzo.core.BoardListEntry
 import dev.lienzo.core.Connection
+import dev.lienzo.core.ConnectionRoute
 import dev.lienzo.core.Item
 import dev.lienzo.core.ItemKind
 import dev.lienzo.core.URLTools
@@ -186,7 +187,8 @@ fun LienzoApp(state: LibraryState, vm: LibraryViewModel, host: AppHost) {
     BackHandler(enabled = drawer.isOpen) { scope.launch { drawer.close() } }
     BackHandler(enabled = controller?.connecting == true) { controller?.cancelConnect() }
     BackHandler(enabled = tab != Tab.CANVAS) { tab = Tab.CANVAS }
-    BackHandler(enabled = tab == Tab.CANVAS && state.canGoBack && controller?.connecting != true) { vm.back() }
+    BackHandler(enabled = tab == Tab.CANVAS && state.canGoBack && controller?.connecting != true && controller?.bendingId == null) { vm.back() }
+    BackHandler(enabled = tab == Tab.CANVAS && controller?.bendingId != null) { controller?.bendingId = null }
 
     fun openBoard(id: String, itemId: String? = null) {
         vm.openBoard(id, itemId)
@@ -363,6 +365,19 @@ fun LienzoApp(state: LibraryState, vm: LibraryViewModel, host: AppHost) {
             onDismiss = { overlay = null },
             onSave = { overlay = null; if (it != (o.connection.label ?: "")) vm.setConnectionLabel(o.connection.id, it) },
             onDelete = { overlay = null; vm.disconnect(o.connection.id) },
+            onForm = { preset, label ->
+                overlay = null
+                if (label != (o.connection.label ?: "")) vm.setConnectionLabel(o.connection.id, label)
+                val from = controller?.frameOf?.invoke(o.connection.fromId)
+                val to = controller?.frameOf?.invoke(o.connection.toId)
+                if (from != null && to != null) vm.bendConnection(o.connection.id, preset.shape, ConnectionRoute.presetPoints(preset, from, to))
+                controller?.bendingId = o.connection.id
+            },
+            onBend = { label ->
+                overlay = null
+                if (label != (o.connection.label ?: "")) vm.setConnectionLabel(o.connection.id, label)
+                controller?.bendingId = o.connection.id
+            },
         )
         is Overlay.PlayVideo -> VideoPlayerDialog(o.item, onOpenExternal = { overlay = null; host.openYouTube(o.item) }, onDismiss = { overlay = null })
         is Overlay.ViewImage -> ImageViewerDialog(o.item.content.assetId?.let { view?.assetFiles?.get(it) }, o.item.content.title) { overlay = null }

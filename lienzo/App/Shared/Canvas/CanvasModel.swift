@@ -230,8 +230,10 @@ final class CanvasModel {
     var marquee: MarqueeState?
     var connectDrag: ConnectDragState?
     var resize: ResizeState?
+    /// Bend of the selected connection being dragged.
+    var bend: ConnectionBendState?
     var nudge: NudgeState?
-    /// Card whose drag or resize was cancelled with ⎋: its gesture is ignored until it ends.
+    /// Card (or connection being bent) whose drag or resize was cancelled with ⎋: its gesture is ignored until it ends.
     var cancelledGestureId: String?
     var editing: EditingState?
     var labelEditing: LabelEditingState?
@@ -255,7 +257,7 @@ final class CanvasModel {
     /// Viewport of every visited board (restored when coming back).
     @ObservationIgnored var savedViewports: [String: Viewport] = [:]
 
-    var isInteracting: Bool { drag != nil || marquee != nil || connectDrag != nil || resize != nil }
+    var isInteracting: Bool { drag != nil || marquee != nil || connectDrag != nil || resize != nil || bend != nil }
 
     // MARK: Rendered cards
 
@@ -339,6 +341,7 @@ final class CanvasModel {
         marquee = nil
         connectDrag = nil
         resize = nil
+        bend = nil
         cancelledGestureId = nil
         editing = nil
         labelEditing = nil

@@ -17,6 +17,13 @@ enum AccessibilityID {
     /// Pulsing outline of a card that was navigated to (ref cards, search, deep links).
     static func cardFlash(_ id: String) -> String { "card.\(id).flash" }
     static func connection(_ id: String) -> String { "connection.\(id)" }
+    /// Draggable point of the selected connection: a bend point, or the middle of a stretch.
+    static func connectionHandle(_ id: String, vertex: Bool, index: Int) -> String {
+        "connection.\(id).\(vertex ? "vertex" : "stretch").\(index)"
+    }
+    static let connectionFormBar = "connection.forms"
+    /// Button of a `ConnectionPreset` (raw value).
+    static func connectionForm(_ preset: String) -> String { "connection.form.\(preset)" }
     static let noteEditor = "card.note.editor"
     static let titleEditor = "card.title.editor"
     static let connectionLabelEditor = "connection.label.editor"

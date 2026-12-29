@@ -62,6 +62,7 @@ import androidx.compose.ui.window.DialogProperties
 import coil.compose.AsyncImage
 import dev.lienzo.core.BoardListEntry
 import dev.lienzo.core.Connection
+import dev.lienzo.core.ConnectionPreset
 import dev.lienzo.core.Item
 import dev.lienzo.core.URLTools
 import dev.lienzo.core.YouTube
@@ -133,9 +134,13 @@ fun EditLinkDialog(item: Item, onDismiss: () -> Unit, onSave: (title: String, ur
     )
 }
 
-/** A connection: edit its label or delete it. */
+/** A connection: edit its label, choose its form, bend it by hand or delete it. */
 @Composable
-fun ConnectionDialog(connection: Connection, fromTitle: String, toTitle: String, onDismiss: () -> Unit, onSave: (String) -> Unit, onDelete: () -> Unit) {
+fun ConnectionDialog(
+    connection: Connection, fromTitle: String, toTitle: String, onDismiss: () -> Unit, onSave: (String) -> Unit, onDelete: () -> Unit,
+    /** Both also keep the typed label. */
+    onForm: (ConnectionPreset, String) -> Unit, onBend: (String) -> Unit,
+) {
     var label by remember { mutableStateOf(connection.label ?: "") }
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -144,6 +149,12 @@ fun ConnectionDialog(connection: Connection, fromTitle: String, toTitle: String,
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("$fromTitle → $toTitle", style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 OutlinedTextField(label, { label = it }, label = { Text("Etiqueta") }, singleLine = true, modifier = Modifier.fillMaxWidth().testTag("connection.label"))
+                Text("Forma", style = MaterialTheme.typography.labelLarge)
+                ConnectionFormRow(
+                    connection.shape, tint = MaterialTheme.colorScheme.onSurfaceVariant, selected = MaterialTheme.colorScheme.primary,
+                    onPick = { onForm(it, label) },
+                )
+                TextButton(onClick = { onBend(label) }, modifier = Modifier.testTag("connection.bend")) { Text("Doblar a mano") }
             }
         },
         confirmButton = { TextButton(onClick = { onSave(label) }, modifier = Modifier.testTag("connection.save")) { Text("Guardar") } },

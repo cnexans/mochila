@@ -111,14 +111,12 @@ extension AppModel {
         canvas.selectConnection(id)
     }
 
-    /// Connection whose drawn segment passes within `tolerance` screen points of `point`.
+    /// Connection whose drawn arrow passes within `tolerance` screen points of `point`.
     func connection(near point: CGPoint, tolerance: CGFloat = 6) -> String? {
         var best: (id: String, distance: CGFloat)?
         for connection in document.connections {
-            guard let from = displayFrame(connection.fromId), let to = displayFrame(connection.toId),
-                  let segment = ConnectionGeometry.segment(from: canvas.viewport.toScreen(from), to: canvas.viewport.toScreen(to))
-            else { continue }
-            let d = ConnectionGeometry.distance(from: point, toSegment: segment.start, segment.end)
+            guard let route = connectionRoute(connection, in: canvas.viewport) else { continue }
+            let d = CGFloat(route.distance(toX: Double(point.x), y: Double(point.y)))
             if d <= tolerance, d < (best?.distance ?? .infinity) { best = (connection.id, d) }
         }
         return best?.id
@@ -303,6 +301,7 @@ extension AppModel {
             }
         }
         if let resize = canvas.resize, document.item(resize.id) == nil { canvas.resize = nil }
+        if let bend = canvas.bend, document.connectionsById[bend.connectionId] == nil { canvas.bend = nil }
         if let connect = canvas.connectDrag {
             if document.item(connect.fromId) == nil {
                 canvas.connectDrag = nil
@@ -312,7 +311,7 @@ extension AppModel {
                 canvas.connectDrag = pruned
             }
         }
-        if let cancelled = canvas.cancelledGestureId, document.item(cancelled) == nil { canvas.cancelledGestureId = nil }
+        if let cancelled = canvas.cancelledGestureId, document.item(cancelled) == nil, document.connectionsById[cancelled] == nil { canvas.cancelledGestureId = nil }
         if let nudge = canvas.nudge {
             let live = nudge.ids.filter { document.item($0) != nil }
             if live.isEmpty {
@@ -375,11 +374,12 @@ extension AppModel {
         startEditing(id)
     }
 
-    /// Escape: commit editors, cancel interactions (drag, resize, connect), then clear the selection.
+    /// Escape: commit editors, cancel interactions (drag, resize, connect, bend), then clear the selection.
     func escapeKeyPressed() {
         if canvas.editing != nil { commitEditing(); return }
         if canvas.labelEditing != nil { commitLabelEditing(); return }
         if canvas.connectDrag != nil { cancelConnectDrag(); return }
+        if canvas.bend != nil { cancelBendDrag(); return }
         if let drag = canvas.drag {
             // The mouse is still down: ignore the rest of this gesture (its onEnded included).
             canvas.cancelledGestureId = drag.anchorId
