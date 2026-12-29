@@ -824,6 +824,7 @@ export class AppModel {
         frame = { ...frame, width: resize.width }
         const item = this.item(id)
         if (item) {
+          if (core.itemLook(item)) frame.height = CanvasLayout.heightOf(item, resize.width, this.measured.get(id))
           const fixed = CardMetrics.fixedHeight(item, resize.width)
           if (fixed != null) frame.height = fixed
         }
@@ -870,7 +871,8 @@ export class AppModel {
       const q = VP.rectToScreen(v, r)
       return { x: q.x, y: q.y, w: q.width, h: q.height }
     }
-    return core.ConnectionRoute.between(screen(from), screen(to), c.shape ?? 'straight', c.points, core.CONNECTION_GAP, v.scale)
+    return core.ConnectionRoute.between(screen(from), screen(to), c.shape ?? 'straight', c.points, core.CONNECTION_GAP, v.scale,
+      core.itemLook(this.item(c.fromId)), core.itemLook(this.item(c.toId)))
   }
 
   /** Connection whose arrow passes within `tolerance` screen points of `point` (canvas points). */

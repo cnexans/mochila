@@ -1,6 +1,7 @@
 // Canvas geometry shared by the web app: rectangles, the viewport transform, card layout and connection arrows.
 // Same rules as the native apps (App/Shared/Canvas/CanvasLayout.swift, Viewport.swift, ConnectionGeometry.swift).
 import type { Item } from '../core/models'
+import { ElementLook, itemLook } from '../core/elements'
 import { estimatedHeight } from '../core/models'
 
 export interface Point { x: number; y: number }
@@ -105,6 +106,7 @@ export const CardMetrics = {
 
   /** Height of cards whose height does not depend on rendered content; null = auto (notes, links, refs). */
   fixedHeight(item: Item, width: number): number | null {
+    if (itemLook(item)) return null
     // Images keep their aspect ratio when shown narrower (inside a column).
     if (item.kind === 'image' && item.h != null && item.w > 0) return (item.h * width) / item.w
     if (item.h != null) return item.h
@@ -175,6 +177,9 @@ export class CanvasLayout {
   static heightOf(item: Item, width: number, measured: number | undefined): number {
     const fixed = CardMetrics.fixedHeight(item, width)
     if (fixed != null) return fixed
+    const look = itemLook(item)
+    // The stored height of an element is a minimum: it grows with its text, which is never cut.
+    if (look && measured != null) return Math.max(item.h ?? ElementLook.minHeight(look, width), Math.ceil(measured))
     if (measured != null && measured > 0) return measured
     return estimatedHeight({ ...item, w: width })
   }

@@ -68,6 +68,25 @@ export async function addNote(page: Page, text: string): Promise<string> {
   return id
 }
 
+/** Adds elements (or other notes) to the current board with a plan; returns their ids. */
+export async function addElements(page: Page, cards: { element: string; text: string; [k: string]: unknown }[]): Promise<string[]> {
+  // The app's own core modules, already loaded by the dev server.
+  await page.evaluate(`import('/src/core/index.ts').then((m) => { window.lienzoCore = m })`)
+  return page.evaluate((list) => {
+    const { app } = (window as any).lienzo
+    const core = (window as any).lienzoCore
+    const before = new Set(app.doc.value.snapshot.items.map((i: any) => i.id))
+    app.perform('Elementos', (w: any) => { for (const c of list) {
+      const preset = core.ElementPreset.required(c.element)
+      core.addItem(w, app.currentBoardId.value, {
+        kind: 'note', content: core.ElementPreset.content(preset, c.text), w: c.w ?? preset.width, h: c.h ?? null, color: c.color ?? null,
+        placement: { type: 'at', x: c.x, y: c.y },
+      })
+    } })
+    return app.doc.value.snapshot.items.map((i: any) => i.id).filter((id: string) => !before.has(id))
+  }, cards)
+}
+
 export async function center(page: Page, testId: string): Promise<{ x: number; y: number }> {
   const box = await page.getByTestId(testId).boundingBox()
   if (!box) throw new Error(`${testId} not visible`)

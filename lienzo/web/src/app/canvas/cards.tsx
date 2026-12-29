@@ -1,7 +1,7 @@
 // Card contents by kind (twins of App/Shared/Cards/*.swift).
 import type { ComponentChildren } from 'preact'
 import { useState } from 'preact/hooks'
-import { ArXiv, YouTube } from '../../core'
+import { ArXiv, YouTube, itemLook } from '../../core'
 import type { Item, ItemContent } from '../../core'
 import { cachedBlocks, parseInline } from '../markdown'
 import type { Inline, MarkdownBlock } from '../markdown'
@@ -57,7 +57,7 @@ export function NoteCard({ item }: { item: Item }) {
   const blocks = cachedBlocks(text)
   return (
     <div class="note-body">
-      {blocks.length === 0 ? <div class="md-p placeholder">Nota vacía</div> : blocks.map((b) => <Block key={b.line} block={b} itemId={item.id} />)}
+      {blocks.length === 0 ? <div class="md-p placeholder">{itemLook(item) ? '\u00a0' : 'Nota vacía'}</div> : blocks.map((b) => <Block key={b.line} block={b} itemId={item.id} />)}
     </div>
   )
 }

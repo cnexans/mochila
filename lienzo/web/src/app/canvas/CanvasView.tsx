@@ -2,6 +2,7 @@
 // arrows on a <canvas>, marquee, drop indicator, pending cards, zoom control and minimap.
 import { memo } from 'preact/compat'
 import { useEffect, useLayoutEffect, useRef } from 'preact/hooks'
+import { ElementLook, itemLook } from '../../core'
 import type { Item } from '../../core'
 import { useApp } from '../context'
 import { CardMetrics, R, VP } from '../geometry'
@@ -9,6 +10,7 @@ import type { AppModel } from '../model'
 import { AGENT_HIGHLIGHT_MS } from '../state'
 import { IconFit, IconMinus, IconPlus } from '../ui/icons'
 import { BoardCard, ColumnCard, ImageCard, LinkCard, NoteCard, RefCard, VideoCard } from './cards'
+import { ElementFrame, ElementGlyph, elementTextOffset } from './elements'
 import { ConnectionLabels, ConnectionsCanvas } from './ConnectionsLayer'
 import { NoteEditor, TitleEditor } from './editors'
 import { Minimap } from './Minimap'
@@ -18,11 +20,12 @@ import { installCanvasInput } from './pointer'
 const CULL_MARGIN = 600
 
 // One observer for all auto-height cards.
-const heightTargets = new WeakMap<Element, { app: AppModel; id: string }>()
+/** `share`: part of the card's height the observed element may take (the text box inside a shape). */
+const heightTargets = new WeakMap<Element, { app: AppModel; id: string; share: number }>()
 const heightObserver = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver((entries) => {
   for (const entry of entries) {
     const target = heightTargets.get(entry.target)
-    if (target) target.app.reportMeasuredHeight(target.id, (entry.target as HTMLElement).offsetHeight)
+    if (target) target.app.reportMeasuredHeight(target.id, (entry.target as HTMLElement).offsetHeight / target.share)
   }
 })
 
@@ -68,22 +71,25 @@ const CardContent = memo(function CardContent({ item, editing, playing, loading,
 const CardShell = memo(function CardShell({ id }: { id: string }) {
   const app = useApp()
   const ref = useRef<HTMLDivElement>(null)
+  const textRef = useRef<HTMLDivElement>(null)
   const item = app.item(id)
+  const look = itemLook(item)
+  const share = look ? ElementLook.textArea(look).h : 1
   const frame = app.displayFrame(id)
   const layout = app.layout.value
   const auto = item != null && item.kind !== 'column' && frame != null && CardMetrics.fixedHeight(item, frame.width) == null
 
   useLayoutEffect(() => {
-    const el = ref.current
+    const el = look ? textRef.current : ref.current
     if (!el || !auto || !heightObserver) return
-    heightTargets.set(el, { app, id })
+    heightTargets.set(el, { app, id, share })
     heightObserver.observe(el)
-    app.reportMeasuredHeight(id, el.offsetHeight)
+    app.reportMeasuredHeight(id, el.offsetHeight / share)
     return () => {
       heightObserver.unobserve(el)
       heightTargets.delete(el)
     }
-  }, [app, id, auto])
+  }, [app, id, auto, look, share])
 
   if (!item || !frame) return null
   const selected = app.selectionSet.value.has(id)
@@ -109,17 +115,22 @@ const CardShell = memo(function CardShell({ id }: { id: string }) {
   if (flash) classes.push('flash')
   if (isTarget) classes.push('target')
   if (column != null) classes.push('in-column')
+  if (look) classes.push('element', `look-${look}`, ElementLook.isShape(look) ? 'shape' : 'plain')
   const style: Record<string, string> = {
     left: `${frame.x}px`, top: `${frame.y}px`, width: `${frame.width}px`,
   }
-  if (!auto) style.height = `${frame.height}px`
+  if (!auto || look) style.height = `${frame.height}px`
   return (
     <div ref={ref} class={classes.join(' ')} style={style} data-card={id} data-kind={item.kind} data-testid={`card.${id}`}
       data-selected={selected ? 'true' : undefined} role="group" aria-label={ariaLabel(app, item)}>
+      {look ? <ElementFrame look={look} width={frame.width} height={frame.height} /> : null}
       <div class="card-content">
-        <CardContent item={item} editing={editing} playing={app.playingVideoId.value === id}
-          loading={app.loadingPreviews.value.has(id)} childCount={layout.childrenOf.get(id)?.length ?? 0}
-          revision={app.assetRevision.value + app.revision.value} />
+        <div ref={textRef} class={look ? 'element-text' : 'card-body'} style={look ? elementTextOffset(look, frame.width, frame.height) : undefined}>
+          {look ? <ElementGlyph item={item} /> : null}
+          <CardContent item={item} editing={editing} playing={app.playingVideoId.value === id}
+            loading={app.loadingPreviews.value.has(id)} childCount={layout.childrenOf.get(id)?.length ?? 0}
+            revision={app.assetRevision.value + app.revision.value} />
+        </div>
       </div>
       {agentActive ? <div class="agent-badge" data-testid={`card.${id}.agentBadge`} title="Tarjeta resaltada">{agent!.imported ? 'importada' : agent!.actor}</div> : null}
       {showResize ? <div class="resize-handle" data-handle="resize" data-testid={`card.${id}.resize`} role="separator" aria-label="Cambiar tamaño" /> : null}

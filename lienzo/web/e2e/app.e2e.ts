@@ -7,7 +7,7 @@ import type { BrowserContext, Page } from 'playwright'
 import { LienzoStore, MemoryAssetFiles, decodeArchive, importArchive, loadSqlite } from '../src/core'
 import { corpusPath } from '../tests/conformance/support'
 import type { Harness } from './harness'
-import { addNote, cardIds, center, connections, drag, items, newBoard, saved, startHarness } from './harness'
+import { addElements, addNote, cardIds, center, connections, drag, items, newBoard, saved, startHarness } from './harness'
 
 let h: Harness
 let context: BrowserContext
@@ -111,6 +111,36 @@ describe('editing', () => {
     const inside = await center(page, `card.${note}`)
     await drag(page, inside, { x: inside.x + 420, y: inside.y + 40 })
     expect((await items(page)).find((i) => i.id === note).parentItemId ?? null).toBe(null)
+  })
+
+  it('draws notes with a look, grows them with their text and keeps the look when edited', async () => {
+    await fresh()
+    await newBoard(page)
+    await page.keyboard.press('Escape')
+    const ids = await addElements(page, [
+      { element: 'diamond', text: '¿Pagado?', x: 0, y: 0 }, { element: 'database', text: 'Postgres', x: 300, y: 0 },
+      { element: 'sticky', text: 'Idea', x: 600, y: 0, h: 60 },
+    ])
+    const height = (id: string) => model<number>(`(app) => app.displayFrame('${id}').height`)
+    expect(await height(ids[0])).toBe(120)
+    // A stored height is a minimum: the text is never cut.
+    expect(await height(ids[2])).toBe(60)
+    expect(await page.locator(`[data-testid="card.${ids[1]}"] .element-frame .detail`).count()).toBe(1)
+
+    // The corner of a diamond is not part of it.
+    const box = (await page.getByTestId(`card.${ids[0]}`).boundingBox())!
+    await page.mouse.click(box.x + 4, box.y + 4)
+    expect(await model<string[]>('(app) => app.selection.value')).toEqual([])
+    await page.mouse.dblclick(box.x + box.width / 2, box.y + box.height / 2)
+    await page.getByTestId('note.editor').fill('¿Pagado y enviado al cliente antes de que termine la semana de prueba?')
+    await page.keyboard.press('Escape')
+    const item = (await items(page)).find((i) => i.id === ids[0])
+    expect(item.content.look).toBe('diamond')
+    expect(item.content.text).toContain('enviado')
+    await page.waitForFunction((id) => (window as any).lienzo.app.displayFrame(id).height > 130, ids[0])
+    const text = (await page.locator(`[data-testid="card.${ids[0]}"] .element-text`).boundingBox())!
+    const grown = (await page.getByTestId(`card.${ids[0]}`).boundingBox())!
+    expect(text.height).toBeLessThanOrEqual(grown.height * 0.6 + 1)
   })
 
   it('navigates into a sub-board and back, and follows wiki links', async () => {

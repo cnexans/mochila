@@ -25,6 +25,7 @@
   --fill-yellow: #fff5c7; --fill-green: #ddf4e1; --fill-blue: #ddeaff; --fill-red: #ffe1de; --fill-purple: #ece4ff; --fill-white: #ffffff;
   --accent-default: #c9c5bd; --accent-white: #d9d6cf; --accent-yellow: #f2c230; --accent-green: #34a853;
   --accent-blue: #0a66d9; --accent-red: #e5534b; --accent-purple: #6e4bd8;
+  --sticky-yellow: #ffe88a; --sticky-green: #b7ebc0; --sticky-blue: #b5d8ff; --sticky-red: #ffb8b0; --sticky-purple: #d9c6ff; --sticky-white: #ffffff;
   --radius: 10px;
   --font: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
   --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
@@ -56,6 +57,7 @@
     --fill-yellow: #463f1e; --fill-green: #1f3a27; --fill-blue: #1e2f4a; --fill-red: #4a2523; --fill-purple: #33284b; --fill-white: #3a3a3e;
     --accent-default: #55555a; --accent-white: #6a6a70; --accent-yellow: #e0b530; --accent-green: #4cc26b;
     --accent-blue: #4a94ff; --accent-red: #ff6b63; --accent-purple: #9b7bff;
+    --sticky-yellow: #6b5a14; --sticky-green: #245c36; --sticky-blue: #1f4a80; --sticky-red: #7a332e; --sticky-purple: #4b3a80; --sticky-white: #3a3a3e;
   }
 }
 
@@ -105,6 +107,7 @@ button { cursor: pointer; }
   background: var(--card-bg); border: 1px solid var(--card-border); border-radius: var(--radius);
   box-shadow: var(--shadow);
 }
+.card-body { display: contents; }
 .card-content { height: 100%; border-radius: calc(var(--radius) - 1px); overflow: hidden; }
 .card.kind-note .card-content, .card.editing .card-content { overflow: visible; }
 .card.selected { outline: 2px solid var(--selection); outline-offset: 1px; }
@@ -116,12 +119,53 @@ button { cursor: pointer; }
   0%, 40% { box-shadow: 0 0 0 6px color-mix(in srgb, var(--selection) 45%, transparent), var(--shadow); }
   100% { box-shadow: 0 0 0 0 transparent, var(--shadow); }
 }
-.card.color-white { background: var(--fill-white); }
-.card.color-yellow { background: var(--fill-yellow); border-color: color-mix(in srgb, var(--accent-yellow) 45%, var(--card-border)); }
-.card.color-green { background: var(--fill-green); border-color: color-mix(in srgb, var(--accent-green) 40%, var(--card-border)); }
-.card.color-blue { background: var(--fill-blue); border-color: color-mix(in srgb, var(--accent-blue) 35%, var(--card-border)); }
-.card.color-red { background: var(--fill-red); border-color: color-mix(in srgb, var(--accent-red) 40%, var(--card-border)); }
-.card.color-purple { background: var(--fill-purple); border-color: color-mix(in srgb, var(--accent-purple) 40%, var(--card-border)); }
+
+/* Elements: notes drawn as sticky notes, text or shapes. The frame is an SVG; the card box itself is invisible. */
+.card.element { min-height: 0; background: none; border: 0; border-radius: 0; box-shadow: none; outline: none; pointer-events: none; --element-accent: var(--connection); }
+.card.element.flash { animation: none; }
+.card.element .card-content { position: relative; display: flex; }
+.card.element.shape .card-content { align-items: center; justify-content: center; }
+.element-frame, .element-text .note-link, .element-text .md-check, .element-text .note-editor, .card.element > [data-handle] { pointer-events: auto; }
+.element-frame { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; }
+.element-frame path { fill: none; stroke-linejoin: round; stroke-linecap: round; }
+.element-frame .halo { stroke: none; stroke-width: 7px; }
+.element-frame .outline { pointer-events: all; }
+.element.selected .halo { stroke: var(--selection); }
+.element.agent .halo { stroke: var(--agent); }
+.element.target .halo { stroke: var(--selection); stroke-width: 9px; }
+.element.flash .halo { animation: element-flash 1.6s ease-out; }
+@keyframes element-flash {
+  0%, 40% { stroke: color-mix(in srgb, var(--selection) 45%, transparent); stroke-width: 14px; }
+  100% { stroke: transparent; stroke-width: 2px; }
+}
+.element.shape .outline, .element.shape .detail { stroke: var(--element-accent); stroke-width: 1.5px; }
+.element.shape .outline { fill: var(--element-fill, var(--card-bg)); }
+.element.look-sticky .outline { fill: var(--sticky, var(--sticky-yellow)); }
+.element.look-sticky .element-frame { filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.16)); }
+.element.look-text .halo { stroke-width: 2px; }
+.element-text { width: 100%; flex: none; }
+.element-text .note-body, .element-text .note-textarea { min-height: 0; padding: 0; line-height: 1.38; }
+.element.look-sticky .element-text { padding: 16px; }
+.element.look-sticky .note-body, .element.look-sticky .note-textarea { font-size: 15px; }
+.element.look-text .element-text { padding: 4px; }
+.element.look-text .note-body, .element.look-text .note-textarea { font-size: 18px; }
+.element.shape .element-text { padding: 12px; text-align: center; }
+.element.shape .note-body, .element.shape .note-textarea { font-weight: 500; text-align: center; }
+.element.shape .md-li { text-align: left; }
+.element-icon { display: block; margin: 0 auto 8px; color: var(--element-accent); }
+.card.element.color-white { --element-fill: var(--fill-white); --element-accent: var(--accent-white); --sticky: var(--sticky-white); }
+.card.element.color-yellow { --element-fill: var(--fill-yellow); --element-accent: var(--accent-yellow); --sticky: var(--sticky-yellow); }
+.card.element.color-green { --element-fill: var(--fill-green); --element-accent: var(--accent-green); --sticky: var(--sticky-green); }
+.card.element.color-blue { --element-fill: var(--fill-blue); --element-accent: var(--accent-blue); --sticky: var(--sticky-blue); }
+.card.element.color-red { --element-fill: var(--fill-red); --element-accent: var(--accent-red); --sticky: var(--sticky-red); }
+.card.element.color-purple { --element-fill: var(--fill-purple); --element-accent: var(--accent-purple); --sticky: var(--sticky-purple); }
+
+.card:not(.element).color-white { background: var(--fill-white); }
+.card:not(.element).color-yellow { background: var(--fill-yellow); border-color: color-mix(in srgb, var(--accent-yellow) 45%, var(--card-border)); }
+.card:not(.element).color-green { background: var(--fill-green); border-color: color-mix(in srgb, var(--accent-green) 40%, var(--card-border)); }
+.card:not(.element).color-blue { background: var(--fill-blue); border-color: color-mix(in srgb, var(--accent-blue) 35%, var(--card-border)); }
+.card:not(.element).color-red { background: var(--fill-red); border-color: color-mix(in srgb, var(--accent-red) 40%, var(--card-border)); }
+.card:not(.element).color-purple { background: var(--fill-purple); border-color: color-mix(in srgb, var(--accent-purple) 40%, var(--card-border)); }
 
 .agent-badge {
   position: absolute; top: -9px; right: 8px; padding: 1px 7px; border-radius: 9px;
