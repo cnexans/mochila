@@ -261,6 +261,10 @@ extension AppModel {
             flushNudge()
             let startX = location.map { canvas.viewport.toWorld(CGPoint(x: $0.x - translation.width, y: $0.y)).x }
             canvas.resize = ResizeState(id: id, startWidth: frame.width, width: frame.width, startPointerX: startX)
+            if let look = document.item(id)?.look, look != .text {
+                canvas.resize?.startHeight = frame.height
+                canvas.resize?.startPointerY = location.map { canvas.viewport.toWorld(CGPoint(x: $0.x, y: $0.y - translation.height)).y }
+            }
         }
         guard var resize = canvas.resize, resize.id == id else { return }
         let delta: CGFloat
@@ -269,7 +273,20 @@ extension AppModel {
         } else {
             delta = translation.width / canvas.viewport.scale
         }
-        resize.width = min(CardMetrics.maxWidth, max(CardMetrics.minWidth, resize.startWidth + delta)).rounded()
+        let minWidth = document.item(id)?.look == nil ? CardMetrics.minWidth : CardMetrics.minElementSide
+        resize.width = min(CardMetrics.maxWidth, max(minWidth, resize.startWidth + delta)).rounded()
+        if let startHeight = resize.startHeight {
+            let dy: CGFloat
+            if let startY = resize.startPointerY, let location {
+                dy = canvas.viewport.toWorld(location).y - startY
+            } else {
+                dy = translation.height / canvas.viewport.scale
+            }
+            // Untouched until the pointer moves vertically, so a sideways drag keeps the automatic height.
+            if resize.height != nil || abs(dy) >= 2 {
+                resize.height = min(CardMetrics.maxWidth, max(CardMetrics.minElementSide, startHeight + dy)).rounded()
+            }
+        }
         canvas.resize = resize
     }
 
@@ -282,8 +299,10 @@ extension AppModel {
         resizeChanged(id, translation: translation, location: location)
         guard let resize = canvas.resize, resize.id == id else { return }
         defer { canvas.resize = nil }
-        guard abs(resize.width - resize.startWidth) >= 1, document.item(id) != nil else { return }
-        perform("Cambiar tamaño") { try $0.editItem(id, ItemPatch(w: Double(resize.width))) }
+        guard abs(resize.width - resize.startWidth) >= 1 || resize.height != nil, document.item(id) != nil else { return }
+        var patch = ItemPatch(w: Double(resize.width))
+        if let height = resize.height { patch.h = .some(Double(height)) }
+        perform("Cambiar tamaño") { try $0.editItem(id, patch) }
     }
 
     /// Drops interaction state that refers to cards which no longer exist (deleted or moved away by

@@ -17,6 +17,8 @@ struct PadCommands: Commands {
             Button("Nuevo tablero") { app.createBoard(parentId: nil) }
                 .keyboardShortcut("n", modifiers: [.command, .shift])
             Divider()
+            Button("Elementos…") { if app.hasBoard { app.showsElements = true } }
+                .keyboardShortcut("e", modifiers: [.command, .shift])
             Button("Nueva columna") { if app.hasBoard { app.createColumn() } }
             Button("Añadir enlace…") { if app.hasBoard { app.urlPrompt = .link } }
                 .keyboardShortcut("l", modifiers: [.command, .shift])

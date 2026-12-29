@@ -49,7 +49,8 @@ extension AppModel {
             scale = viewport.scale
         }
         return ConnectionRoute.between(LienzoCore.Rect(from), LienzoCore.Rect(to), shape: shape, points: points,
-                                       gap: Double(ConnectionGeometry.gap), scale: Double(scale))
+                                       gap: Double(ConnectionGeometry.gap), scale: Double(scale),
+                                       fromLook: document.item(connection.fromId)?.look, toLook: document.item(connection.toId)?.look)
     }
 
     /// `location` is a canvas (screen) point.
@@ -120,6 +121,7 @@ extension AppModel {
         if canvas.nudge != nil { flushNudge() }
         let layout = document.layout
         let bends = ConnectionRouter.tidy(frames: layout.frames.mapValues { LienzoCore.Rect($0) }, columnOf: layout.columnOf,
+                                          looks: Dictionary(uniqueKeysWithValues: document.items.compactMap { i in i.look.map { (i.id, $0) } }),
                                           connections: Array(document.connectionsById.values).sorted { $0.id < $1.id })
         guard !bends.isEmpty else {
             show("Las flechas ya están ordenadas")

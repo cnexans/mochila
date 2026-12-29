@@ -11,20 +11,24 @@ struct NoteCardView: View {
     let text: String
     /// Filled while drawing with the frames (in the note's coordinates, which are the card's) of its links.
     var linkHits: NoteLinkHits?
+    /// The element the note is drawn as: text size, padding and alignment.
+    var look: ElementLook?
     let onToggleTask: (Int) -> Void
 
     static let space = "noteCard"
 
     var body: some View {
         let blocks = RenderedNoteCache.shared.blocks(for: text)
-        VStack(alignment: .leading, spacing: 5) {
+        let isShape = look?.isShape ?? false
+        VStack(alignment: isShape ? .center : .leading, spacing: 5) {
             ForEach(blocks) { block in
                 blockView(block)
             }
         }
-        .padding(Theme.cardPadding)
-        .frame(maxWidth: .infinity, minHeight: CardMetrics.minAutoHeight, alignment: .topLeading)
-        .font(.system(size: Theme.noteFontSize))
+        .multilineTextAlignment(isShape ? .center : .leading)
+        .padding(look?.textPadding ?? Theme.cardPadding)
+        .frame(maxWidth: .infinity, minHeight: look == nil ? CardMetrics.minAutoHeight : nil, alignment: isShape ? .top : .topLeading)
+        .font(.system(size: look?.fontSize ?? Theme.noteFontSize, weight: isShape ? .medium : .regular))
         .textSelection(.disabled)
         .coordinateSpace(name: Self.space)
         .onChange(of: text, initial: true) { _, _ in
@@ -51,7 +55,7 @@ struct NoteCardView: View {
         switch block.kind {
         case .heading(let level):
             blockText(block)
-                .font(.system(size: level == 1 ? 19 : level == 2 ? 16 : 14, weight: level <= 2 ? .bold : .semibold))
+                .font(.system(size: (level == 1 ? 19 : level == 2 ? 16 : 14) * (look?.fontSize ?? Theme.noteFontSize) / Theme.noteFontSize, weight: level <= 2 ? .bold : .semibold))
                 .fixedSize(horizontal: false, vertical: true)
         case .paragraph:
             blockText(block)

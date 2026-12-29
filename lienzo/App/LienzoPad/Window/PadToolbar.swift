@@ -27,6 +27,8 @@ struct PadToolbar: ToolbarContent {
             Button { app.createNote() } label: { Label("Nota", systemImage: "note.text") }
                 .accessibilityIdentifier(AccessibilityID.toolbarNewNote)
                 .disabled(!app.hasBoard)
+            ElementsToolbarButton()
+                .disabled(!app.hasBoard)
             Button { app.urlPrompt = .link } label: { Label("Enlace", systemImage: "link") }
                 .accessibilityIdentifier(AccessibilityID.toolbarNewLink)
                 .disabled(!app.hasBoard)

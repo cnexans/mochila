@@ -105,6 +105,41 @@ extension AppModel {
         canvas.select(result.value.id)
     }
 
+    /// Adds an element of the catalogue at the center of the canvas (or below `sibling`, with its color) and starts
+    /// editing its text. System pieces start with their name, selected so that typing replaces it.
+    func createElement(_ preset: ElementPreset, below sibling: Item? = nil) {
+        guard let boardId = navigation.currentBoardId else { return }
+        guard preset.look != nil else { return createNote() }
+        commitEditing()
+        commitLabelEditing()
+        let text = preset.icon == nil && preset.id != "queue" ? "" : preset.title
+        var new = NewItem.element(preset, text: text, color: sibling?.color)
+        if let sibling {
+            new.w = sibling.w
+            new.h = sibling.h
+            new.placement = .near(itemId: sibling.id, direction: .below)
+        } else {
+            let height = Item(boardId: "", kind: .note, w: preset.width, content: preset.content(text: text)).estimatedHeight
+            let origin = creationOrigin(size: CGSize(width: preset.width, height: height))
+            new.placement = .at(x: Double(origin.x), y: Double(origin.y))
+        }
+        guard let result = perform("Añadir \(preset.title.lowercased())", { [new] w in try w.addItem(to: boardId, new) }) else { return }
+        canvas.select(result.value.id)
+        // An empty text cannot be seen, so it goes away like an empty note; an empty shape stays.
+        startEditing(result.value.id, creationBatchId: preset.look == .text ? result.batch?.id : nil)
+        canvas.editing?.selectsAll = !text.isEmpty
+    }
+
+    /// «Convertir en»: turns the notes among `ids` into an element.
+    func convert(_ ids: [String], to preset: ElementPreset) {
+        commitEditing()
+        let notes = ids.filter { document.item($0).map { $0.kind == .note && $0.element != preset } ?? false }
+        guard !notes.isEmpty else { return }
+        perform("Convertir en \(preset.title.lowercased())") { w in
+            for id in notes { var patch = ItemPatch(); patch.element = preset; try w.editItem(id, patch) }
+        }
+    }
+
     /// Creates a column titled "Columna" and starts editing its title.
     func createColumn() {
         guard let boardId = navigation.currentBoardId else { return }

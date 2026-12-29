@@ -59,13 +59,17 @@ struct ConnectDragState: Equatable {
     var targetId: String?
 }
 
-/// Width resize in progress (bottom-right handle).
+/// Resize in progress (bottom-right handle).
 struct ResizeState: Equatable {
     var id: String
     var startWidth: CGFloat
     var width: CGFloat
     /// Pointer x in WORLD coordinates when the resize started (nil: translations are used).
     var startPointerX: CGFloat?
+    /// Elements also change their height: the one at the start, the current one and the pointer y (world).
+    var startHeight: CGFloat?
+    var height: CGFloat?
+    var startPointerY: CGFloat?
 }
 
 /// Arrow-key nudges not yet saved: shown immediately, persisted as ONE batch once the keys rest.
@@ -89,6 +93,8 @@ struct EditingState: Equatable {
     var original: String
     /// The card was created by this gesture (an empty new note is removed on commit).
     var creationBatchId: String?
+    /// The editor starts with its text selected, so that typing replaces it.
+    var selectsAll = false
 }
 
 /// Inline editing of a connection label.

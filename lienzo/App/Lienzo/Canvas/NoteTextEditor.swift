@@ -12,6 +12,10 @@ struct NoteTextEditor: NSViewRepresentable {
     @Binding var text: String
     var fontSize: CGFloat
     var inset: CGFloat
+    /// Shapes center their text.
+    var centered = false
+    /// The text starts selected (a new element with its default name).
+    var selectsAll = false
     var onHeightChange: (CGFloat) -> Void
     var onWikiQuery: (WikiQuery?) -> Void = { _ in }
     var onWikiCommand: (WikiEditorCommand) -> Bool = { _ in false }
@@ -48,7 +52,8 @@ struct NoteTextEditor: NSViewRepresentable {
         context.coordinator.scrollView = scrollView
         onBridge(context.coordinator)
         apply(to: textView)
-        textView.setSelectedRange(NSRange(location: (text as NSString).length, length: 0))
+        let length = (text as NSString).length
+        textView.setSelectedRange(selectsAll ? NSRange(location: 0, length: length) : NSRange(location: length, length: 0))
         Self.focus(textView, attempts: 10)
         return scrollView
     }
@@ -77,6 +82,7 @@ struct NoteTextEditor: NSViewRepresentable {
             textView.font = font
             textView.typingAttributes[.font] = font
         }
+        if textView.alignment != (centered ? .center : .natural) { textView.alignment = centered ? .center : .natural }
         let size = NSSize(width: inset, height: inset)
         if textView.textContainerInset != size { textView.textContainerInset = size }
         DispatchQueue.main.async { [weak textView] in

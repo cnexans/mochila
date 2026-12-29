@@ -103,27 +103,32 @@ struct CanvasCardView: View, Equatable {
         app.sync.map { host in SyncCardContext(host: host) { [app] in app.extendSelection(boardId: $0) } }
     }
 
-    private var shape: RoundedRectangle {
-        RoundedRectangle(cornerRadius: item.kind == .column ? 12 : Theme.cardRadius, style: .continuous)
+    var body: some View {
+        if let look = item.look {
+            card(ElementShape(look: look))
+        } else {
+            card(RoundedRectangle(cornerRadius: item.kind == .column ? 12 : Theme.cardRadius, style: .continuous))
+        }
     }
 
-    var body: some View {
+    private func card<S: InsettableShape>(_ shape: S) -> some View {
         ZStack(alignment: .topLeading) { content }
         .frame(width: size.width, height: autoHeight ? nil : size.height, alignment: .topLeading)
         .fixedSize(horizontal: false, vertical: autoHeight)
         .onGeometryChange(for: CGFloat.self, of: { $0.size.height }, action: { height in
             if autoHeight { app.document.reportMeasuredHeight(height, for: item.id) }
         })
-        .background(background)
+        .background(background(shape))
         .clipShape(shape)
-        .overlay(border)
-        .overlay(highlight)
+        .overlay(border(shape))
+        .overlay(highlight(shape))
         .contentShape(shape)
         // Handles come after `contentShape` so the parts sticking out of the card stay clickable.
         .overlay(alignment: .topLeading) { agentBadge }
         .overlay(alignment: .bottomLeading) { agentShownAtProbe }
         .overlay(alignment: .trailing) { connectDot }
         .overlay(alignment: .bottomTrailing) { resizeHandle }
+        .overlay(alignment: .bottom) { addStickyButton }
         .gesture(moveGesture)
         .simultaneousGesture(TapGesture(count: 2).onEnded { app.cardDoubleTapped(item.id) })
         .simultaneousGesture(SpatialTapGesture().onEnded { value in
@@ -146,8 +151,17 @@ struct CanvasCardView: View, Equatable {
     @ViewBuilder private var content: some View {
         switch item.kind {
         case .note:
-            NoteCardView(itemId: item.id, text: item.content.text ?? "", linkHits: linkHits) { line in
-                app.toggleChecklist(itemId: item.id, line: line)
+            if let look = item.look {
+                ElementTextLayout(look: look, minHeight: CGFloat(item.h ?? look.minHeight(width: Double(size.width)))) {
+                    VStack(spacing: -6) {
+                        if look.isShape, let icon = item.content.icon {
+                            ElementIconView(name: icon, size: ElementLook.iconSize).padding(.top, 10)
+                        }
+                        note(look)
+                    }
+                }
+            } else {
+                note(nil)
             }
         case .board:
             BoardCardView(info: detail.boardInfo, sync: syncContext)
@@ -168,6 +182,12 @@ struct CanvasCardView: View, Equatable {
         }
     }
 
+    private func note(_ look: ElementLook?) -> some View {
+        NoteCardView(itemId: item.id, text: item.content.text ?? "", linkHits: linkHits, look: look) { line in
+            app.toggleChecklist(itemId: item.id, line: line)
+        }
+    }
+
     private var accessibilityTitle: String {
         switch detail {
         case .board(let info): return info?.title ?? "Tablero"
@@ -179,8 +199,10 @@ struct CanvasCardView: View, Equatable {
 
     // MARK: Chrome
 
-    @ViewBuilder private var background: some View {
-        if item.kind == .column {
+    @ViewBuilder private func background(_ shape: some InsettableShape) -> some View {
+        if let look = item.look {
+            ElementBackground(look: look, color: item.color)
+        } else if item.kind == .column {
             shape.fill(item.color == nil ? Theme.columnBackground : Theme.cardFill(item.color))
         } else {
             shape.fill(Theme.cardFill(item.color))
@@ -188,8 +210,9 @@ struct CanvasCardView: View, Equatable {
         }
     }
 
-    @ViewBuilder private var border: some View {
+    @ViewBuilder private func border(_ shape: some InsettableShape) -> some View {
         switch item.kind {
+        case .note where item.look != nil: EmptyView()
         case .ref:
             shape.strokeBorder(Theme.reference, style: StrokeStyle(lineWidth: 1.5, dash: [6, 4]))
         case .column:
@@ -204,7 +227,7 @@ struct CanvasCardView: View, Equatable {
         }
     }
 
-    @ViewBuilder private var highlight: some View {
+    @ViewBuilder private func highlight(_ shape: some InsettableShape) -> some View {
         if agentEdit != nil || isSelected || isConnectTarget || flash != nil {
             ZoomReader(canvas: app.canvas) { scale in
                 let px = 1 / scale
@@ -280,6 +303,28 @@ struct CanvasCardView: View, Equatable {
             .help("Arrastra hasta otra tarjeta para conectarlas")
             .accessibilityLabel("Conectar")
             .accessibilityIdentifier(AccessibilityID.cardConnectHandle(item.id))
+    }
+
+    /// «+» under a selected sticky note: another one below, in the same color and size.
+    @ViewBuilder private var addStickyButton: some View {
+        if showsResizeHandle, item.look == .sticky, let preset = item.element {
+            ZoomReader(canvas: app.canvas) { scale in
+                Button { app.createElement(preset, below: item) } label: {
+                    Image(systemName: "plus.circle.fill")
+                        .font(.system(size: 18))
+                        .symbolRenderingMode(.palette)
+                        .foregroundStyle(.white, Theme.selection)
+                        .padding(6)
+                        .contentShape(Circle())
+                }
+                .buttonStyle(.plain)
+                .help("Añadir otra nota adhesiva debajo")
+                .accessibilityLabel("Añadir otra nota adhesiva")
+                .accessibilityIdentifier(AccessibilityID.cardAddSticky(item.id))
+                .scaleEffect(1 / scale, anchor: .top)
+                .alignmentGuide(.bottom) { d in d[.top] }
+            }
+        }
     }
 
     @ViewBuilder private var resizeHandle: some View {
@@ -383,9 +428,9 @@ private struct ResizeGrip: Shape {
 }
 
 /// Purple outline of a card recently changed by an agent (fades out over 10 s).
-private struct AgentOutline: View {
+private struct AgentOutline<S: InsettableShape>: View {
     let edit: AgentEdit
-    let shape: RoundedRectangle
+    let shape: S
     let lineWidth: CGFloat
 
     var body: some View {
@@ -441,9 +486,9 @@ struct AgentShownAtProbe: View {
 }
 
 /// Pulsing outline used to point at a card after navigating to it.
-private struct FlashOutline: View {
+private struct FlashOutline<S: InsettableShape>: View {
     let flash: FlashState
-    let shape: RoundedRectangle
+    let shape: S
     let lineWidth: CGFloat
 
     var body: some View {
@@ -483,6 +528,7 @@ struct CardContextMenu: View {
             Button("Mostrar en Finder") { app.revealImageInFinder(item.id) }
             #endif
         }
+        if item.kind == .note { ElementConvertMenu(app: app, item: item) }
         Menu("Color") {
             ForEach([ItemColor?.none] + ItemColor.allCases.map { Optional($0) }, id: \.self) { color in
                 Button {

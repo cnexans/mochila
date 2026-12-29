@@ -106,7 +106,7 @@ private struct MinimapBlocksLayer: View, Equatable {
         result.reserveCapacity(layout.drawOrder.count)
         for id in layout.drawOrder {
             guard let frame = layout.frame(of: id), let item = document.item(id) else { continue }
-            result.append(.init(rect: geometry.toMinimap(frame), color: item.color, isColumn: item.kind == .column))
+            result.append(.init(rect: geometry.toMinimap(frame), color: item.look == .sticky ? item.color ?? .yellow : item.color, isColumn: item.kind == .column))
         }
         return result
     }

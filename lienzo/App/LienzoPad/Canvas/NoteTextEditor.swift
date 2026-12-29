@@ -15,6 +15,10 @@ struct NoteTextEditor: UIViewRepresentable {
     @Binding var text: String
     var fontSize: CGFloat
     var inset: CGFloat
+    /// Shapes center their text.
+    var centered = false
+    /// The text starts selected (a new element with its default name).
+    var selectsAll = false
     var onHeightChange: (CGFloat) -> Void
     var onWikiQuery: (WikiQuery?) -> Void = { _ in }
     var onWikiCommand: (WikiEditorCommand) -> Bool = { _ in false }
@@ -53,7 +57,7 @@ struct NoteTextEditor: UIViewRepresentable {
         onBridge(context.coordinator)
         apply(to: textView)
         let end = textView.endOfDocument
-        textView.selectedTextRange = textView.textRange(from: end, to: end)
+        textView.selectedTextRange = textView.textRange(from: selectsAll ? textView.beginningOfDocument : end, to: end)
         Self.focus(textView, attempts: 10)
         return textView
     }
@@ -79,6 +83,7 @@ struct NoteTextEditor: UIViewRepresentable {
     private func apply(to textView: UITextView) {
         let font = UIFont.systemFont(ofSize: fontSize)
         if textView.font != font { textView.font = font }
+        if textView.textAlignment != (centered ? .center : .natural) { textView.textAlignment = centered ? .center : .natural }
         let insets = UIEdgeInsets(top: inset, left: inset, bottom: inset, right: inset)
         if textView.textContainerInset != insets { textView.textContainerInset = insets }
         let report = onHeightChange

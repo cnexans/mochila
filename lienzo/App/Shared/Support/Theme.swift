@@ -53,6 +53,18 @@ enum Theme {
         .purple: Color.adaptive(light: 0xECE4FF, dark: 0x33284B),
     ]
 
+    /// Fill of a sticky note, more vivid than a card (nil = yellow).
+    static func stickyFill(_ color: ItemColor?) -> Color { stickyFills[color ?? .yellow] ?? cardBackground }
+
+    private static let stickyFills: [ItemColor: Color] = [
+        .white: Color.adaptive(light: 0xFFFFFF, dark: 0x3A3A3E),
+        .yellow: Color.adaptive(light: 0xFFE88A, dark: 0x6B5A14),
+        .green: Color.adaptive(light: 0xB7EBC0, dark: 0x245C36),
+        .blue: Color.adaptive(light: 0xB5D8FF, dark: 0x1F4A80),
+        .red: Color.adaptive(light: 0xFFB8B0, dark: 0x7A332E),
+        .purple: Color.adaptive(light: 0xD9C6FF, dark: 0x4B3A80),
+    ]
+
     /// Saturated accent of a named color (swatches, connection strokes, mini previews).
     static func accent(_ color: ItemColor?) -> Color {
         guard let color else { return defaultAccent }

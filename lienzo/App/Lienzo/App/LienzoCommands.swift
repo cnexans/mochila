@@ -17,6 +17,9 @@ struct LienzoCommands: Commands {
             Button("Nuevo tablero") { app.createBoard(parentId: nil) }
                 .keyboardShortcut("n", modifiers: [.command, .shift])
             Divider()
+            Button("Elementos…") { app.showsElements = true }
+                .keyboardShortcut("e", modifiers: [.command, .shift])
+                .disabled(!app.hasBoard)
             Button("Nueva columna") { app.createColumn() }
                 .disabled(!app.hasBoard)
             Button("Añadir enlace…") { app.urlPrompt = .link }

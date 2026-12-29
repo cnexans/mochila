@@ -235,6 +235,8 @@ enum CardMetrics {
         // Images keep their aspect ratio when shown narrower (inside a column): same rule as
         // `Geometry.childHeight` in the core.
         if item.kind == .image, let h = item.h, item.w > 0 { return CGFloat(h) * width / CGFloat(item.w) }
+        // The stored height of an element is a minimum: it grows when its text does not fit.
+        if item.look != nil { return nil }
         if let h = item.h { return CGFloat(h) }
         switch item.kind {
         case .board: return 140
@@ -247,6 +249,8 @@ enum CardMetrics {
     /// Minimum and maximum card widths for the resize handle.
     static let minWidth: CGFloat = 120
     static let maxWidth: CGFloat = 1600
+    /// Smallest side of an element.
+    static let minElementSide: CGFloat = 40
 
     /// Minimum rendered height of an auto-height card.
     static let minAutoHeight: CGFloat = 40

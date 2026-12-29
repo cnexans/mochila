@@ -39,6 +39,8 @@ final class AppModel {
     /// The sync screens or «Papelera» replace the canvas while set; opening a board clears it.
     var syncDestination: SyncDestination?
     var urlPrompt: URLPromptKind?
+    /// The «Elementos» panel is open.
+    var showsElements = false
     /// Board waiting for delete confirmation (sidebar).
     var boardPendingDeletion: Board?
     /// Board being renamed in the sidebar.

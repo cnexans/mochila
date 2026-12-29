@@ -38,6 +38,8 @@ enum PaletteScope: String, Equatable, CaseIterable {
 enum PaletteCommand: Equatable {
     case newNote(text: String?)
     case newColumn
+    case newElement(String)
+    case showElements
     case newChildBoard(title: String?)
     case addLink(url: String?)
     case addVideo
@@ -160,6 +162,8 @@ extension AppModel {
                 createNote()
             }
         case .newColumn: createColumn()
+        case .newElement(let id): if let preset = ElementPreset.named(id) { createElement(preset) }
+        case .showElements: showsElements = true
         case .newChildBoard(let title):
             if let title, !title.isEmpty { createChildBoardCard(title: title) } else { createChildBoardCard() }
         case .addLink(let url):
@@ -231,6 +235,7 @@ extension AppModel {
         let boardOpen = hasBoard
         var commands: [(String, String, PaletteCommand, Bool)] = [
             ("note.text", "Nueva nota", .newNote(text: nil), boardOpen),
+            ("square.on.circle", "Elementos…", .showElements, boardOpen),
             ("rectangle.split.3x1", "Nueva columna", .newColumn, boardOpen),
             ("square.grid.2x2", "Nuevo sub-tablero", .newChildBoard(title: nil), boardOpen),
             ("link", "Añadir enlace…", .addLink(url: nil), boardOpen),
@@ -250,6 +255,12 @@ extension AppModel {
                          snippet: nil, action: .command(command.2))
         }
         guard !trimmed.isEmpty else { return result }
+        if boardOpen {
+            result += ElementPreset.search(trimmed).filter { $0.look != nil }.prefix(5).map { preset in
+                PaletteEntry(id: "element.\(preset.id)", symbol: "square.on.circle", title: "Añadir \(preset.title.lowercased())",
+                             subtitle: nil, snippet: nil, action: .command(.newElement(preset.id)))
+            }
+        }
         var dynamic: [PaletteEntry] = []
         if boardOpen, URLTools.looksLikeURL(trimmed), let url = URLTools.normalize(trimmed) {
             let isVideo = YouTube.videoId(from: url) != nil

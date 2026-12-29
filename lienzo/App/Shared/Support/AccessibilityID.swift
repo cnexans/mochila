@@ -24,6 +24,8 @@ enum AccessibilityID {
     static let connectionFormBar = "connection.forms"
     /// Button of a `ConnectionPreset` (raw value).
     static func connectionForm(_ preset: String) -> String { "connection.form.\(preset)" }
+    /// Adds another sticky note below the selected one.
+    static func cardAddSticky(_ id: String) -> String { "card.\(id).addSticky" }
     static let noteEditor = "card.note.editor"
     static let titleEditor = "card.title.editor"
     static let connectionLabelEditor = "connection.label.editor"
@@ -69,6 +71,10 @@ enum AccessibilityID {
     static let toolbarNewImage = "toolbar.newImage"
     static let toolbarNewVideo = "toolbar.newVideo"
     static let toolbarNewColumn = "toolbar.newColumn"
+    static let toolbarElements = "toolbar.elements"
+    static let elementsPanel = "elements.panel"
+    static let elementsSearch = "elements.search"
+    static func element(_ id: String) -> String { "elements.\(id)" }
     static let toolbarNewBoard = "toolbar.newBoard"
     static let toolbarConnect = "toolbar.connect"
     static let toolbarTidyConnections = "toolbar.tidyConnections"

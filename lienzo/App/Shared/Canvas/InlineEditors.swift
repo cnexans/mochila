@@ -74,18 +74,60 @@ private struct NoteEditorOverlay: View {
 
     var body: some View {
         let text = Binding(get: { app.canvas.editing?.text ?? "" }, set: { app.updateEditingText($0) })
-        let height = max(screenFrame.height, contentHeight)
-        NoteTextEditor(text: text, fontSize: Theme.noteFontSize * scale, inset: Theme.cardPadding * scale,
+        if let look = item.look { element(look, text: text) } else { card(text: text) }
+    }
+
+    /// The element with its text being edited in place.
+    private func element(_ look: ElementLook, text: Binding<String>) -> some View {
+        let area = look.textArea
+        let width = screenFrame.width * area.w
+        let icon = look.isShape ? item.content.icon : nil
+        let iconHeight = icon == nil ? 0 : (ElementLook.iconSize + 4) * scale
+        let height = max(screenFrame.height, (contentHeight + iconHeight) / area.h)
+        let origin = look.isShape
+            ? CGPoint(x: (screenFrame.width - width) / 2 - (look == .queue ? screenFrame.width * 0.04 : 0),
+                      y: (height - contentHeight - iconHeight) / 2 + iconHeight + (look == .cylinder ? height * 0.09 : 0))
+            : .zero
+        return ZStack(alignment: .topLeading) {
+            ElementBackground(look: look, color: item.color, scale: scale)
+            ElementShape(look: look, scale: scale).inset(by: -2.5).stroke(Theme.selection, lineWidth: 2)
+            if let icon {
+                ElementIconView(name: icon, size: ElementLook.iconSize * scale)
+                    .frame(width: width)
+                    .offset(x: origin.x, y: origin.y - iconHeight + 10 * scale)
+            }
+            editor(text: text, fontSize: look.fontSize, inset: look.textPadding, centered: look.isShape, origin: origin)
+                .frame(width: width, height: max(contentHeight, 1))
+                .offset(x: origin.x, y: origin.y)
+        }
+        .frame(width: screenFrame.width, height: height, alignment: .topLeading)
+        .offset(x: screenFrame.minX, y: screenFrame.minY)
+    }
+
+    /// `origin`: where the editor is inside the card, which the `[[` suggestions are placed from.
+    private func editor(text: Binding<String>, fontSize: CGFloat, inset: CGFloat, centered: Bool = false, origin: CGPoint = .zero) -> some View {
+        NoteTextEditor(text: text, fontSize: fontSize * scale, inset: inset * scale, centered: centered,
+                       selectsAll: app.canvas.editing?.selectsAll ?? false,
                        onHeightChange: { h in
                            if abs(h - contentHeight) > 0.5 { contentHeight = h }
                        },
-                       onWikiQuery: { app.updateWikiAutocomplete($0) },
+                       onWikiQuery: { query in
+                           var query = query
+                           query?.caretRect.origin.x += origin.x
+                           query?.caretRect.origin.y += origin.y
+                           app.updateWikiAutocomplete(query)
+                       },
                        onWikiCommand: { app.handleWikiEditorCommand($0) },
                        onBridge: { app.noteEditorBridge = $0 },
                        onBridgeRemoved: { removed in
                            if app.noteEditorBridge === removed { app.noteEditorBridge = nil }
                        })
-        .frame(width: screenFrame.width, height: height)
+        .accessibilityIdentifier(AccessibilityID.noteEditor)
+    }
+
+    private func card(text: Binding<String>) -> some View {
+        editor(text: text, fontSize: Theme.noteFontSize, inset: Theme.cardPadding)
+        .frame(width: screenFrame.width, height: max(screenFrame.height, contentHeight))
         .background(
             RoundedRectangle(cornerRadius: Theme.cardRadius * scale, style: .continuous)
                 .fill(Theme.cardFill(item.color))
@@ -96,7 +138,6 @@ private struct NoteEditorOverlay: View {
                 .inset(by: -2.5).stroke(Theme.selection, lineWidth: 2)
         )
         .offset(x: screenFrame.minX, y: screenFrame.minY)
-        .accessibilityIdentifier(AccessibilityID.noteEditor)
     }
 }
 

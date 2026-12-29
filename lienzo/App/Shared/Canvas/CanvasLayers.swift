@@ -174,8 +174,9 @@ struct CanvasCardsLayer: View, Equatable {
             var cards: [CanvasCardView] = []
             var origins: [CGPoint] = []
             for id in tile.ids {
-                guard let item = document.item(id), let frame = app.displayFrame(id) else { continue }
+                guard var item = document.item(id), let frame = app.displayFrame(id) else { continue }
                 let inColumn = layout.columnOf[id] != nil
+                if let resize = canvas.resize, resize.id == id, let height = resize.height { item.h = Double(height) }
                 cards.append(CanvasCardView(
                     item: item,
                     size: frame.size,
