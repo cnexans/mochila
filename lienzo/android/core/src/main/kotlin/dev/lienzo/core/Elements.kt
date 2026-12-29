@@ -70,7 +70,7 @@ enum class ElementLook(override val raw: String) : RawEnum {
         }
         val perLine = max(4.0, floor((w * textWidth - pad) / char))
         val lines = text.splitLines(omittingEmpty = false).fold(0.0) { acc, l -> acc + max(1.0, ceil(l.graphemeCount() / perLine)) }
-        val content = pad + lines * line + (if (icon) 30.0 else 0.0)
+        val content = pad + lines * line + (if (icon) 40.0 else 0.0)
         return max(minHeight(w), ceil(content / textHeight))
     }
 
@@ -217,14 +217,19 @@ data class ElementPath(val commands: List<Command>) {
     }
 }
 
-/** Icons an element may show, by name (`ItemContent.icon`). Paths live in a 24 × 24 box and are stroked, 2 wide. */
+/** Icons an element may show, by name (`ItemContent.icon`). Paths live in a 48 × 48 box and are stroked, 2 wide. */
 object ElementIcon {
-    const val BOX = 24.0
+    const val BOX = 48.0
+    const val TINT_OPACITY = 0.18
     private val paths by lazy { GENERATED_ELEMENT_ICONS.mapValues { ElementPath.parse(it.value) } }
+    private val tints by lazy { GENERATED_ELEMENT_TINTS.mapValues { ElementPath.parse(it.value) } }
     val names: List<String> get() = GENERATED_ELEMENT_ICONS.keys.sorted()
 
     /** Null for a name this version does not know: the element is drawn without icon. */
     fun path(name: String): ElementPath? = paths[name]
+
+    /** Areas filled under the lines. */
+    fun tint(name: String): ElementPath? = tints[name]
 }
 
 /**

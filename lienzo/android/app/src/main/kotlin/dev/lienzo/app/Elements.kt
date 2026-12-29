@@ -128,8 +128,10 @@ fun DrawScope.drawElementHighlight(look: ElementLook, color: Color, width: Float
 @Composable
 fun ElementIconView(name: String, color: Color, modifier: Modifier = Modifier) {
     val path = remember(name) { ElementIcon.path(name) } ?: return
+    val tint = remember(name) { ElementIcon.tint(name) }
     Canvas(modifier) {
         val k = size.minDimension / ElementIcon.BOX.toFloat()
+        tint?.let { drawPath(it.toPath(k), color, alpha = ElementIcon.TINT_OPACITY.toFloat()) }
         drawPath(path.toPath(k), color, style = Stroke(2f * k, cap = StrokeCap.Round, join = StrokeJoin.Round))
     }
 }

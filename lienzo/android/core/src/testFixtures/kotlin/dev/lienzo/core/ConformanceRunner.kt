@@ -251,7 +251,9 @@ internal object PureFunctions {
                     ),
                 )
             }
-            "element.icon" -> ElementIcon.path(s())?.let(::pathJson) ?: JsonValue.Null
+            "element.icon" -> ElementIcon.path(s())?.let {
+                JsonValue.Obj(mapOf("path" to pathJson(it), "tint" to (ElementIcon.tint(s())?.let(::pathJson) ?: JsonValue.Null)))
+            } ?: JsonValue.Null
             "element.search" -> JsonValue.Arr(ElementPreset.search(s()).map { JsonValue.Str(it.id) })
             "element.paths" -> {
                 val look = ElementLook.from(v["look"]?.stringValue) ?: throw LienzoException.invalid("bad look")
