@@ -235,6 +235,9 @@ final class CanvasModel {
     var nudge: NudgeState?
     /// Card (or connection being bent) whose drag or resize was cancelled with ⎋: its gesture is ignored until it ends.
     var cancelledGestureId: String?
+    /// iPad: two fingers touched the canvas. One-finger gestures (move, resize, connect, bend) are ignored until
+    /// a new touch starts with no finger down, whichever finger they follow and even if they begin later.
+    @ObservationIgnored var isMultiTouch = false
     var editing: EditingState?
     var labelEditing: LabelEditingState?
     /// Card under the pointer (macOS and iPad pointer): its connect dot is shown. See `AppModel.canvasHovered`.

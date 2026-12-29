@@ -14,6 +14,7 @@ import UniformTypeIdentifiers
 /// filtered to this view's bounds):
 /// - pinch (touch or trackpad): zoom around the fingers;
 /// - two-finger drag: pan; trackpad two-finger scroll: pan (⌘ + scroll zooms, like macOS).
+/// From the second finger until every finger is lifted, cards and arrows ignore their own drags.
 ///
 /// It is also the canvas key view (`AppModel.canvasKeyView`): while no text input has the focus,
 /// hardware keys act on cards (⌫ delete, ↩ edit, ⎋ cancel/deselect, arrows nudge 1 pt / ⇧ 10 pt,
@@ -51,6 +52,8 @@ final class CanvasInputView: UIView, UIGestureRecognizerDelegate, UIContextMenuI
     private let twoFingerPan = UIPanGestureRecognizer()
     private let scrollPan = UIPanGestureRecognizer()
     private let hover = UIHoverGestureRecognizer()
+    /// Follows the touches on the canvas, cards included (it never recognizes anything).
+    let touchTracker = CanvasTouchTracker()
     private weak var host: UIView?
 
     /// The trackpad / mouse pointer in this view's coordinates while it hovers over the canvas
@@ -105,6 +108,11 @@ final class CanvasInputView: UIView, UIGestureRecognizerDelegate, UIContextMenuI
         scrollPan.delegate = self
         hover.addTarget(self, action: #selector(handleHover(_:)))
         hover.delegate = self
+        touchTracker.delegate = self
+        touchTracker.onSecondFinger = { [weak self] in
+            guard let self, let app = self.app else { return }
+            self.beginMultiTouch(app)
+        }
 
         addInteraction(UIContextMenuInteraction(delegate: self))
     }
@@ -132,12 +140,12 @@ final class CanvasInputView: UIView, UIGestureRecognizerDelegate, UIContextMenuI
         guard let target = hostingRootView(), target !== host else { return }
         uninstallHostRecognizers()
         host = target
-        [pinch, twoFingerPan, scrollPan, hover].forEach(target.addGestureRecognizer)
+        [touchTracker, pinch, twoFingerPan, scrollPan, hover].forEach(target.addGestureRecognizer)
     }
 
     func uninstallHostRecognizers() {
         guard let host else { return }
-        [pinch, twoFingerPan, scrollPan, hover].forEach(host.removeGestureRecognizer)
+        [touchTracker, pinch, twoFingerPan, scrollPan, hover].forEach(host.removeGestureRecognizer)
         self.host = nil
         pointerLocation = nil
     }
@@ -154,6 +162,12 @@ final class CanvasInputView: UIView, UIGestureRecognizerDelegate, UIContextMenuI
     // MARK: UIGestureRecognizerDelegate
 
     func gestureRecognizer(_ recognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
+        if recognizer === touchTracker {
+            guard acceptsHostTouch(at: touch.location(in: self), view: touch.view) else { return false }
+            // Asked before any recognizer gets the touch: a drag that starts with it already counts.
+            if touchTracker.isIdle { app?.touchSequenceBegan() }
+            return true
+        }
         if recognizer === pinch || recognizer === twoFingerPan {
             return acceptsHostTouch(at: touch.location(in: self), view: touch.view)
         }
@@ -188,7 +202,7 @@ final class CanvasInputView: UIView, UIGestureRecognizerDelegate, UIContextMenuI
         if recognizer === tap && other === doubleTap || recognizer === doubleTap && other === tap { return true }
         // SwiftUI's own recognizers (card drags, taps) keep working next to the host recognizers
         // until a two-finger gesture begins (`cancelSingleTouchGestures`).
-        return !([tap, doubleTap, backgroundPan, pinch, twoFingerPan, scrollPan, hover] as [UIGestureRecognizer]).contains(other)
+        return !([tap, doubleTap, backgroundPan, pinch, twoFingerPan, scrollPan, hover, touchTracker] as [UIGestureRecognizer]).contains(other)
     }
 
     // MARK: Background gestures
@@ -217,6 +231,11 @@ final class CanvasInputView: UIView, UIGestureRecognizerDelegate, UIContextMenuI
     }
 
     @objc private func handleBackgroundPan(_ recognizer: UIPanGestureRecognizer) {
+        // The two-finger pan already moves the canvas.
+        if app?.canvas.isMultiTouch == true {
+            backgroundDragEnded()
+            return
+        }
         let location = recognizer.location(in: self)
         switch recognizer.state {
         case .began:
@@ -549,6 +568,38 @@ final class CanvasInputView: UIView, UIGestureRecognizerDelegate, UIContextMenuI
     fileprivate func performLibraryUndo(redo: Bool) {
         if redo { app?.redo() } else { app?.undo() }
     }
+}
+
+/// Reports the second finger on the canvas as soon as it lands. The pinch and the two-finger pan only begin
+/// once the fingers have moved, and by then (or later) a card under either finger may have begun its drag.
+/// Only fingers count: a palm resting next to the Pencil does not cancel what the Pencil drags.
+final class CanvasTouchTracker: UIGestureRecognizer {
+    var onSecondFinger: () -> Void = {}
+    private var active: Set<UITouch> = []
+
+    /// No touch is down on the canvas.
+    var isIdle: Bool { active.isEmpty }
+
+    override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
+        active.formUnion(touches)
+        if touches.contains(where: { $0.type == .direct }), active.filter({ $0.type == .direct }).count >= 2 { onSecondFinger() }
+    }
+
+    override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) { remove(touches) }
+    override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) { remove(touches) }
+
+    private func remove(_ touches: Set<UITouch>) {
+        active.subtract(touches)
+        if active.isEmpty { state = .failed }
+    }
+
+    override func reset() {
+        super.reset()
+        active = []
+    }
+
+    override func canPrevent(_ other: UIGestureRecognizer) -> Bool { false }
+    override func canBePrevented(by other: UIGestureRecognizer) -> Bool { false }
 }
 
 /// `UndoManager` facade over the library's user undo history (`UserUndoStack`), so the system's

@@ -125,7 +125,7 @@ extension AppModel {
     // MARK: - Drag to move
 
     func cardDragChanged(_ id: String, translation: CGSize, location: CGPoint) {
-        if canvas.cancelledGestureId == id { return }
+        if canvas.isMultiTouch || canvas.cancelledGestureId == id { return }
         // A drag whose card vanished mid-gesture never got its onEnded: start over for this card.
         if let stale = canvas.drag, stale.anchorId != id { canvas.drag = nil }
         if canvas.drag == nil {
@@ -172,6 +172,7 @@ extension AppModel {
     /// Persists the drag: into a column (`moveItems(.intoColumn)`) or absolute positions computed
     /// from the drag start (the local version wins over concurrent agent moves).
     func cardDragEnded(_ id: String, translation: CGSize, location: CGPoint) {
+        if canvas.isMultiTouch { return }
         if canvas.cancelledGestureId == id {
             canvas.cancelledGestureId = nil
             return
@@ -224,6 +225,7 @@ extension AppModel {
     // MARK: - Connect by dragging the right-edge dot
 
     func connectDragChanged(from id: String, location: CGPoint) {
+        if canvas.isMultiTouch { return }
         if canvas.connectDrag == nil {
             commitEditing()
             commitLabelEditing()
@@ -250,7 +252,7 @@ extension AppModel {
     /// `location` (canvas screen point) makes the width follow the pointer in world space even if the
     /// viewport pans or zooms during the gesture; without it the translation is scaled.
     func resizeChanged(_ id: String, translation: CGSize, location: CGPoint? = nil) {
-        if canvas.cancelledGestureId == id { return }
+        if canvas.isMultiTouch || canvas.cancelledGestureId == id { return }
         // A resize whose card vanished mid-gesture never got its onEnded: start over.
         if let stale = canvas.resize, stale.id != id { canvas.resize = nil }
         if canvas.resize == nil {
@@ -272,6 +274,7 @@ extension AppModel {
     }
 
     func resizeEnded(_ id: String, translation: CGSize, location: CGPoint? = nil) {
+        if canvas.isMultiTouch { return }
         if canvas.cancelledGestureId == id {
             canvas.cancelledGestureId = nil
             return

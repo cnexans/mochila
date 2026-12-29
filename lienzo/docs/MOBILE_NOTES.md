@@ -114,7 +114,9 @@ names the sync state; `.lienzo` files still work.
   drag moves (columns accept drops), long press opens the card's context menu (the macOS menu, plus
   "Eliminar"). On empty canvas: tap clears the selection, double tap creates a note there, one-finger
   drag pans, long press offers "Nueva nota aquí / Pegar aquí / Seleccionar todo". Pinch zooms around the
-  fingers, two fingers pan; both cancel a one-finger card drag that started with the first finger
+  fingers, two fingers pan; from the second finger (`CanvasTouchTracker`) until every finger is lifted,
+  cards and arrows ignore their own drags, also those that begin after the pinch did (`CanvasModel.isMultiTouch`);
+  a drag under way with the first finger is cancelled
   (`cancelSingleTouchGestures`).
 - **Apple Pencil** acts like a finger (SPEC-MOBILE): taps, double taps, drags and long presses do the
   same as above, on cards and on empty canvas (a Pencil drag on empty canvas pans). There is no free

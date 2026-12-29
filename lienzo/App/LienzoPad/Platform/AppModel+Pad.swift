@@ -361,9 +361,17 @@ extension AppModel {
         }
     }
 
-    /// Two-finger gestures (pinch, pan) cancel one-finger card gestures that started with the first
-    /// finger, like ⎋ does on macOS.
+    /// First finger (or Pencil / pointer) on the canvas with none down: one-finger gestures count again.
+    func touchSequenceBegan() {
+        canvas.isMultiTouch = false
+        // SwiftUI may drop a cancelled gesture without its onEnded: the card must not stay stuck.
+        canvas.cancelledGestureId = nil
+    }
+
+    /// Two fingers on the canvas zoom and pan, nothing else: cancels the one-finger gestures in progress, like
+    /// ⎋ does on macOS, and ignores the ones that begin before every finger is lifted (`isMultiTouch`).
     func cancelSingleTouchGestures() {
+        canvas.isMultiTouch = true
         if let drag = canvas.drag {
             canvas.cancelledGestureId = drag.anchorId
             canvas.drag = nil

@@ -70,6 +70,54 @@ final class CanvasTouchKeyboardUITests: PadUITestCase {
         XCTAssertTrue(waitUntil { zoom.label != zoomBefore }, "pinch did not zoom (\(zoomBefore))")
     }
 
+    /// Two fingers over cards only zoom or pan: whichever card is under each finger stays where it was.
+    func test_CA13_twoFingersOverCardsNeverMoveThem() throws {
+        let board = try makeBoard("Mapa")
+        // Cards close together, so that both fingers land on cards (the same one or two different ones).
+        var placed: [Item] = []
+        for row in 0..<4 {
+            for column in 0..<4 {
+                placed.append(try seed {
+                    try $0.addNote(to: board.id, text: "Idea \(row).\(column)\n\nuno\n\ndos\n\ntres",
+                                   placement: .at(x: Double(column) * 250, y: Double(row) * 170))
+                })
+            }
+        }
+        launch()
+        waitForCurrentBoard(board.id)
+        XCTAssertTrue(card(placed[5].id).waitForExistence(timeout: uiTimeout))
+        let zoom = element(AccessibilityID.zoomLabel)
+        XCTAssertTrue(zoom.waitForExistence(timeout: uiTimeout))
+
+        func assertNothingMoved(_ gesture: String) throws {
+            // A drag is saved when the fingers lift: leave time for a wrong one to reach the library.
+            _ = waitUntil(timeout: 1) { false }
+            for item in placed {
+                let now = try XCTUnwrap(store.item(item.id))
+                XCTAssertEqual([now.x, now.y, now.w], [item.x, item.y, item.w], "\(gesture) moved \(item.content.text?.prefix(8) ?? "")")
+            }
+        }
+        for (scale, velocity) in [(1.6, 1.5), (0.6, -1.0), (1.6, 6.0), (0.6, -6.0)] {
+            let before = zoom.label
+            canvas.pinch(withScale: scale, velocity: velocity)
+            XCTAssertTrue(waitUntil { zoom.label != before }, "the pinch did not zoom (\(before))")
+            try assertNothingMoved("pinch \(scale)")
+        }
+        for target in [placed[5], placed[6]] where card(target.id).isHittable {
+            card(target.id).pinch(withScale: 1.4, velocity: 1)
+            try assertNothingMoved("pinch on one card")
+            card(target.id).pinch(withScale: 0.7, velocity: -1)
+            try assertNothingMoved("pinch on one card")
+        }
+
+        // One finger still moves a card afterwards.
+        let target = try XCTUnwrap(placed.first { card($0.id).isHittable })
+        let start = card(target.id).coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        start.press(forDuration: 0.2, thenDragTo: start.withOffset(CGVector(dx: 90, dy: 60)))
+        XCTAssertTrue(waitUntil { (try? self.store.item(target.id)).map { $0?.x != target.x } ?? false },
+                      "a one-finger drag after a pinch must move the card")
+    }
+
     func test_CA13_wikiLinkAutocompleteAndReferenceNavigation() throws {
         let board = try makeBoard("Proyecto")
         let detail = try makeBoard("Detalle técnico", parent: board.id)

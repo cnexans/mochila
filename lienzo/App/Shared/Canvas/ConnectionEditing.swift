@@ -54,7 +54,7 @@ extension AppModel {
 
     /// `location` is a canvas (screen) point.
     func bendDragChanged(_ connectionId: String, _ kind: ConnectionRoute.Handle.Kind, _ index: Int, location: CGPoint) {
-        if canvas.cancelledGestureId == connectionId { return }
+        if canvas.isMultiTouch || canvas.cancelledGestureId == connectionId { return }
         // A drag whose handle vanished mid-gesture never got its onEnded: start over for this one.
         if let stale = canvas.bend, stale.connectionId != connectionId || stale.kind != kind || stale.index != index { canvas.bend = nil }
         if canvas.bend == nil {
@@ -76,6 +76,7 @@ extension AppModel {
     }
 
     func bendDragEnded(_ connectionId: String, _ kind: ConnectionRoute.Handle.Kind, _ index: Int, location: CGPoint) {
+        if canvas.isMultiTouch { return }
         if canvas.cancelledGestureId == connectionId {
             canvas.cancelledGestureId = nil
             return

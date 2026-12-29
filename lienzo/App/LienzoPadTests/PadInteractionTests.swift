@@ -81,6 +81,62 @@ final class PadInteractionTests: XCTestCase {
         XCTAssertEqual(try h.store.item(a.id)?.x, 0, "the cancelled drag does not move the card")
     }
 
+    /// Both fingers on cards: the drags SwiftUI begins after the pinch did are ignored too, for every card, until
+    /// all fingers are lifted.
+    func testNoCardGestureCountsUntilEveryFingerIsLifted() throws {
+        let board = try h.makeBoard()
+        let a = try h.addNote("A", on: board, at: CGPoint(x: 0, y: 0))
+        let b = try h.addNote("B", on: board, at: CGPoint(x: 400, y: 0))
+        let move = CGSize(width: 40, height: 30)
+        let end = h.app.canvas.viewport.toScreen(CGPoint(x: 60, y: 50))
+
+        h.app.touchSequenceBegan()
+        h.app.cardDragChanged(a.id, translation: move, location: end)
+        h.app.cancelSingleTouchGestures()
+        XCTAssertNil(h.app.canvas.drag)
+        for id in [a.id, b.id] {
+            h.app.cardDragChanged(id, translation: move, location: end)
+            h.app.resizeChanged(id, translation: move, location: end)
+            h.app.connectDragChanged(from: id, location: end)
+            XCTAssertFalse(h.app.canvas.isInteracting)
+            h.app.cardDragEnded(id, translation: move, location: end)
+            h.app.resizeEnded(id, translation: move, location: end)
+            h.app.connectDragEnded(from: id, location: h.app.canvas.viewport.toScreen(CGPoint(x: 420, y: 20)))
+        }
+        for item in [a, b] {
+            let now = try XCTUnwrap(h.store.item(item.id))
+            XCTAssertEqual([now.x, now.y, now.w], [item.x, item.y, item.w])
+        }
+        XCTAssertTrue(try h.store.connections(in: board.id).isEmpty)
+
+        h.app.touchSequenceBegan()
+        h.app.cardDragChanged(a.id, translation: move, location: end)
+        h.app.cardDragEnded(a.id, translation: move, location: end)
+        XCTAssertNotEqual(try h.store.item(a.id)?.x, a.x, "the next one-finger drag moves the card")
+    }
+
+    func testTouchTrackerReportsTheSecondFingerButNotAPalmNextToThePencil() {
+        final class Touch: UITouch {
+            private let kind: UITouch.TouchType
+            init(_ kind: UITouch.TouchType) { self.kind = kind; super.init() }
+            override var type: UITouch.TouchType { kind }
+        }
+        let tracker = CanvasTouchTracker()
+        var reports = 0
+        tracker.onSecondFinger = { reports += 1 }
+        let first = Touch(.direct), second = Touch(.direct), pencil = Touch(.pencil)
+        tracker.touchesBegan([pencil], with: nil)
+        tracker.touchesBegan([first], with: nil)
+        XCTAssertEqual(reports, 0)
+        tracker.touchesEnded([pencil], with: nil)
+        tracker.touchesBegan([second], with: nil)
+        XCTAssertEqual(reports, 1)
+        tracker.touchesEnded([first], with: nil)
+        XCTAssertFalse(tracker.isIdle, "one finger is still down")
+        tracker.touchesCancelled([second], with: nil)
+        XCTAssertTrue(tracker.isIdle)
+    }
+
     // MARK: Paste
 
     func testPasteFromPasteboardCreatesNotesLinksAndImages() throws {
