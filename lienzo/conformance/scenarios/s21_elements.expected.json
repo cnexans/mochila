@@ -155,7 +155,7 @@
             "after" : {
               "boardId" : "bbmain2222",
               "content" : {
-                "icon" : "cog",
+                "icon" : "worker",
                 "look" : "rectangle",
                 "text" : "Cobros"
               },
@@ -361,7 +361,7 @@
           {
             "boardId" : "bbmain2222",
             "content" : {
-              "icon" : "cog",
+              "icon" : "worker",
               "look" : "rectangle",
               "text" : "Cobros"
             },
@@ -577,7 +577,7 @@
           {
             "boardId" : "bbmain2222",
             "content" : {
-              "icon" : "square-function",
+              "icon" : "function",
               "look" : "rectangle",
               "text" : "Cobros"
             },
@@ -756,7 +756,7 @@
           {
             "boardId" : "bbmain2222",
             "content" : {
-              "icon" : "cog",
+              "icon" : "worker",
               "look" : "rectangle",
               "text" : "Cobros"
             },
@@ -967,7 +967,7 @@
           {
             "boardId" : "bbmain2222",
             "content" : {
-              "icon" : "cog",
+              "icon" : "worker",
               "look" : "rectangle",
               "text" : "Cobros"
             },
@@ -1234,7 +1234,7 @@
             "after" : {
               "boardId" : "bbmain2222",
               "content" : {
-                "icon" : "cog",
+                "icon" : "worker",
                 "look" : "rectangle",
                 "text" : "Cobros"
               },
@@ -1448,7 +1448,7 @@
             "after" : {
               "boardId" : "bbmain2222",
               "content" : {
-                "icon" : "square-function",
+                "icon" : "function",
                 "look" : "rectangle",
                 "text" : "Cobros"
               },
@@ -1467,7 +1467,7 @@
             "before" : {
               "boardId" : "bbmain2222",
               "content" : {
-                "icon" : "cog",
+                "icon" : "worker",
                 "look" : "rectangle",
                 "text" : "Cobros"
               },
@@ -1755,7 +1755,7 @@
             "after" : {
               "boardId" : "bbmain2222",
               "content" : {
-                "icon" : "cog",
+                "icon" : "worker",
                 "look" : "rectangle",
                 "text" : "Cobros"
               },
@@ -1774,7 +1774,7 @@
             "before" : {
               "boardId" : "bbmain2222",
               "content" : {
-                "icon" : "square-function",
+                "icon" : "function",
                 "look" : "rectangle",
                 "text" : "Cobros"
               },
@@ -1965,7 +1965,7 @@
             "after" : {
               "boardId" : "@B1",
               "content" : {
-                "icon" : "cog",
+                "icon" : "worker",
                 "look" : "rectangle",
                 "text" : "Cobros"
               },
@@ -2216,7 +2216,7 @@
           {
             "boardId" : "bbmain2222",
             "content" : {
-              "icon" : "cog",
+              "icon" : "worker",
               "look" : "rectangle",
               "text" : "Cobros"
             },
@@ -2371,7 +2371,7 @@
           {
             "boardId" : "@B1",
             "content" : {
-              "icon" : "cog",
+              "icon" : "worker",
               "look" : "rectangle",
               "text" : "Cobros"
             },

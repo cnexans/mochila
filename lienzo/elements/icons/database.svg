@@ -1,15 +1,5 @@
-<svg
-  xmlns="http://www.w3.org/2000/svg"
-  width="24"
-  height="24"
-  viewBox="0 0 24 24"
-  fill="none"
-  stroke="currentColor"
-  stroke-width="2"
-  stroke-linecap="round"
-  stroke-linejoin="round"
->
-  <ellipse cx="12" cy="5" rx="9" ry="3" />
-  <path d="M3 5v14a9 3 0 0 0 18 0V5" />
-  <path d="M3 12a9 3 0 0 0 18 0" />
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <path fill="currentColor" fill-opacity="0.18" stroke="none" d="M11 9 H37 A4 4 0 0 1 41 13 V18 H7 V13 A4 4 0 0 1 11 9 Z"/>
+  <rect x="7" y="9" width="34" height="30" rx="4"/>
+  <path d="M7 18 H41 M7 28.5 H41 M19 18 V39"/>
 </svg>

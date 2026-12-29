@@ -4,8 +4,8 @@
     scripts/generate-elements.py          write the generated files
     scripts/generate-elements.py --check  fail when they are out of date
 
-Icons (Lucide, `elements/icons`) become one path each, with only absolute M, L, C and Z commands in a 24 x 24 box, so
-every platform draws them with the same tiny parser.
+Our own icons (`elements/icons`, two tones in a 48 x 48 box) become one path of lines and one of tint (the nodes with
+`fill="currentColor"`), with only absolute M, L, C and Z commands, so every platform draws them with the same tiny parser.
 """
 import json, math, re, sys
 import xml.etree.ElementTree as ET
@@ -154,8 +154,8 @@ def number(v):
     return "0" if s in ("-0", "") else s
 
 
-def icon(path):
-    commands = [c for node in ET.parse(path).getroot() for c in element(node)]
+def icon(path, tint):
+    commands = [c for node in ET.parse(path).getroot() if (node.get("fill") == "currentColor") == tint for c in element(node)]
     return " ".join(" ".join([c] + [number(v) for v in a]) for c, a in commands)
 
 
@@ -163,7 +163,8 @@ def main():
     catalog = json.loads((SOURCE / "catalog.json").read_text())
     groups, elements = catalog["groups"], catalog["elements"]
     used = sorted({e["icon"] for e in elements if "icon" in e})
-    icons = {n: icon(SOURCE / "icons" / f"{n}.svg") for n in used}
+    icons = {n: icon(SOURCE / "icons" / f"{n}.svg", False) for n in used}
+    tints = {n: d for n in used if (d := icon(SOURCE / "icons" / f"{n}.svg", True))}
     q = lambda s: json.dumps(s, ensure_ascii=False)
     assert "$" not in json.dumps(catalog) and len({e["id"] for e in elements}) == len(elements)
     assert {e["group"] for e in elements} <= {g["id"] for g in groups}
@@ -177,6 +178,8 @@ def main():
                      f"icon: {q(e['icon']) if 'icon' in e else 'nil'}, width: {e['w']}, keywords: {q(e['keywords'])}),")
     swift += ["    ]", "}", "", "extension ElementIcon {", "    static let generated: [String: String] = ["]
     swift += [f"        {q(n)}: {q(d)}," for n, d in icons.items()]
+    swift += ["    ]", "", "    static let generatedTints: [String: String] = ["]
+    swift += [f"        {q(n)}: {q(d)}," for n, d in tints.items()]
     swift += ["    ]", "}", ""]
 
     kotlin = [f"// {NOTE}", "package dev.lienzo.core", "", "internal val GENERATED_ELEMENT_GROUPS: List<Pair<String, String>> = listOf("]
@@ -188,6 +191,8 @@ def main():
                       f"{q(e['icon']) if 'icon' in e else 'null'}, {float(e['w'])}, {q(e['keywords'])}),")
     kotlin += [")", "", "internal val GENERATED_ELEMENT_ICONS: Map<String, String> = mapOf("]
     kotlin += [f"    {q(n)} to {q(d)}," for n, d in icons.items()]
+    kotlin += [")", "", "internal val GENERATED_ELEMENT_TINTS: Map<String, String> = mapOf("]
+    kotlin += [f"    {q(n)} to {q(d)}," for n, d in tints.items()]
     kotlin += [")", ""]
 
     s = lambda v: "'" + v.replace("\\", "\\\\").replace("'", "\\'") + "'"
@@ -199,6 +204,8 @@ def main():
                   f"icon: {s(e['icon']) if 'icon' in e else 'null'}, width: {e['w']}, keywords: {s(e['keywords'])} }},")
     ts += ["]", "", "export const GENERATED_ELEMENT_ICONS: Record<string, string> = {"]
     ts += [f"  {s(n)}: {s(d)}," for n, d in icons.items()]
+    ts += ["}", "", "export const GENERATED_ELEMENT_TINTS: Record<string, string> = {"]
+    ts += [f"  {s(n)}: {s(d)}," for n, d in tints.items()]
     ts += ["}", ""]
 
     stale = []

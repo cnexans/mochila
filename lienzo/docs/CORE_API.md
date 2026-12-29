@@ -165,7 +165,7 @@ order in column), content, createdAt, updatedAt, updatedBy, version, deleted`.
 - `deepLink` → `lienzo://b/<boardId>#<id>`.
 - **Elements**: a note is drawn as a sticky note, free text or a shape when `content.look` is set (`ElementLook`: sticky, text, rectangle,
   pill, ellipse, diamond, parallelogram, hexagon, cylinder, queue, cloud), with an optional `content.icon` above the text of a shape
-  (`ElementIcon`). Both are kept as text: an unknown look is drawn as a plain note, an unknown icon is not drawn, and edits keep them.
+  (`ElementIcon`: our own two-tone set, lines plus tint). Both are kept as text: an unknown look is drawn as a plain note, an unknown icon is not drawn, and edits keep them.
   `item.look` / `item.element` read them. `ElementPreset` is the catalogue shown by the apps and named by `element` in the CLI, plans and
   MCP; it is generated with the icons from `elements/` by `scripts/generate-elements.py` (`--check` tells whether it is current).
   `ElementLook.paths(width:height:scale:)` gives the outline and the inner lines, `textArea` the share of the box for text and

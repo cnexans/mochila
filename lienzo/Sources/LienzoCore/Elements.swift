@@ -48,7 +48,7 @@ public enum ElementLook: String, Codable, CaseIterable, Sendable {
         let (char, line, pad): (Double, Double, Double) = self == .sticky ? (8.8, 22, 32) : self == .text ? (10.4, 27, 9) : (7.2, 18, 24)
         let perLine = max(4, ((w * textArea.w - pad) / char).rounded(.down))
         let lines = MarkdownText.lines(text).reduce(0.0) { $0 + max(1, ceil(Double($1.count) / perLine)) }
-        let content = pad + lines * line + (icon ? 30 : 0)
+        let content = pad + lines * line + (icon ? 40 : 0)
         return max(minHeight(width: w), (content / textArea.h).rounded(.up))
     }
 }
@@ -79,12 +79,17 @@ public struct ElementPath: Hashable, Sendable {
     }
 }
 
-/// Icons an element may show, by name (`ItemContent.icon`). Paths live in a 24 × 24 box and are stroked, 2 wide.
+/// Icons an element may show, by name (`ItemContent.icon`), drawn for Lienzo (`elements/icons`) in a 48 × 48 box: lines
+/// 2 wide with round ends over an optional tint, the same color at `tintOpacity`.
 public enum ElementIcon {
-    public static let box: Double = 24
+    public static let box: Double = 48
+    public static let tintOpacity = 0.18
     public static var names: [String] { generated.keys.sorted() }
     /// Nil for a name this version does not know: the element is drawn without icon.
     public static func path(_ name: String) -> ElementPath? { paths[name] }
+    /// Areas filled under the lines.
+    public static func tint(_ name: String) -> ElementPath? { tints[name] }
+    private static let tints = generatedTints.mapValues { ElementPath(parsing: $0) }
     private static let paths = generated.mapValues { ElementPath(parsing: $0) }
 }
 

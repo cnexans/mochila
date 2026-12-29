@@ -271,7 +271,9 @@ enum PureFunctions {
                                 .array([.string(e.id), .string(e.title), .string(e.group), e.look.map { .string($0.rawValue) } ?? .null,
                                         e.icon.map(JSONValue.string) ?? .null, .number(e.width)])
                             })])
-        case "element.icon": return ElementIcon.path(s()).map(pathJSON) ?? .null
+        case "element.icon": 
+            guard let path = ElementIcon.path(s()) else { return .null }
+            return .object(["path": pathJSON(path), "tint": ElementIcon.tint(s()).map(pathJSON) ?? .null])
         case "element.search": return .array(ElementPreset.search(s()).map { .string($0.id) })
         case "element.paths":
             guard let look = ElementLook(rawValue: v["look"]?.stringValue ?? "") else { throw LienzoError(.invalid, "bad look") }

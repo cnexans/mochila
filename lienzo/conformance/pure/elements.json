@@ -5,7 +5,7 @@
     {"fn": "element.icon", "in": "server"},
     {"fn": "element.icon", "in": "database"},
     {"fn": "element.icon", "in": "webhook"},
-    {"fn": "element.icon", "in": "radio"},
+    {"fn": "element.icon", "in": "topic"},
     {"fn": "element.icon", "in": "nope"},
     {"fn": "element.search", "in": "cola"},
     {"fn": "element.search", "in": "BASE datos"},
