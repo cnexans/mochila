@@ -33,6 +33,7 @@ import dev.lienzo.core.addNote
 import dev.lienzo.core.addRef
 import dev.lienzo.core.batches
 import dev.lienzo.core.changesInBatch
+import dev.lienzo.core.connect
 import dev.lienzo.core.createBoard
 import dev.lienzo.core.moveItems
 import org.junit.Assert.assertEquals
@@ -223,7 +224,7 @@ class CanvasTest {
 
     @Test
     fun bendsAConnectionWithAFormAndByHand() {
-        val c = lib.store.write("user") { it.connect(a, d) }.value
+        val c = lib.store.write(dev.lienzo.core.Actor.USER, "flecha") { it.connect(a, d) }.value
         waitFor("connection.${c.id}")
         compose.onNodeWithTag("connection.${c.id}").performClick()
         compose.onNodeWithTag("connection.form.curveC").performClick()
