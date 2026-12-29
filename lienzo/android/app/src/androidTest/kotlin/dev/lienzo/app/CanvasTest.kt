@@ -373,7 +373,7 @@ class CanvasTest {
     fun elementsSheetAddsAQueueThatCanBecomeASticky() {
         compose.onNodeWithTag("fab.newCard").performClick()
         compose.onNodeWithTag("newCard.elements").performClick()
-        compose.onNodeWithTag("elements.search").performTextInput("cola")
+        compose.onNodeWithTag("elements.query").performTextInput("cola")
         waitFor("elements.queue")
         compose.onNodeWithTag("elements.queue").performClick()
         val queue = eventually(what = "queue") { s -> s.items(board.id).firstOrNull { it.content.look == "queue" } }

@@ -182,7 +182,7 @@ fun ElementSheet(title: String, onDismiss: () -> Unit, onPick: (ElementPreset) -
         Text(title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(horizontal = 24.dp))
         OutlinedTextField(
             query, { query = it }, singleLine = true, placeholder = { Text("Buscar elementos") }, leadingIcon = { Icon(Icons.Filled.Search, null) },
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp).testTag("elements.search"),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp).testTag("elements.query"),
         )
         LazyVerticalGrid(GridCells.Adaptive(88.dp), contentPadding = PaddingValues(16.dp), modifier = Modifier.fillMaxWidth().weight(1f, fill = false)) {
             for ((id, name) in ElementPreset.groups) {
@@ -198,7 +198,7 @@ fun ElementSheet(title: String, onDismiss: () -> Unit, onPick: (ElementPreset) -
                     ) {
                         ElementPreview(e)
                         Spacer(Modifier.height(6.dp))
-                        Text(e.title, style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center, maxLines = 2)
+                        Text(e.title, style = MaterialTheme.typography.labelMedium.copy(fontSize = 11.sp, letterSpacing = 0.sp), textAlign = TextAlign.Center, maxLines = 2)
                     }
                 }
             }
