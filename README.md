@@ -6,7 +6,7 @@ especificación, núcleo compartido (Swift y su port a Kotlin) y pruebas end-to-
 
 | App | Qué es | Plataformas | Versión |
 | --- | --- | --- | --- |
-| [Lienzo](lienzo/) | Tableros visuales para ideas (notas, enlaces, vídeos, imágenes, flechas), nativo para IA: los agentes leen y editan la misma biblioteca con la CLI `lienzo` o su servidor MCP | macOS, iPad, Android | [0.1.0](https://github.com/cnexans/mochila/releases/tag/lienzo-v0.1.0) |
+| [Lienzo](lienzo/) | Tableros visuales para ideas (notas, enlaces, vídeos, imágenes, flechas), nativo para IA: los agentes leen y editan la misma biblioteca con la CLI `lienzo` o su servidor MCP | macOS, iPad, Android | [0.2.0](https://github.com/cnexans/mochila/releases/tag/lienzo-v0.2.0) |
 | [Libreta](libreta/) | Cuadernos digitales al estilo GoodNotes: escritura a mano con Apple Pencil o S Pen, Markdown, LaTeX, PDFs anotables y escritura a texto | macOS, iPad, Android | [0.1.0](https://github.com/cnexans/mochila/releases/tag/libreta-v0.1.0) |
 | [Lecturas](lecturas/) | Biblioteca de PDF y EPUB con búsqueda, anotaciones y envío de hojas a Libreta | macOS, iPad, Android | En desarrollo |
 
