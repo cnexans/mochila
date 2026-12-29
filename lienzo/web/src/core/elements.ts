@@ -1,5 +1,5 @@
 // Port of LienzoCore `Elements.swift` (pinned by conformance/pure/elements.json).
-import { GENERATED_ELEMENTS, GENERATED_ELEMENT_GROUPS, GENERATED_ELEMENT_ICONS } from './elementsGenerated'
+import { GENERATED_ELEMENTS, GENERATED_ELEMENT_GROUPS, GENERATED_ELEMENT_ICONS, GENERATED_ELEMENT_TINTS } from './elementsGenerated'
 import { LienzoError } from './errors'
 import type { Item, ItemContent } from './models'
 import { graphemeCount, splitLines } from './swiftText'
@@ -36,16 +36,24 @@ function parsePath(d: string): ElementPath {
   return out
 }
 
-/** Icons an element may show, by name (`ItemContent.icon`). Paths live in a 24 × 24 box and are stroked, 2 wide. */
+/**
+ * Icons an element may show, by name (`ItemContent.icon`), in a 48 × 48 box: lines stroked 2 wide with round caps and
+ * joins, over an optional tint filled at 18% opacity with the same color.
+ */
 export const ElementIcon = {
-  box: 24,
-  /** SVG `d` of an icon; null for a name this version does not know: the element is drawn without icon. */
-  data(name: string | null | undefined): string | null {
-    return name != null && Object.prototype.hasOwnProperty.call(GENERATED_ELEMENT_ICONS, name) ? GENERATED_ELEMENT_ICONS[name] : null
+  box: 48,
+  /** SVG `d` of the lines and of the tint; null for a name this version does not know: the element is drawn without icon. */
+  data(name: string | null | undefined): { path: string; tint: string | null } | null {
+    if (name == null || !Object.prototype.hasOwnProperty.call(GENERATED_ELEMENT_ICONS, name)) return null
+    return { path: GENERATED_ELEMENT_ICONS[name], tint: GENERATED_ELEMENT_TINTS[name] ?? null }
   },
   path(name: string): ElementPath | null {
     const d = ElementIcon.data(name)
-    return d == null ? null : parsePath(d)
+    return d ? parsePath(d.path) : null
+  },
+  tint(name: string): ElementPath | null {
+    const d = ElementIcon.data(name)
+    return d?.tint != null ? parsePath(d.tint) : null
   },
 }
 
@@ -104,7 +112,7 @@ export const ElementLook = {
     const perLine = Math.max(4, Math.floor((w * area.w - pad) / char))
     let lines = 0
     for (const l of splitLines(text, false)) lines += Math.max(1, Math.ceil(graphemeCount(l) / perLine))
-    const content = pad + lines * line + (icon ? 30 : 0)
+    const content = pad + lines * line + (icon ? 40 : 0)
     return Math.max(ElementLook.minHeight(look, w), Math.ceil(content / area.h))
   },
 

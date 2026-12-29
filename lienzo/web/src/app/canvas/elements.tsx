@@ -24,12 +24,13 @@ export function elementTextOffset(look: ElementLook, width: number, height: numb
 }
 
 export function ElementGlyph({ item }: { item: Item }) {
-  const d = ElementIcon.data(item.content.icon)
-  if (d == null) return null
+  const icon = ElementIcon.data(item.content.icon)
+  if (!icon) return null
   return (
     <svg class="element-icon" width={32} height={32} viewBox={`0 0 ${ElementIcon.box} ${ElementIcon.box}`} fill="none"
       stroke="currentColor" stroke-width={2} stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-      <path d={d} />
+      {icon.tint ? <path d={icon.tint} fill="currentColor" fill-opacity={0.18} stroke="none" /> : null}
+      <path d={icon.path} />
     </svg>
   )
 }

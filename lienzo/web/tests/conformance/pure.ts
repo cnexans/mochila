@@ -193,7 +193,8 @@ export const PureFunctions = {
         }
       case 'element.icon': {
         const p = ElementIcon.path(s())
-        return p ? PureFunctions.pathJson(p) : null
+        const tint = ElementIcon.tint(s())
+        return p ? { path: PureFunctions.pathJson(p), tint: tint ? PureFunctions.pathJson(tint) : null } : null
       }
       case 'element.search': return ElementPreset.search(s()).map((e) => e.id)
       case 'element.paths': {
