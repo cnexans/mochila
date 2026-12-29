@@ -32,6 +32,10 @@ struct MainToolbar: ToolbarContent {
             Button { app.connectSelection() } label: { Label("Conectar", systemImage: "arrow.triangle.branch") }
                 .help("Conectar las tarjetas seleccionadas")
                 .accessibilityIdentifier(AccessibilityID.toolbarConnect)
+            Button { app.tidyConnections() } label: { Label("Ordenar flechas", systemImage: "wand.and.stars") }
+                .help("Ordenar las flechas para que no se crucen ni pasen detrás de las tarjetas (⌥⌘L)")
+                .accessibilityIdentifier(AccessibilityID.toolbarTidyConnections)
+                .disabled(app.document.connectionsById.isEmpty)
             }
             .disabled(!app.hasBoard)
         }

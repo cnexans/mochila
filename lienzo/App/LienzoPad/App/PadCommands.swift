@@ -50,6 +50,8 @@ struct PadCommands: Commands {
                 .keyboardShortcut("d")
             Button("Conectar selección") { if app.canvas.selection.count >= 2 { app.connectSelection() } }
                 .keyboardShortcut("k", modifiers: [.command, .shift])
+            Button("Ordenar flechas") { if app.canvas.editing == nil, app.hasBoard { app.tidyConnections() } }
+                .keyboardShortcut("l", modifiers: [.command, .option])
         }
 
         CommandGroup(before: .textEditing) {

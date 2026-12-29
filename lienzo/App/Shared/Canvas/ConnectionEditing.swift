@@ -101,12 +101,34 @@ extension AppModel {
         setBend(connectionId, shape: result.shape, points: result.points, title: "Quitar punto de la flecha")
     }
 
-    /// Gives the arrow one of the ready-made forms (straight, C, S, U, L, Z).
+    /// Gives the arrow a form, without the bends it had.
     func setConnectionForm(_ connectionId: String, _ preset: ConnectionPreset) {
         guard let connection = document.connectionsById[connectionId],
               let from = displayFrame(connection.fromId), let to = displayFrame(connection.toId) else { return }
         setBend(connectionId, shape: preset.shape, points: ConnectionRoute.presetPoints(preset, from: LienzoCore.Rect(from), to: LienzoCore.Rect(to)),
                 title: "Cambiar forma de la flecha")
+    }
+
+    /// «Ordenar flechas»: bends the arrows of the board so they go around the cards without crossing each other.
+    /// Cards stay where they are; one undo step.
+    func tidyConnections() {
+        endTextFocus()
+        commitEditing()
+        commitLabelEditing()
+        cancelBendDrag()
+        if canvas.nudge != nil { flushNudge() }
+        let layout = document.layout
+        let bends = ConnectionRouter.tidy(frames: layout.frames.mapValues { LienzoCore.Rect($0) }, columnOf: layout.columnOf,
+                                          connections: Array(document.connectionsById.values).sorted { $0.id < $1.id })
+        guard !bends.isEmpty else {
+            show("Las flechas ya están ordenadas")
+            return
+        }
+        perform("Ordenar flechas") { w in
+            for (id, bend) in bends.sorted(by: { $0.key < $1.key }) {
+                try w.updateConnection(id, ConnectionPatch(shape: .some(bend.shape), points: .some(bend.points)))
+            }
+        }
     }
 
     private func setBend(_ connectionId: String, shape: ConnectionShape, points: [ConnectionPoint]?, title: String) {
@@ -204,20 +226,19 @@ private struct ConnectionHandleView: View {
 // MARK: - Forms
 
 extension ConnectionPreset {
+    /// The forms the app offers, one per shape: every other bend is made by dragging the arrow.
+    static let choices: [ConnectionPreset] = [.straight, .curveC, .elbowZ]
+
     var title: String {
-        switch self {
+        switch shape {
         case .straight: return "Recta"
-        case .curveC: return "Curva en C"
-        case .curveS: return "Curva en S"
-        case .curveU: return "Curva en U"
-        case .elbowL: return "Ángulo en L"
-        case .elbowZ: return "Ángulo en Z"
-        case .elbowU: return "Ángulo en U"
+        case .curved: return "Curva"
+        case .elbow: return "Con vértices"
         }
     }
 }
 
-/// Bar shown while a connection is selected: one button per ready-made form.
+/// Bar shown while a connection is selected: one button per form.
 struct ConnectionFormBar: View {
     @Environment(AppModel.self) private var app
 
@@ -231,10 +252,9 @@ struct ConnectionFormBar: View {
         if let id = app.canvas.selectedConnectionId, let connection = app.document.connectionsById[id] {
             let shape = connection.shape ?? .straight
             HStack(spacing: 2) {
-                ForEach(ConnectionPreset.allCases, id: \.self) { preset in
-                    if preset == .curveC || preset == .elbowL { Divider().frame(height: 16) }
+                ForEach(ConnectionPreset.choices, id: \.self) { preset in
                     Button { app.setConnectionForm(id, preset) } label: {
-                        ConnectionFormIcon(preset: preset)
+                        ConnectionFormIcon(shape: preset.shape)
                             .stroke(preset.shape == shape ? Theme.selection : Theme.secondaryText,
                                     style: StrokeStyle(lineWidth: 1.8, lineCap: .round, lineJoin: .round))
                             .frame(width: 16, height: 16)
@@ -261,39 +281,23 @@ struct ConnectionFormBar: View {
 
 /// Line drawing of a form (no SF Symbol covers them).
 struct ConnectionFormIcon: Shape {
-    let preset: ConnectionPreset
+    let shape: ConnectionShape
 
     func path(in rect: CGRect) -> Path {
         func p(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: rect.minX + x * rect.width, y: rect.minY + y * rect.height) }
         var path = Path()
-        switch preset {
+        switch shape {
         case .straight:
             path.move(to: p(0.05, 0.95))
             path.addLine(to: p(0.95, 0.05))
-        case .curveC:
-            path.move(to: p(0.8, 0.05))
-            path.addCurve(to: p(0.8, 0.95), control1: p(0, 0.05), control2: p(0, 0.95))
-        case .curveS:
-            path.move(to: p(0.9, 0.1))
-            path.addCurve(to: p(0.5, 0.5), control1: p(0.4, -0.1), control2: p(0.05, 0.3))
-            path.addCurve(to: p(0.1, 0.9), control1: p(0.95, 0.7), control2: p(0.6, 1.1))
-        case .curveU:
-            path.move(to: p(0.1, 0.05))
-            path.addCurve(to: p(0.9, 0.05), control1: p(0.1, 1.2), control2: p(0.9, 1.2))
-        case .elbowL:
-            path.move(to: p(0.15, 0.05))
-            path.addLine(to: p(0.15, 0.9))
-            path.addLine(to: p(0.95, 0.9))
-        case .elbowZ:
-            path.move(to: p(0, 0.1))
-            path.addLine(to: p(0.5, 0.1))
+        case .curved:
+            path.move(to: p(0.05, 0.95))
+            path.addCurve(to: p(0.95, 0.05), control1: p(0.05, 0.35), control2: p(0.35, 0.05))
+        case .elbow:
+            path.move(to: p(0, 0.9))
             path.addLine(to: p(0.5, 0.9))
-            path.addLine(to: p(1, 0.9))
-        case .elbowU:
-            path.move(to: p(0.1, 0.05))
-            path.addLine(to: p(0.1, 0.9))
-            path.addLine(to: p(0.9, 0.9))
-            path.addLine(to: p(0.9, 0.05))
+            path.addLine(to: p(0.5, 0.1))
+            path.addLine(to: p(1, 0.1))
         }
         return path
     }

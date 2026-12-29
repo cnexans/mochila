@@ -134,35 +134,34 @@ fun BendHandle(
     }
 }
 
-val ConnectionPreset.title: String
+/** The forms the app offers, one per shape: every other bend is made by dragging the arrow. */
+val CONNECTION_FORMS = listOf(ConnectionPreset.STRAIGHT, ConnectionPreset.CURVE_C, ConnectionPreset.ELBOW_Z)
+
+val ConnectionShape.title: String
     get() = when (this) {
-        ConnectionPreset.STRAIGHT -> "Recta"
-        ConnectionPreset.CURVE_C -> "Curva en C"
-        ConnectionPreset.CURVE_S -> "Curva en S"
-        ConnectionPreset.CURVE_U -> "Curva en U"
-        ConnectionPreset.ELBOW_L -> "Ángulo en L"
-        ConnectionPreset.ELBOW_Z -> "Ángulo en Z"
-        ConnectionPreset.ELBOW_U -> "Ángulo en U"
+        ConnectionShape.STRAIGHT -> "Recta"
+        ConnectionShape.CURVED -> "Curva"
+        ConnectionShape.ELBOW -> "Con vértices"
     }
 
-/** One button per ready-made form; the ones of the current [shape] are tinted. */
+/** One button per form; the one of the current [shape] is tinted. */
 @Composable
 fun ConnectionFormRow(shape: ConnectionShape?, tint: Color, selected: Color, onPick: (ConnectionPreset) -> Unit, modifier: Modifier = Modifier) {
-    Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-        for (preset in ConnectionPreset.entries) {
+    Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        for (preset in CONNECTION_FORMS) {
             val isCurrent = preset.shape == shape
             Box(
                 Modifier.size(38.dp).clip(RoundedCornerShape(8.dp))
                     .background(if (isCurrent) selected.copy(alpha = 0.12f) else Color.Transparent)
                     .selectable(selected = isCurrent, onClick = { onPick(preset) })
-                    .semantics { contentDescription = preset.title }
+                    .semantics { contentDescription = preset.shape.title }
                     .testTag("connection.form.${preset.raw}"),
                 contentAlignment = Alignment.Center,
             ) {
                 val color = if (isCurrent) selected else tint
                 Canvas(Modifier.size(20.dp)) {
                     drawPath(
-                        formPath(preset, size.width, size.height), color,
+                        formPath(preset.shape, size.width, size.height), color,
                         style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round),
                     )
                 }
@@ -172,21 +171,13 @@ fun ConnectionFormRow(shape: ConnectionShape?, tint: Color, selected: Color, onP
 }
 
 /** Line drawing of a form in a [w]×[h] box. */
-private fun formPath(preset: ConnectionPreset, w: Float, h: Float) = Path().apply {
+private fun formPath(shape: ConnectionShape, w: Float, h: Float) = Path().apply {
     fun move(x: Float, y: Float) = moveTo(x * w, y * h)
     fun line(x: Float, y: Float) = lineTo(x * w, y * h)
     fun curve(x1: Float, y1: Float, x2: Float, y2: Float, x: Float, y: Float) = cubicTo(x1 * w, y1 * h, x2 * w, y2 * h, x * w, y * h)
-    when (preset) {
-        ConnectionPreset.STRAIGHT -> { move(0.05f, 0.95f); line(0.95f, 0.05f) }
-        ConnectionPreset.CURVE_C -> { move(0.8f, 0.05f); curve(0f, 0.05f, 0f, 0.95f, 0.8f, 0.95f) }
-        ConnectionPreset.CURVE_S -> {
-            move(0.9f, 0.1f)
-            curve(0.4f, -0.1f, 0.05f, 0.3f, 0.5f, 0.5f)
-            curve(0.95f, 0.7f, 0.6f, 1.1f, 0.1f, 0.9f)
-        }
-        ConnectionPreset.CURVE_U -> { move(0.1f, 0.05f); curve(0.1f, 1.2f, 0.9f, 1.2f, 0.9f, 0.05f) }
-        ConnectionPreset.ELBOW_L -> { move(0.15f, 0.05f); line(0.15f, 0.9f); line(0.95f, 0.9f) }
-        ConnectionPreset.ELBOW_Z -> { move(0f, 0.1f); line(0.5f, 0.1f); line(0.5f, 0.9f); line(1f, 0.9f) }
-        ConnectionPreset.ELBOW_U -> { move(0.1f, 0.05f); line(0.1f, 0.9f); line(0.9f, 0.9f); line(0.9f, 0.05f) }
+    when (shape) {
+        ConnectionShape.STRAIGHT -> { move(0.05f, 0.95f); line(0.95f, 0.05f) }
+        ConnectionShape.CURVED -> { move(0.05f, 0.95f); curve(0.05f, 0.35f, 0.35f, 0.05f, 0.95f, 0.05f) }
+        ConnectionShape.ELBOW -> { move(0f, 0.9f); line(0.5f, 0.9f); line(0.5f, 0.1f); line(1f, 0.1f) }
     }
 }

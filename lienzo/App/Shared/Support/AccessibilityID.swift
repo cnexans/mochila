@@ -71,6 +71,7 @@ enum AccessibilityID {
     static let toolbarNewColumn = "toolbar.newColumn"
     static let toolbarNewBoard = "toolbar.newBoard"
     static let toolbarConnect = "toolbar.connect"
+    static let toolbarTidyConnections = "toolbar.tidyConnections"
     static let toolbarAgentIndicator = "toolbar.agentIndicator"
     static let toolbarSearch = "toolbar.search"
     static let toolbarBoardInfo = "toolbar.boardInfo"

@@ -42,6 +42,7 @@ enum PaletteCommand: Equatable {
     case addLink(url: String?)
     case addVideo
     case addImages
+    case tidyConnections
     case search(String)
     case showInspector(InspectorTab)
     case importArchive
@@ -169,6 +170,7 @@ extension AppModel {
             }
         case .addVideo: urlPrompt = .video
         case .addImages: chooseImages()
+        case .tidyConnections: tidyConnections()
         case .search(let query):
             openPalette(.search)
             updatePaletteQuery(query)
@@ -234,6 +236,7 @@ extension AppModel {
             ("link", "Añadir enlace…", .addLink(url: nil), boardOpen),
             ("play.rectangle", "Añadir video de YouTube…", .addVideo, boardOpen),
             ("photo", "Añadir imágenes…", .addImages, boardOpen),
+            ("wand.and.stars", "Ordenar flechas", .tidyConnections, boardOpen && !document.connectionsById.isEmpty),
             ("info.circle", "Mostrar «Este tablero»", .showInspector(.info), boardOpen),
             ("clock.arrow.circlepath", "Mostrar actividad", .showInspector(.activity), true),
             ("square.and.arrow.down", "Importar archivo .lienzo…", .importArchive, true),

@@ -111,10 +111,11 @@ private struct ConnectionLabelView: View {
             .contextMenu {
                 Button("Editar etiqueta") { app.startLabelEditing(connection.id) }
                 Menu("Forma") {
-                    ForEach(ConnectionPreset.allCases, id: \.self) { preset in
+                    ForEach(ConnectionPreset.choices, id: \.self) { preset in
                         Button(preset.title) { app.setConnectionForm(connection.id, preset) }
                     }
                 }
+                Button("Ordenar flechas del tablero") { app.tidyConnections() }
                 Button("Eliminar conexión", role: .destructive) { app.deleteConnection(connection.id) }
             }
             .accessibilityElement(children: .ignore)

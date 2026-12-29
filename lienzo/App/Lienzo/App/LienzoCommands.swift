@@ -60,6 +60,9 @@ struct LienzoCommands: Commands {
             Button("Conectar selección") { app.connectSelection() }
                 .keyboardShortcut("k", modifiers: [.command, .shift])
                 .disabled(app.canvas.selection.count < 2)
+            Button("Ordenar flechas") { app.tidyConnections() }
+                .keyboardShortcut("l", modifiers: [.command, .option])
+                .disabled(app.document.connectionsById.isEmpty || app.canvas.editing != nil)
         }
 
         CommandGroup(replacing: .textEditing) {

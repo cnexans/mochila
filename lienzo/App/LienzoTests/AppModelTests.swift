@@ -345,6 +345,33 @@ final class AppModelTests: XCTestCase {
         XCTAssertNil(try store.connection(c.id)?.points)
     }
 
+    func testOneFormPerShape() {
+        XCTAssertEqual(ConnectionPreset.choices.map(\.shape), ConnectionShape.allCases)
+        XCTAssertEqual(ConnectionPreset.choices.map(\.title), ["Recta", "Curva", "Con vértices"])
+    }
+
+    func testTidyingArrows() throws {
+        let board = try harness.makeBoard()
+        harness.open(board)
+        let a = try harness.addNote("a", on: board, at: CGPoint(x: 0, y: 0))
+        let wall = try harness.addNote("wall", on: board, at: CGPoint(x: 500, y: 0))
+        let b = try harness.addNote("b", on: board, at: CGPoint(x: 1000, y: 0))
+        let c = try store.write(actor: Actor.user) { try $0.connect(from: a.id, to: b.id) }.value
+        app.reloadCurrentBoard()
+        app.tidyConnections()
+        let tidy = try XCTUnwrap(try store.connection(c.id))
+        XCTAssertEqual(tidy.shape, .elbow)
+        let line = try XCTUnwrap(app.connectionRoute(tidy)).line
+        let card = try XCTUnwrap(app.document.layout.frames[wall.id])
+        XCTAssertFalse(line.contains { card.contains(CGPoint($0)) })
+        XCTAssertEqual(try store.item(wall.id)?.x, 500)
+        // Nothing left to do, and one undo brings the arrow back.
+        app.tidyConnections()
+        XCTAssertEqual(try store.connection(c.id), tidy)
+        app.undo()
+        XCTAssertNil(try store.connection(c.id)?.shape)
+    }
+
     func testConnectSelectionAndLabelEditing() throws {
         let board = try harness.makeBoard()
         harness.open(board)

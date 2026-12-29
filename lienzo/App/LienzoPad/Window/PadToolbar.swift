@@ -57,6 +57,9 @@ struct PadToolbar: ToolbarContent {
             }
             .disabled(!app.hasBoard)
             Section {
+                Button { app.tidyConnections() } label: { Label("Ordenar flechas", systemImage: "wand.and.stars") }
+                    .accessibilityIdentifier(AccessibilityID.toolbarTidyConnections)
+                    .disabled(app.document.connectionsById.isEmpty)
                 Button { app.startMultiSelect() } label: { Label("Seleccionar varias", systemImage: "checkmark.circle") }
                     .accessibilityIdentifier(AccessibilityID.padToolbarMultiSelect)
                     .disabled(!app.hasBoard)
