@@ -6,8 +6,8 @@ import XCTest
 final class SyncCaptureTests: LienzoTestCase {
     private func dirty(since g: Int64) throws -> [String] { try store.syncDirtyBoards(since: g) }
 
-    func testSchemaVersionTwoHasCaptureAndTrashTables() throws {
-        XCTAssertEqual(LienzoVersion.schema, 2)
+    func testSchemaHasCaptureAndTrashTables() throws {
+        XCTAssertEqual(LienzoVersion.schema, 3)
         for t in ["sync_tracking", "sync_generation", "sync_dirty", "trash", "trash_members"] {
             XCTAssertEqual(try store.db.scalarInt("SELECT COUNT(*) FROM sqlite_master WHERE name = ?", [t]), 1, t)
         }
