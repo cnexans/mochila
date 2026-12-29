@@ -1,4 +1,5 @@
 // Port of LienzoCore `Plan.swift` / `Plan.kt`.
+import { ElementPreset } from './elements'
 import { LienzoError } from './errors'
 import { Geometry } from './geometry'
 import type { Placement } from './geometry'
@@ -301,6 +302,9 @@ class PlanContext {
     if (!kind) throw LienzoError.invalid(`unknown kind '${kindRaw}'`, 'note, link, video, image, column, board, ref')
     const placement = this.placement(o, dest)
     const colorValue = this.color(o)?.value ?? null
+    const elementRaw = this.str(o, 'element')
+    const element = elementRaw != null ? ElementPreset.required(elementRaw) : null
+    if (element && kind !== 'note') throw LienzoError.invalid(`"element" only applies to notes (kind is ${kind})`)
     if (kind === 'board') {
       const title = this.str(o, 'title') ?? this.str(o, 'text')
       if (title == null) throw LienzoError.invalid('board needs a title')
@@ -313,7 +317,7 @@ class PlanContext {
     let content: ItemContent = {}
     switch (kind) {
       case 'note':
-        content = { text: this.str(o, 'text') ?? this.str(o, 'title') ?? '' }
+        content = ElementPreset.content(element ?? ElementPreset.required('note'), this.str(o, 'text') ?? this.str(o, 'title') ?? '')
         break
       case 'column':
         content = contentWith({}, { title: this.str(o, 'title') ?? this.str(o, 'text') })
@@ -346,7 +350,7 @@ class PlanContext {
         break
       }
     }
-    const spec: NewItem = { kind, content, color: colorValue, w: this.num(o, 'w'), h: this.num(o, 'h'), placement }
+    const spec: NewItem = { kind, content, color: colorValue, w: this.num(o, 'w') ?? element?.width ?? null, h: this.num(o, 'h'), placement }
     const col = this.str(o, 'in') ?? this.str(o, 'column')
     if (col != null) {
       spec.columnId = this.item(col).id
@@ -387,7 +391,9 @@ class PlanContext {
         h = hv === null || stringValue(hv)?.toLowerCase() === 'auto' ? { value: null } : { value: this.num(o, 'h') }
       }
       const z = this.int(o, 'z')
-      const patch: ItemPatch = { text, title, url, summary, color, x, y, w, h, z }
+      const elementRaw = this.str(o, 'element')
+      const element = elementRaw != null ? ElementPreset.required(elementRaw) : null
+      const patch: ItemPatch = { text, title, url, summary, element, color, x, y, w, h, z }
       const col = this.str(o, 'in') ?? this.str(o, 'column')
       if (col != null) {
         editItem(this.writer, it.id, patch)

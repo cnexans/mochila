@@ -1,5 +1,6 @@
 // Port of LienzoCore `ConnectionRoute.swift` / `ConnectionRoute.kt` (pinned by conformance/pure/connections.json).
 import { Rect } from './geometry'
+import { ElementLook } from './elements'
 import type { ConnectionPoint, ConnectionShape } from './models'
 import { MAX_CONNECTION_POINTS } from './models'
 
@@ -59,22 +60,24 @@ export class ConnectionRoute {
 
   /**
    * Route between two card frames. `points` are the stored bend points (relative to the midpoint between both
-   * centers, board units). Null when nothing sensible can be drawn: overlapping cards without bend points.
+   * centers, board units). `fromLook`, `toLook`: looks of the cards; arrows touch the outline of a shape, not its box.
+   * Null when nothing sensible can be drawn: overlapping cards without bend points.
    */
   static between(
     from: Rect, to: Rect, shape: ConnectionShape, points: readonly ConnectionPoint[] | null = null, gap = CONNECTION_GAP, scale = 1,
+    fromLook: ElementLook | null = null, toLook: ElementLook | null = null,
   ): ConnectionRoute | null {
     const mid = middle(from, to)
     let vertices: ConnectionPoint[]
     if (shape === 'straight') vertices = []
     else if (points && points.length > 0) vertices = points.map((p) => ({ x: mid.x + p.x * scale, y: mid.y + p.y * scale }))
-    else if (shape === 'curved') vertices = arcVertices(from, to, gap)
+    else if (shape === 'curved') vertices = arcVertices(from, to, gap, fromLook, toLook)
     else vertices = stepVertices(from, to, scale)
     if (vertices.length === 0) {
-      const segment = straightSegment(from, to, gap)
+      const segment = straightSegment(from, to, gap, fromLook, toLook)
       return segment ? new ConnectionRoute(shape, from, to, scale, vertices, [segment]) : null
     }
-    const nodes = [attach(shape, from, vertices[0], gap), ...vertices, attach(shape, to, vertices[vertices.length - 1], gap)]
+    const nodes = [attach(shape, from, vertices[0], gap, fromLook), ...vertices, attach(shape, to, vertices[vertices.length - 1], gap, toLook)]
     const pieces = shape === 'curved' ? curvePieces(nodes) : elbowPieces(nodes, CORNER_RADIUS * scale)
     return new ConnectionRoute(shape, from, to, scale, vertices, pieces)
   }
@@ -285,7 +288,7 @@ function isOutside(p: ConnectionPoint, r: Rect): boolean {
 }
 
 /** Where the ray from the center of `r` toward `target` leaves it, pushed `gap` further. */
-function borderPoint(r: Rect, target: ConnectionPoint, gap: number): ConnectionPoint {
+function borderPoint(r: Rect, target: ConnectionPoint, gap: number, look: ElementLook | null): ConnectionPoint {
   const c = center(r)
   const dx = target.x - c.x
   const dy = target.y - c.y
@@ -294,37 +297,59 @@ function borderPoint(r: Rect, target: ConnectionPoint, gap: number): ConnectionP
   const tx = dx === 0 ? Infinity : r.w / 2 / Math.abs(dx)
   const ty = dy === 0 ? Infinity : r.h / 2 / Math.abs(dy)
   const t = Math.min(tx, ty)
-  return { x: c.x + dx * t + (dx / l) * gap, y: c.y + dy * t + (dy / l) * gap }
+  const border = outlinePoint(look, r, { x: c.x + dx * t, y: c.y + dy * t }, c)
+  return { x: border.x + (dx / l) * gap, y: border.y + (dy / l) * gap }
+}
+
+/** Where the segment from the border of `r` to `inner` enters the outline of `look`; `outer` when `inner` is outside. */
+function outlinePoint(look: ElementLook | null, r: Rect, outer: ConnectionPoint, inner: ConnectionPoint): ConnectionPoint {
+  if (!look || !ElementLook.hasOwnBorder(look)) return outer
+  const c = center(r)
+  const inside = (p: ConnectionPoint) => ElementLook.contains(look, p.x - c.x, p.y - c.y, r.w, r.h)
+  if (!inside(inner)) return outer
+  let out = 0
+  let into = 1
+  for (let i = 0; i < 30; i++) {
+    const m = (out + into) / 2
+    if (inside(lerp(outer, inner, m))) into = m
+    else out = m
+  }
+  return lerp(outer, inner, into)
 }
 
 /** End of the arrow at `r` when its first bend is `p`. An elbow leaves the side facing the bend at a right angle. */
-function attach(shape: ConnectionShape, r: Rect, p: ConnectionPoint, gap: number): ConnectionPoint {
+function attach(shape: ConnectionShape, r: Rect, p: ConnectionPoint, gap: number, look: ElementLook | null): ConnectionPoint {
   if (shape === 'elbow') {
+    const c = center(r)
     if (p.x >= r.x && p.x <= Rect.maxX(r)) {
-      if (p.y < r.y) return { x: p.x, y: r.y - gap }
-      if (p.y > Rect.maxY(r)) return { x: p.x, y: Rect.maxY(r) + gap }
+      if (p.y < r.y) return { x: p.x, y: outlinePoint(look, r, { x: p.x, y: r.y }, { x: p.x, y: c.y }).y - gap }
+      if (p.y > Rect.maxY(r)) return { x: p.x, y: outlinePoint(look, r, { x: p.x, y: Rect.maxY(r) }, { x: p.x, y: c.y }).y + gap }
     } else if (p.y >= r.y && p.y <= Rect.maxY(r)) {
-      return { x: p.x < r.x ? r.x - gap : Rect.maxX(r) + gap, y: p.y }
+      const left = p.x < r.x
+      const side = outlinePoint(look, r, { x: left ? r.x : Rect.maxX(r), y: p.y }, { x: c.x, y: p.y }).x
+      return { x: left ? side - gap : side + gap, y: p.y }
     }
   }
-  return borderPoint(r, p, gap)
+  return borderPoint(r, p, gap, look)
 }
 
 /** Segment between the borders along the line joining the centers; null when the cards overlap. */
-function straightSegment(from: Rect, to: Rect, gap: number): [ConnectionPoint, ConnectionPoint] | null {
+function straightSegment(
+  from: Rect, to: Rect, gap: number, fromLook: ElementLook | null = null, toLook: ElementLook | null = null,
+): [ConnectionPoint, ConnectionPoint] | null {
   const a = center(from)
   const b = center(to)
   if (dist(a, b) <= 1) return null
-  const start = borderPoint(from, b, gap)
-  const end = borderPoint(to, a, gap)
+  const start = borderPoint(from, b, gap, fromLook)
+  const end = borderPoint(to, a, gap, toLook)
   // When the frames overlap the border points cross.
   if ((end.x - start.x) * (b.x - a.x) + (end.y - start.y) * (b.y - a.y) <= 2) return null
   return [start, end]
 }
 
 /** Automatic bend of a curve (C): halfway, to the left of the arrow's direction. */
-function arcVertices(from: Rect, to: Rect, gap: number): ConnectionPoint[] {
-  const segment = straightSegment(from, to, gap)
+function arcVertices(from: Rect, to: Rect, gap: number, fromLook: ElementLook | null, toLook: ElementLook | null): ConnectionPoint[] {
+  const segment = straightSegment(from, to, gap, fromLook, toLook)
   if (!segment) return []
   const [s, e] = segment
   const m = lerp(s, e, 0.5)

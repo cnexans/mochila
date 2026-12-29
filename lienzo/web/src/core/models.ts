@@ -8,6 +8,7 @@ import { IdGenerator } from './identifiers'
 import type { JsonObject, JsonValue } from './json'
 import { arrayValue, jsonGet, requireBool, requireInt, requireTypedDbl, requireTypedStr, typedBool, typedDbl, typedStr } from './json'
 import { MarkdownText } from './markdownText'
+import { ElementLook, itemLook } from './elements'
 import { LienzoClock, clampToInt, graphemeCount, splitLines, trimSwiftWhitespace, trimSwiftWhitespaceAndNewlines } from './swiftText'
 
 // MARK: - Enums (raw values identical to LienzoCore)
@@ -119,12 +120,16 @@ export interface ItemContent {
   channel?: string
   /** link/video: `true` when the title was typed by the user or an agent, not fetched. */
   titleEdited?: boolean
+  /** note: how it is drawn (`ElementLook`); absent = the plain card. Any text: a look of a later version survives edits. */
+  look?: string
+  /** note: icon drawn above the text of a shape (`ElementIcon`). */
+  icon?: string
 }
 
 /** Field order of the Swift/Kotlin encoders (encoding sorts keys anyway). */
 const CONTENT_STRING_KEYS = [
   'text', 'url', 'title', 'summary', 'imageURL', 'siteName', 'assetId', 'videoId', 'linkedBoardId', 'linkedItemId',
-  'imageAssetId', 'iconAssetId', 'contentType', 'channel',
+  'imageAssetId', 'iconAssetId', 'contentType', 'channel', 'look', 'icon',
 ] as const
 
 export function contentAssetIds(c: ItemContent): string[] {
@@ -267,6 +272,8 @@ export function estimatedHeight(item: Item): number {
   const c = item.content
   switch (item.kind) {
     case 'note': {
+      const look = itemLook(item)
+      if (look) return ElementLook.estimatedHeight(look, c.text ?? '', item.w, c.icon != null)
       const charsPerLine = Math.max(10, (item.w - 24) / 7.2)
       let lines = 0
       for (const line of splitLines(c.text ?? '', false)) lines += Math.max(1, Math.ceil(graphemeCount(line) / charsPerLine))

@@ -4,6 +4,8 @@ import { basename } from 'node:path'
 import { AssetInspector } from '../../src/core/assets'
 import type { ConnectionBend } from '../../src/core/connectionRoute'
 import { CONNECTION_GAP, ConnectionRoute, connectionPresetFrom, connectionPresetShape } from '../../src/core/connectionRoute'
+import type { ElementPath } from '../../src/core/elements'
+import { ElementIcon, ElementLook, ElementPreset, elementLookFrom } from '../../src/core/elements'
 import type { Candidate, LienzoErrorCode } from '../../src/core/errors'
 import { LienzoError, LienzoErrorCodes } from '../../src/core/errors'
 import { remapDeepLinks } from '../../src/core/exchange'
@@ -184,6 +186,27 @@ export const PureFunctions = {
       case 'geometry.validateSize':
         Geometry.validateSize(doubleValue(v) ?? NaN, 'width')
         return { ok: true }
+      case 'element.catalog':
+        return {
+          groups: ElementPreset.groups.map((g) => [g.id, g.title]),
+          elements: ElementPreset.all.map((e) => [e.id, e.title, e.group, e.look, e.icon, e.width]),
+        }
+      case 'element.icon': {
+        const p = ElementIcon.path(s())
+        return p ? PureFunctions.pathJson(p) : null
+      }
+      case 'element.search': return ElementPreset.search(s()).map((e) => e.id)
+      case 'element.paths': {
+        const look = elementLookFrom(strAt(v, 'look'))
+        if (!look) throw LienzoError.invalid('bad look')
+        const w = dblAt(v, 'w') ?? 0
+        const p = ElementLook.paths(look, w, dblAt(v, 'h') ?? 0, dblAt(v, 'scale') ?? 1)
+        const area = ElementLook.textArea(look)
+        return {
+          outline: PureFunctions.pathJson(p.outline), detail: p.detail ? PureFunctions.pathJson(p.detail) : null,
+          minHeight: ElementLook.minHeight(look, w), isShape: ElementLook.isShape(look), textArea: [area.w, area.h],
+        }
+      }
       case 'connection.route': {
         const r = PureFunctions.connectionRoute(v)
         return r ? PureFunctions.routeJson(r) : null
@@ -338,7 +361,12 @@ export const PureFunctions = {
     const points = get(v, 'points')
     return ConnectionRoute.between(
       PureFunctions.rect(get(v, 'from')!), PureFunctions.rect(get(v, 'to')!), shape,
-      points === undefined ? null : connectionPointsFromJson(points), dblAt(v, 'gap') ?? CONNECTION_GAP, dblAt(v, 'scale') ?? 1)
+      points === undefined ? null : connectionPointsFromJson(points), dblAt(v, 'gap') ?? CONNECTION_GAP, dblAt(v, 'scale') ?? 1,
+      elementLookFrom(strAt(v, 'fromLook')), elementLookFrom(strAt(v, 'toLook')))
+  },
+
+  pathJson(p: ElementPath): JsonValue {
+    return p.map((c) => [c.op, ...c.values])
   },
 
   /** The route's bends, ends and measures, plus samples of the line (every 8th point) and its handles. */

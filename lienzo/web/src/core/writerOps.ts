@@ -1,4 +1,5 @@
 // Port of LienzoCore `Writer+Ops.swift` / `WriterOps.kt`: the board, card and connection operations of a write.
+import type { ElementPreset } from './elements'
 import { LienzoError } from './errors'
 import { Geometry, Rect, compareDouble } from './geometry'
 import type { Placement, PlacementDirection, Point } from './geometry'
@@ -108,13 +109,18 @@ export interface ItemPatch {
   contentType?: string | null
   /** video: channel name (`""` clears). */
   channel?: string | null
+  /**
+   * note only: turns it into this element (`note` = the plain card). When the look changes, the card takes the element's
+   * width and an automatic height, unless the patch sets them.
+   */
+  element?: ElementPreset | null
 }
 
 export function itemPatchIsEmpty(p: ItemPatch): boolean {
   return p.text == null && p.title == null && p.url == null && p.summary == null && p.imageURL == null && p.siteName == null &&
     p.imageAssetId == null && p.iconAssetId == null && p.contentType == null && p.channel == null &&
     p.color == null && p.x == null && p.y == null && p.w == null && p.h == null && p.z == null && p.linkedBoardId == null &&
-    p.linkedItemId == null
+    p.linkedItemId == null && p.element == null
 }
 
 /** Where `moveItems` puts cards. */
@@ -383,7 +389,7 @@ export function addItem(w: Writer, boardId: string, spec: NewItem): Item {
   if (h != null) Geometry.validateSize(h, 'height')
   switch (kind) {
     case 'note':
-      content = { text: content.text ?? '' }
+      content = contentWith({ text: content.text ?? '' }, content.look != null ? { look: content.look, icon: content.icon } : {})
       break
     case 'link':
     case 'video': {
@@ -518,6 +524,15 @@ function applyEdit(w: Writer, id: string, patch: ItemPatch): Item {
   if (patch.text != null) {
     if (item.kind !== 'note') throw LienzoError.invalid(`--text only applies to notes (card is a ${item.kind})`, 'use --title')
     set({ text: patch.text })
+  }
+  if (patch.element != null) {
+    const element = patch.element
+    if (item.kind !== 'note') throw LienzoError.invalid(`only notes can become an element (card is a ${item.kind})`)
+    if ((item.content.look ?? null) !== element.look) {
+      if (patch.w == null) item.w = element.width
+      if (patch.h == null) item.h = null
+    }
+    set({ look: element.look, icon: element.icon })
   }
   if (patch.title != null) {
     const title = patch.title
