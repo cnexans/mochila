@@ -6,7 +6,7 @@
 import { LienzoError } from './errors'
 import { IdGenerator } from './identifiers'
 import type { JsonObject, JsonValue } from './json'
-import { jsonGet, requireBool, requireInt, requireTypedDbl, requireTypedStr, typedBool, typedDbl, typedStr } from './json'
+import { arrayValue, jsonGet, requireBool, requireInt, requireTypedDbl, requireTypedStr, typedBool, typedDbl, typedStr } from './json'
 import { MarkdownText } from './markdownText'
 import { LienzoClock, clampToInt, graphemeCount, splitLines, trimSwiftWhitespace, trimSwiftWhitespaceAndNewlines } from './swiftText'
 
@@ -49,6 +49,27 @@ export type ConnectionStyle = 'solid' | 'dashed' | 'dotted'
 export const ConnectionStyles: readonly ConnectionStyle[] = ['solid', 'dashed', 'dotted']
 export function connectionStyleFrom(raw: string | null | undefined): ConnectionStyle | null {
   return (ConnectionStyles as readonly string[]).includes(raw as string) ? (raw as ConnectionStyle) : null
+}
+
+/** How a connection is drawn: one segment, a smooth curve, or straight stretches with rounded corners (`ConnectionRoute`). */
+export type ConnectionShape = 'straight' | 'curved' | 'elbow'
+export const ConnectionShapes: readonly ConnectionShape[] = ['straight', 'curved', 'elbow']
+export function connectionShapeFrom(raw: string | null | undefined): ConnectionShape | null {
+  return (ConnectionShapes as readonly string[]).includes(raw as string) ? (raw as ConnectionShape) : null
+}
+
+/** A bend point, relative to the midpoint between the centers of the two cards: the bend follows them when they move. */
+export interface ConnectionPoint {
+  x: number
+  y: number
+}
+/** Most bend points a connection keeps. */
+export const MAX_CONNECTION_POINTS = 32
+
+export function connectionPointsFromJson(v: JsonValue): ConnectionPoint[] {
+  const list = arrayValue(v)
+  if (!list) throw LienzoError.invalid('points must be an array')
+  return list.map((p) => ({ x: requireTypedDbl(p, 'x'), y: requireTypedDbl(p, 'y') }))
 }
 
 export type BatchStatus = 'applied' | 'pending' | 'undone' | 'discarded'
@@ -307,6 +328,10 @@ export interface Connection {
   label: string | null
   color: ItemColor | null
   style: ConnectionStyle | null
+  /** Null: never chosen (drawn straight). */
+  shape: ConnectionShape | null
+  /** Bend points from the source to the target (null when there are none; unused by `straight`). */
+  points: ConnectionPoint[] | null
   createdAt: number
   updatedAt: number
   updatedBy: string
@@ -318,7 +343,7 @@ export function makeConnection(p: Partial<Connection> & { boardId: string; fromI
   const createdAt = p.createdAt ?? LienzoClock.now()
   return {
     id: p.id ?? IdGenerator.make(), boardId: p.boardId, fromId: p.fromId, toId: p.toId, label: p.label ?? null,
-    color: p.color ?? null, style: p.style ?? null, createdAt, updatedAt: p.updatedAt ?? createdAt,
+    color: p.color ?? null, style: p.style ?? null, shape: p.shape ?? null, points: p.points ?? null, createdAt, updatedAt: p.updatedAt ?? createdAt,
     updatedBy: p.updatedBy ?? 'user', version: p.version ?? 1, deleted: p.deleted ?? false,
   }
 }
@@ -328,6 +353,8 @@ export function connectionToJson(c: Connection): JsonObject {
   put(o, 'label', c.label)
   put(o, 'color', c.color)
   put(o, 'style', c.style)
+  put(o, 'shape', c.shape)
+  put(o, 'points', c.points ? c.points.map((p) => ({ x: p.x, y: p.y })) : null)
   o.createdAt = c.createdAt
   o.updatedAt = c.updatedAt
   o.updatedBy = c.updatedBy
@@ -349,9 +376,14 @@ export function connectionFromJson(v: JsonValue): Connection {
     style = connectionStyleFrom(styleRaw)
     if (!style) throw LienzoError.invalid(`bad style ${styleRaw}`)
   }
+  const shapeRaw = typedStr(v, 'shape')
+  const shape = connectionShapeFrom(shapeRaw)
+  if (shapeRaw != null && !shape) throw LienzoError.invalid(`bad shape ${shapeRaw}`)
+  const pointsRaw = jsonGet(v, 'points')
+  const points = pointsRaw == null ? null : connectionPointsFromJson(pointsRaw)
   return {
     id: requireTypedStr(v, 'id'), boardId: requireTypedStr(v, 'boardId'), fromId: requireTypedStr(v, 'fromId'),
-    toId: requireTypedStr(v, 'toId'), label: typedStr(v, 'label'), color, style,
+    toId: requireTypedStr(v, 'toId'), label: typedStr(v, 'label'), color, style, shape, points,
     createdAt: requireTypedDbl(v, 'createdAt'), updatedAt: requireTypedDbl(v, 'updatedAt'),
     updatedBy: requireTypedStr(v, 'updatedBy'), version: requireInt(v, 'version'), deleted: requireBool(v, 'deleted'),
   }

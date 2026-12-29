@@ -6,8 +6,8 @@ import { placementDirectionFrom } from './geometry'
 import type { JsonObject, JsonValue } from './json'
 import { arrayValue, boolValue, doubleValue, isJsonObject, jsonGet, objectValue, parseJson, stringValue } from './json'
 import { layoutModeFrom, swiftRound } from './layout'
-import type { BatchStatus, Board, ConnectionStyle, EntityType, Item, ItemColor, ItemContent, ItemKind } from './models'
-import { connectionStyleFrom, itemColorParse, itemKindFrom } from './models'
+import type { BatchStatus, Board, ConnectionShape, ConnectionStyle, EntityType, Item, ItemColor, ItemContent, ItemKind } from './models'
+import { connectionShapeFrom, connectionStyleFrom, itemColorParse, itemKindFrom } from './models'
 import type { LienzoStore } from './store'
 import { swiftLowercase, swiftParseDouble, trimSwiftWhitespace } from './swiftText'
 import type { Some, Writer } from './writer'
@@ -438,9 +438,15 @@ class PlanContext {
       style = connectionStyleFrom(s.toLowerCase())
       if (!style) throw LienzoError.invalid('style must be solid, dashed or dotted')
     }
+    let shape: ConnectionShape | null = null
+    const sh = this.str(o, 'shape')
+    if (sh != null) {
+      shape = connectionShapeFrom(sh.toLowerCase())
+      if (!shape) throw LienzoError.invalid('shape must be straight, curved or elbow')
+    }
     const fromId = this.item(f).id
     const toId = this.item(t).id
-    const c = connect(this.writer, fromId, toId, this.str(o, 'label'), this.color(o)?.value ?? null, style)
+    const c = connect(this.writer, fromId, toId, this.str(o, 'label'), this.color(o)?.value ?? null, style, shape)
     this.remember(o, index, 'connection', c.id, null)
   }
 

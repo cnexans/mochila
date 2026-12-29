@@ -2,7 +2,7 @@
 import { trimSwiftWhitespaceAndNewlines } from './swiftText'
 
 /** Library version and schema version (`PRAGMA user_version`). */
-export const LienzoVersion = { CURRENT: '0.2.0', SCHEMA: 2 } as const
+export const LienzoVersion = { CURRENT: '0.2.0', SCHEMA: 3 } as const
 
 /** Random short ids: 10 chars from an alphabet without ambiguous glyphs (no l, o, 0, 1). */
 export const IdGenerator = {

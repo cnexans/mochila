@@ -8,10 +8,10 @@ import type { JsonValue } from './json'
 import { encodeJson } from './json'
 import { MarkdownText } from './markdownText'
 import type {
-  Batch, BatchStatus, Board, BoardPermission, ChangeOp, Connection, EntityType, Item, Link,
+  Batch, BatchStatus, Board, BoardPermission, ChangeOp, Connection, ConnectionPoint, EntityType, Item, Link,
 } from './models'
 import {
-  boardPermissionStrictness, boardToJson, connectionToJson, contentEquals, contentToJson, copyItem, itemToJson,
+  MAX_CONNECTION_POINTS, boardPermissionStrictness, boardToJson, connectionToJson, contentEquals, contentToJson, copyItem, itemToJson,
 } from './models'
 import type { LienzoStore } from './store'
 import { BOARD_COLUMNS, CONNECTION_COLUMNS, ITEM_COLUMNS, itemFromRow } from './store'
@@ -46,10 +46,23 @@ export function itemEquals(a: Item, b: Item): boolean {
     a.updatedBy === b.updatedBy && a.version === b.version && a.deleted === b.deleted
 }
 
+function pointsEqual(a: ConnectionPoint[] | null, b: ConnectionPoint[] | null): boolean {
+  if (a === b) return true
+  return a != null && b != null && a.length === b.length && a.every((p, i) => p.x === b[i].x && p.y === b[i].y)
+}
+
+/** Points as stored: finite, within the coordinate limit, at most `MAX_CONNECTION_POINTS`; null when there are none. */
+function normalizedPoints(points: ConnectionPoint[] | null): ConnectionPoint[] | null {
+  if (!points || points.length === 0) return null
+  const clamp = (v: number) =>
+    (Number.isFinite(v) && v !== 0 ? Math.min(Math.max(v, -Geometry.MAX_COORDINATE), Geometry.MAX_COORDINATE) : 0)
+  return points.slice(0, MAX_CONNECTION_POINTS).map((p) => ({ x: clamp(p.x), y: clamp(p.y) }))
+}
+
 /** Structural equality of two connections (every field). */
 export function connectionEquals(a: Connection, b: Connection): boolean {
   return a.id === b.id && a.boardId === b.boardId && a.fromId === b.fromId && a.toId === b.toId && a.label === b.label &&
-    a.color === b.color && a.style === b.style && a.createdAt === b.createdAt && a.updatedAt === b.updatedAt &&
+    a.color === b.color && a.style === b.style && a.shape === b.shape && pointsEqual(a.points, b.points) && a.createdAt === b.createdAt && a.updatedAt === b.updatedAt &&
     a.updatedBy === b.updatedBy && a.version === b.version && a.deleted === b.deleted
 }
 
@@ -364,20 +377,23 @@ export class Writer {
   }
 
   /** Writes a connection (`before` = its current row, null for a new one). */
-  commitConnection(connection: Connection, before: Connection | null): Connection {
-    this.checkWritable(connection.boardId)
+  commitConnection(given: Connection, before: Connection | null): Connection {
+    this.checkWritable(given.boardId)
+    const connection: Connection = { ...given, points: normalizedPoints(given.points) }
     if (before) {
       const cmp: Connection = { ...connection, version: before.version, updatedAt: before.updatedAt, updatedBy: before.updatedBy }
       if (connectionEquals(cmp, before)) return before
     }
     const c: Connection = { ...connection, version: (before?.version ?? 0) + 1, updatedAt: LienzoClock.now(), updatedBy: this.actor }
     this.db.run(
-      `INSERT INTO connections (${CONNECTION_COLUMNS}) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)\n` +
+      `INSERT INTO connections (${CONNECTION_COLUMNS}) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)\n` +
         'ON CONFLICT(id) DO UPDATE SET board_id = excluded.board_id, from_id = excluded.from_id, to_id = excluded.to_id,\n' +
-        '  label = excluded.label, color = excluded.color, style = excluded.style, created_at = excluded.created_at,\n' +
+        '  label = excluded.label, color = excluded.color, style = excluded.style, shape = excluded.shape,\n' +
+        '  points = excluded.points, created_at = excluded.created_at,\n' +
         '  updated_at = excluded.updated_at, updated_by = excluded.updated_by, version = excluded.version,\n' +
         '  deleted = excluded.deleted',
-      c.id, c.boardId, c.fromId, c.toId, c.label, c.color, c.style, c.createdAt, c.updatedAt, c.updatedBy,
+      c.id, c.boardId, c.fromId, c.toId, c.label, c.color, c.style, c.shape,
+      c.points ? encodeJson(c.points.map((p) => ({ x: p.x, y: p.y }))) : null, c.createdAt, c.updatedAt, c.updatedBy,
       c.version, c.deleted,
     )
     this.record(

@@ -21,10 +21,10 @@ import type { JsonObject, JsonValue } from '../../src/core/json'
 import { arrayValue, boolValue, doubleValue, isJsonObject, jsonGet, stringValue } from '../../src/core/json'
 import { layoutModeFrom } from '../../src/core/layout'
 import { markdownImportModeFrom, markdownImportResultToJson } from '../../src/core/markdownImport'
-import type { Asset, ConnectionStyle, ItemColor } from '../../src/core/models'
+import type { Asset, ConnectionShape, ConnectionStyle, ItemColor } from '../../src/core/models'
 import {
   assetToJson, batchStatusFrom, batchToJson, boardPermissionFrom, boardSnapshotToJson, boardToJson, changeToJson,
-  connectionStyleFrom, connectionToJson, itemColorFrom, itemColorParse, itemToJson, linkToJson, makeBoard, makeConnection,
+  connectionPointsFromJson, connectionShapeFrom, connectionStyleFrom, connectionToJson, itemColorFrom, itemColorParse, itemToJson, linkToJson, makeBoard, makeConnection,
 } from '../../src/core/models'
 import { Plan, applyPlan, planResultToJson } from '../../src/core/plan'
 import { Schema } from '../../src/core/schema'
@@ -326,7 +326,10 @@ export class ScenarioRun {
           style = connectionStyleFrom(styleRaw)
           if (!style) throw LienzoError.invalid('bad style')
         }
-        return connectionToJson(write((w) => connect(w, from, to, this.str(s, 'label'), color, style)))
+        const shapeRaw = this.str(s, 'shape')
+        const shape: ConnectionShape | null = connectionShapeFrom(shapeRaw)
+        if (shapeRaw != null && !shape) throw LienzoError.invalid('bad shape')
+        return connectionToJson(write((w) => connect(w, from, to, this.str(s, 'label'), color, style, shape)))
       }
       case 'updateConnection': {
         const id = this.resolveId(this.req(s, 'id'))
@@ -340,6 +343,10 @@ export class ScenarioRun {
           const raw = st === null ? null : stringValue(st)
           patch.style = { value: raw == null ? null : connectionStyleFrom(raw) }
         }
+        const sh = jsonGet(s, 'shape')
+        if (sh !== undefined) patch.shape = { value: sh === null ? null : connectionShapeFrom(stringValue(sh)) }
+        const pts = jsonGet(s, 'points')
+        if (pts !== undefined) patch.points = { value: pts === null ? null : connectionPointsFromJson(pts) }
         return connectionToJson(write((w) => updateConnection(w, id, patch)))
       }
       case 'disconnect': {

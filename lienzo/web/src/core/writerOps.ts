@@ -9,7 +9,7 @@ import type { LayoutMode, LayoutNode } from './layout'
 import type { LinkMetadata } from './links'
 import { ParsedUrl, URLTools, YouTube } from './links'
 import type {
-  Board, BoardPermission, Connection, ConnectionStyle, Item, ItemColor, ItemContent, ItemKind,
+  Board, BoardPermission, Connection, ConnectionPoint, ConnectionShape, ConnectionStyle, Item, ItemColor, ItemContent, ItemKind,
 } from './models'
 import {
   boardToJson, copyItem, estimatedHeight, itemKindDefaultWidth, itemToJson, makeBoard, makeConnection, makeItem,
@@ -157,6 +157,9 @@ export interface ConnectionPatch {
   label?: Some<string | null> | null
   color?: Some<ItemColor | null> | null
   style?: Some<ConnectionStyle | null> | null
+  /** Changing the shape without `points` drops the bend points of the previous shape. */
+  shape?: Some<ConnectionShape | null> | null
+  points?: Some<ConnectionPoint[] | null> | null
 }
 
 // MARK: - Boards
@@ -303,10 +306,17 @@ export function reparentBoard(w: Writer, id: string, parentId: string | null, pl
 
 // MARK: - Connections
 
+/** Bend points belong to the shape they were drawn for. */
+function changeShape(c: Connection, shape: ConnectionShape | null): void {
+  if (shape === c.shape) return
+  c.shape = shape
+  c.points = null
+}
+
 /** Connects two cards of the same board (updates the existing from→to connection if there is one). */
 export function connect(
   w: Writer, fromId: string, toId: string, label: string | null = null, color: ItemColor | null = null,
-  style: ConnectionStyle | null = null,
+  style: ConnectionStyle | null = null, shape: ConnectionShape | null = null,
 ): Connection {
   const from = w.store.requireItem(fromId)
   const to = w.store.requireItem(toId)
@@ -321,10 +331,11 @@ export function connect(
     if (cleanLabel != null) n.label = cleanLabel
     if (color != null) n.color = color
     if (style != null) n.style = style
+    if (shape != null) changeShape(n, shape)
     return w.commitConnection(n, existing)
   }
   return w.commitConnection(
-    makeConnection({ boardId: from.boardId, fromId: from.id, toId: to.id, label: cleanLabel, color, style, updatedBy: w.actor }), null,
+    makeConnection({ boardId: from.boardId, fromId: from.id, toId: to.id, label: cleanLabel, color, style, shape, updatedBy: w.actor }), null,
   )
 }
 
@@ -335,6 +346,8 @@ export function updateConnection(w: Writer, id: string, patch: ConnectionPatch):
   if (patch.label != null) c.label = patch.label.value ? patch.label.value : null
   if (patch.color != null) c.color = patch.color.value
   if (patch.style != null) c.style = patch.style.value
+  if (patch.shape != null) changeShape(c, patch.shape.value)
+  if (patch.points != null) c.points = patch.points.value
   return w.commitConnection(c, before)
 }
 

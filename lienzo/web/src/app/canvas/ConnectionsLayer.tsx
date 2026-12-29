@@ -1,7 +1,7 @@
 // Arrows between cards, drawn on one <canvas> (twin of ConnectionsLayer.swift); labels are DOM chips above it.
 import { effect } from '@preact/signals'
 import { useEffect, useRef } from 'preact/hooks'
-import type { ItemColor } from '../../core'
+import type { ConnectionPoint, ItemColor } from '../../core'
 import { useApp } from '../context'
 import type { Point } from '../geometry'
 import { ConnectionGeometry, R, VP } from '../geometry'
@@ -16,18 +16,19 @@ export function connectionColor(el: Element, color: ItemColor | null, selected: 
   return color ? cssVar(el, `--accent-${color}`) : cssVar(el, '--connection')
 }
 
-function drawArrow(ctx: CanvasRenderingContext2D, start: Point, end: Point, lineWidth: number, head: number, dash: number[]) {
+/** Strokes `line` (already trimmed at the base of the head) and fills the head at `end`, along the last stretch. */
+function drawArrow(ctx: CanvasRenderingContext2D, line: readonly ConnectionPoint[], start: Point, end: Point, lineWidth: number, head: number, dash: number[]) {
   ctx.lineWidth = lineWidth
   ctx.setLineDash(dash)
   ctx.lineCap = dash.length === 2 && dash[0] <= 1 ? 'round' : 'butt'
-  const angle = Math.atan2(end.y - start.y, end.x - start.x)
-  // The line stops at the base of the head so a dashed stroke never pokes through the tip.
-  const base = { x: end.x - Math.cos(angle) * head * 0.8, y: end.y - Math.sin(angle) * head * 0.8 }
+  ctx.lineJoin = 'round'
   ctx.beginPath()
-  ctx.moveTo(start.x, start.y)
-  ctx.lineTo(base.x, base.y)
+  line.forEach((p, i) => (i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)))
   ctx.stroke()
   ctx.setLineDash([])
+  const last = line[line.length - 1]
+  const base = last.x === end.x && last.y === end.y ? start : last
+  const angle = Math.atan2(end.y - base.y, end.x - base.x)
   ctx.beginPath()
   ctx.moveTo(end.x, end.y)
   ctx.lineTo(end.x - Math.cos(angle - 0.45) * head, end.y - Math.sin(angle - 0.45) * head)
@@ -36,17 +37,21 @@ function drawArrow(ctx: CanvasRenderingContext2D, start: Point, end: Point, line
   ctx.fill()
 }
 
-export function connectionSegments(app: AppModel) {
+/** The straight arrow of a connection being dragged; the line stops at the base of the head. */
+function drawStraightArrow(ctx: CanvasRenderingContext2D, start: Point, end: Point, lineWidth: number, head: number, dash: number[]) {
+  const angle = Math.atan2(end.y - start.y, end.x - start.x)
+  const base = { x: end.x - Math.cos(angle) * head * 0.8, y: end.y - Math.sin(angle) * head * 0.8 }
+  drawArrow(ctx, [start, base], start, end, lineWidth, head, dash)
+}
+
+/** The connections of the open board with their arrows in screen coordinates. */
+export function connectionRoutes(app: AppModel) {
   const doc = app.doc.value
-  const v = app.viewport.value
   if (!doc) return []
   const out = []
-  for (const c of doc.snapshot.connections) {
-    const from = app.displayFrame(c.fromId)
-    const to = app.displayFrame(c.toId)
-    if (!from || !to) continue
-    const segment = ConnectionGeometry.segment(VP.rectToScreen(v, from), VP.rectToScreen(v, to))
-    if (segment) out.push({ connection: c, segment })
+  for (const connection of doc.snapshot.connections) {
+    const route = app.connectionRoute(connection)
+    if (route) out.push({ connection, route })
   }
   return out
 }
@@ -77,14 +82,15 @@ export function ConnectionsCanvas() {
       const head = Math.min(14, Math.max(6, 10 * scale))
       const selectedId = app.selectedConnectionId.peek()
       const bounds = { x: -40, y: -40, width: size.width + 80, height: size.height + 80 }
-      for (const { connection, segment } of connectionSegments(app)) {
-        if (!R.intersects(R.inset(R.fromPoints(segment.start, segment.end), -1, -1), bounds)) continue
+      for (const { connection, route } of connectionRoutes(app)) {
+        const box = route.bounds
+        if (!R.intersects(R.inset({ x: box.x, y: box.y, width: box.w, height: box.h }, -1, -1), bounds)) continue
         const selected = connection.id === selectedId
         const color = connectionColor(canvas, connection.color, selected)
         ctx.strokeStyle = color
         ctx.fillStyle = color
         const dash = connection.style === 'dashed' ? [8, 5] : connection.style === 'dotted' ? [1, 5] : []
-        drawArrow(ctx, segment.start, segment.end, selected ? lineWidth + 1 : lineWidth, head, dash)
+        drawArrow(ctx, route.trimmed(head * 0.8), route.start, route.end, selected ? lineWidth + 1 : lineWidth, head, dash)
       }
       const connect = app.connectDrag.peek()
       if (connect) {
@@ -100,7 +106,7 @@ export function ConnectionsCanvas() {
             const color = cssVar(canvas, '--selection')
             ctx.strokeStyle = color
             ctx.fillStyle = color
-            drawArrow(ctx, segment.start, segment.end, lineWidth + 0.5, head, target ? [] : [6, 4])
+            drawStraightArrow(ctx, segment.start, segment.end, lineWidth + 0.5, head, target ? [] : [6, 4])
           }
         }
       }
@@ -120,18 +126,18 @@ export function ConnectionsCanvas() {
   return <canvas ref={ref} class="connections-canvas" aria-hidden="true" />
 }
 
-/** Label chips and the label editor, at the middle of each arrow. */
+/** Label chips and the label editor, halfway along each arrow. */
 export function ConnectionLabels() {
   const app = useApp()
   const editing = app.labelEditing.value
   const selectedId = app.selectedConnectionId.value
   const size = app.canvasSize.value
   const chips = []
-  for (const { connection, segment } of connectionSegments(app)) {
+  for (const { connection, route } of connectionRoutes(app)) {
     const isEditing = editing?.connectionId === connection.id
     const label = connection.label
     if (!isEditing && !label) continue
-    const mid = { x: (segment.start.x + segment.end.x) / 2, y: (segment.start.y + segment.end.y) / 2 }
+    const mid = route.midpoint
     if (!isEditing && (mid.x < -100 || mid.y < -40 || mid.x > size.width + 100 || mid.y > size.height + 40)) continue
     const style = { left: `${mid.x}px`, top: `${mid.y}px` }
     chips.push(isEditing ? (

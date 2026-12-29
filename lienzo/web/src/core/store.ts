@@ -11,10 +11,10 @@ import type { JsonObject, JsonValue } from './json'
 import { parseJson } from './json'
 import { MarkdownText } from './markdownText'
 import type {
-  Asset, Batch, Board, BoardSnapshot, Change, Connection, EntityType, Item, ItemContent, ItemKind, Link,
+  Asset, Batch, Board, BoardSnapshot, Change, Connection, ConnectionPoint, EntityType, Item, ItemContent, ItemKind, Link,
 } from './models'
 import {
-  DeepLink, batchStatusFrom, boardPermissionFrom, boardToJson, changeOpFrom, connectionStyleFrom, contentFromJson,
+  DeepLink, batchStatusFrom, boardPermissionFrom, boardToJson, changeOpFrom, connectionPointsFromJson, connectionShapeFrom, connectionStyleFrom, contentFromJson,
   entityTypeFrom, intrinsicTitle, itemColorFrom, itemKindDefaultWidth, itemKindFrom, linkKindFrom,
 } from './models'
 import { Schema } from './schema'
@@ -130,7 +130,7 @@ export const BOARD_COLUMNS = 'id, title, parent_id, permission, created_at, upda
 export const ITEM_COLUMNS =
   'id, board_id, kind, x, y, w, h, z, color, parent_item_id, sort_index, content, created_at, updated_at, updated_by, version, deleted'
 export const CONNECTION_COLUMNS =
-  'id, board_id, from_id, to_id, label, color, style, created_at, updated_at, updated_by, version, deleted'
+  'id, board_id, from_id, to_id, label, color, style, shape, points, created_at, updated_at, updated_by, version, deleted'
 
 export function boardFromRow(r: SqlRow): Board {
   return {
@@ -159,11 +159,18 @@ export function itemFromRow(r: SqlRow): Item {
   }
 }
 
+/** Stored bend points; null when absent or unreadable. */
+function storedPoints(raw: string | null): ConnectionPoint[] | null {
+  if (raw == null) return null
+  try { return connectionPointsFromJson(parseJson(raw)) } catch { return null }
+}
+
 export function connectionFromRow(r: SqlRow): Connection {
   return {
     id: r.string('id') ?? '', boardId: r.string('board_id') ?? '', fromId: r.string('from_id') ?? '',
     toId: r.string('to_id') ?? '', label: r.string('label'), color: itemColorFrom(r.string('color')),
-    style: connectionStyleFrom(r.string('style')), createdAt: r.date('created_at'), updatedAt: r.date('updated_at'),
+    style: connectionStyleFrom(r.string('style')), shape: connectionShapeFrom(r.string('shape')),
+    points: storedPoints(r.string('points')), createdAt: r.date('created_at'), updatedAt: r.date('updated_at'),
     updatedBy: r.string('updated_by') ?? '', version: r.int('version') ?? 1, deleted: r.bool('deleted'),
   }
 }

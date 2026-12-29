@@ -2,6 +2,8 @@
 // (`fn` → one function of the core, see lienzo/conformance/README.md § Pure functions).
 import { basename } from 'node:path'
 import { AssetInspector } from '../../src/core/assets'
+import type { ConnectionBend } from '../../src/core/connectionRoute'
+import { CONNECTION_GAP, ConnectionRoute, connectionPresetFrom, connectionPresetShape } from '../../src/core/connectionRoute'
 import type { Candidate, LienzoErrorCode } from '../../src/core/errors'
 import { LienzoError, LienzoErrorCodes } from '../../src/core/errors'
 import { remapDeepLinks } from '../../src/core/exchange'
@@ -10,16 +12,16 @@ import { Geometry, Rect as Rects, placementDirectionFrom } from '../../src/core/
 import { HtmlCharset, HtmlMetadata, HtmlText } from '../../src/core/htmlMetadata'
 import { Actor, IdGenerator, LienzoVersion } from '../../src/core/identifiers'
 import type { JsonObject, JsonValue } from '../../src/core/json'
-import { arrayValue, doubleValue, jsonGet, jsonObject, objectValue, requireStr, str as optStr, stringValue } from '../../src/core/json'
+import { arrayValue, doubleValue, jsonGet, requireTypedDbl, jsonObject, objectValue, requireStr, str as optStr, stringValue } from '../../src/core/json'
 import type { LayoutNode } from '../../src/core/layout'
 import { LayoutEngine } from '../../src/core/layout'
 import { ArXiv, LinkMetadata, URLTools, YouTube } from '../../src/core/links'
 import type { OutlineNode } from '../../src/core/markdownImport'
 import { MarkdownOutline, outlineNoteText } from '../../src/core/markdownImport'
 import { MarkdownText } from '../../src/core/markdownText'
-import type { Item, ItemKind } from '../../src/core/models'
+import type { ConnectionPoint, Item, ItemKind } from '../../src/core/models'
 import {
-  DeepLink, ItemColors, ItemKinds, boardPermissionFrom, boardPermissionStrictness, contentFromJson, estimatedHeight, intrinsicTitle,
+  DeepLink, ItemColors, ItemKinds, boardPermissionFrom, boardPermissionStrictness, connectionPointsFromJson, connectionShapeFrom, contentFromJson, estimatedHeight, intrinsicTitle,
   itemColorFrom, itemColorParse, itemKindDefaultWidth, itemKindFrom, makeItem,
 } from '../../src/core/models'
 import { NetworkAddress } from '../../src/core/networkAddress'
@@ -182,6 +184,25 @@ export const PureFunctions = {
       case 'geometry.validateSize':
         Geometry.validateSize(doubleValue(v) ?? NaN, 'width')
         return { ok: true }
+      case 'connection.route': {
+        const r = PureFunctions.connectionRoute(v)
+        return r ? PureFunctions.routeJson(r) : null
+      }
+      case 'connection.preset': {
+        const preset = connectionPresetFrom(strAt(v, 'preset'))
+        if (!preset) throw LienzoError.invalid('bad preset')
+        const points = ConnectionRoute.presetPoints(preset, PureFunctions.rect(get(v, 'from')!), PureFunctions.rect(get(v, 'to')!))
+        return PureFunctions.bendJson({ shape: connectionPresetShape[preset], points })
+      }
+      case 'connection.drag': {
+        const handle = get(v, 'handle')!
+        const at = get(v, 'at')!
+        return PureFunctions.bendJson(PureFunctions.connectionRoute(v)!.dragging(
+          strAt(handle, 'kind') === 'vertex' ? 'vertex' : 'stretch', toInt(dblAt(handle, 'index')!),
+          requireTypedDbl(at, 'x'), requireTypedDbl(at, 'y'), dblAt(v, 'snap') ?? 0))
+      }
+      case 'connection.removeVertex':
+        return PureFunctions.bendJson(PureFunctions.connectionRoute(v)!.removingVertex(toInt(dblAt(v, 'index')!)))
       case 'rect.ops': {
         const rs = (arrayValue(v) ?? []).map(PureFunctions.rect)
         const box = Rects.boundingBox(rs)
@@ -309,6 +330,31 @@ export const PureFunctions = {
 
   rect(v: JsonValue): Rect {
     return { x: dblAt(v, 'x') ?? 0.0, y: dblAt(v, 'y') ?? 0.0, w: dblAt(v, 'w') ?? 0.0, h: dblAt(v, 'h') ?? 0.0 }
+  },
+
+  connectionRoute(v: JsonValue): ConnectionRoute | null {
+    const shape = connectionShapeFrom(strAt(v, 'shape'))
+    if (!shape) throw LienzoError.invalid('bad shape')
+    const points = get(v, 'points')
+    return ConnectionRoute.between(
+      PureFunctions.rect(get(v, 'from')!), PureFunctions.rect(get(v, 'to')!), shape,
+      points === undefined ? null : connectionPointsFromJson(points), dblAt(v, 'gap') ?? CONNECTION_GAP, dblAt(v, 'scale') ?? 1)
+  },
+
+  /** The route's bends, ends and measures, plus samples of the line (every 8th point) and its handles. */
+  routeJson(r: ConnectionRoute): JsonObject {
+    const point = (p: ConnectionPoint): JsonObject => ({ x: p.x, y: p.y })
+    const trimmed = r.trimmed(8)
+    return {
+      vertices: r.vertices.map(point), start: point(r.start), end: point(r.end), midpoint: point(r.midpoint), length: r.length,
+      bounds: PureFunctions.rectJson(r.bounds), count: r.line.length, samples: r.line.filter((_, i) => i % 8 === 0).map(point),
+      trimmedEnd: point(trimmed[trimmed.length - 1]), distanceToOrigin: r.distance(0, 0),
+      handles: r.handles(40, true).map((h) => ({ kind: h.kind, index: h.index, position: point(h.position) })),
+    }
+  },
+
+  bendJson(b: ConnectionBend): JsonObject {
+    return b.points ? { shape: b.shape, points: b.points.map((p) => ({ x: p.x, y: p.y })) } : { shape: b.shape }
   },
 
   rectJson(r: Rect): JsonObject {

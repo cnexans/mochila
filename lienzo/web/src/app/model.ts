@@ -6,7 +6,7 @@ import type {
   Board, BoardListEntry, Connection, Item, ItemColor, LienzoStore, Writer, WriteResult,
 } from '../core'
 import {
-  CanvasLayout, CardMetrics, COLUMN_INSET, ConnectionGeometry, MIN_COLUMN_HEIGHT, PLACEMENT_PADDING, R, VP, freeOrigin,
+  CanvasLayout, CardMetrics, COLUMN_INSET, MIN_COLUMN_HEIGHT, PLACEMENT_PADDING, R, VP, freeOrigin,
 } from './geometry'
 import type { Point, Rect, Size, Viewport } from './geometry'
 import { toggleTask } from './markdown'
@@ -860,19 +860,28 @@ export class AppModel {
     if (this.hoveredCardId.value !== id) this.hoveredCardId.value = id
   }
 
+  /** The arrow of a connection in screen coordinates; null when a card is missing or both overlap. */
+  connectionRoute(c: core.Connection): core.ConnectionRoute | null {
+    const from = this.displayFrame(c.fromId)
+    const to = this.displayFrame(c.toId)
+    if (!from || !to) return null
+    const v = this.viewport.value
+    const screen = (r: Rect): core.Rect => {
+      const q = VP.rectToScreen(v, r)
+      return { x: q.x, y: q.y, w: q.width, h: q.height }
+    }
+    return core.ConnectionRoute.between(screen(from), screen(to), c.shape ?? 'straight', c.points, core.CONNECTION_GAP, v.scale)
+  }
+
   /** Connection whose arrow passes within `tolerance` screen points of `point` (canvas points). */
   connectionNear(point: Point, tolerance = 6): string | null {
     const doc = this.doc.value
     if (!doc) return null
-    const v = this.viewport.value
     let best: { id: string; distance: number } | null = null
     for (const c of doc.snapshot.connections) {
-      const from = this.displayFrame(c.fromId)
-      const to = this.displayFrame(c.toId)
-      if (!from || !to) continue
-      const segment = ConnectionGeometry.segment(VP.rectToScreen(v, from), VP.rectToScreen(v, to))
-      if (!segment) continue
-      const d = ConnectionGeometry.distance(point, segment.start, segment.end)
+      const route = this.connectionRoute(c)
+      if (!route) continue
+      const d = route.distance(point.x, point.y)
       if (d <= tolerance && d < (best?.distance ?? Infinity)) best = { id: c.id, distance: d }
     }
     return best?.id ?? null

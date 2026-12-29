@@ -157,6 +157,9 @@ CREATE TABLE IF NOT EXISTS trash_members (
     entity_id TEXT NOT NULL,
     PRIMARY KEY (trash_id, entity, entity_id)
 );`,
+    // v3: how a connection bends (`ConnectionShape`) and its bend points (JSON `[{"x","y"}]`, `Connection.points`).
+    `ALTER TABLE connections ADD COLUMN shape TEXT;
+ALTER TABLE connections ADD COLUMN points TEXT;`,
   ] as readonly string[],
 
   /** Single statements of a migration script (the DDL has no `;` inside a statement). */
