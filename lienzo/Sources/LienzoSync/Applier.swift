@@ -246,6 +246,7 @@ public struct LienzoSyncApplier {
             c.url = s("url"); c.title = s("title"); c.summary = s("summary"); c.imageURL = s("imageURL")
             c.siteName = s("siteName"); c.assetId = s("assetId"); c.videoId = s("videoId")
             c.imageAssetId = s("imageAssetId"); c.iconAssetId = s("iconAssetId"); c.contentType = s("contentType"); c.channel = s("channel")
+            c.look = s("look"); c.icon = s("icon")
             if case .bool(let e)? = r.content["titleEdited"] { c.titleEdited = e }
             if let lb = s("linkedBoardId") {
                 c.linkedBoardId = try boardTarget(lb)

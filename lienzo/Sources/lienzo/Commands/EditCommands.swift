@@ -12,6 +12,8 @@ struct EditCommand: ParsableCommand {
     @Option(help: "New title (link/video/image/column; on a board card renames the board).") var title: String?
     @Option(help: "New URL (link/video).") var url: String?
     @Option(help: "New summary (link).") var summary: String?
+    @Option(help: "Turn a note into an element: sticky, text, a shape or a system piece (list in 'add note --help'); 'note' for the plain card.")
+    var element: String?
     @Option(help: "Color: white, yellow, green, blue, red, purple, or default to clear.") var color: String?
     @Option(help: "Width in px.") var w: Double?
     @Option(help: ArgumentHelp("Height in px, or 'auto'.", valueName: "n|auto")) var h: String?
@@ -33,6 +35,7 @@ struct EditCommand: ParsableCommand {
         patch.title = title
         patch.url = url
         patch.summary = summary
+        patch.element = try element.map(ElementPreset.required)
         patch.color = try Parse.color(color)
         patch.w = try Parse.positive(w, flag: "--w")
         patch.h = try Parse.height(h)

@@ -1,0 +1,2626 @@
+{
+  "steps" : [
+    {
+      "do" : "apply",
+      "out" : {
+        "batch" : "@map",
+        "changes" : 8,
+        "created" : [
+          {
+            "entity" : "item",
+            "id" : "@q",
+            "kind" : "note",
+            "op" : 0,
+            "ref" : "q"
+          },
+          {
+            "entity" : "item",
+            "id" : "@w",
+            "kind" : "note",
+            "op" : 1,
+            "ref" : "w"
+          },
+          {
+            "entity" : "item",
+            "id" : "@d",
+            "kind" : "note",
+            "op" : 2,
+            "ref" : "d"
+          },
+          {
+            "entity" : "item",
+            "id" : "@s",
+            "kind" : "note",
+            "op" : 3,
+            "ref" : "s"
+          },
+          {
+            "entity" : "item",
+            "id" : "@t",
+            "kind" : "note",
+            "op" : 4,
+            "ref" : "t"
+          },
+          {
+            "entity" : "item",
+            "id" : "@n",
+            "kind" : "note",
+            "op" : 5,
+            "ref" : "n"
+          },
+          {
+            "entity" : "connection",
+            "id" : "@C1",
+            "op" : 6
+          },
+          {
+            "entity" : "connection",
+            "id" : "@C2",
+            "op" : 7
+          }
+        ],
+        "refs" : {
+          "d" : "@d",
+          "n" : "@n",
+          "q" : "@q",
+          "s" : "@s",
+          "t" : "@t",
+          "w" : "@w"
+        },
+        "status" : "applied"
+      },
+      "step" : 0
+    },
+    {
+      "do" : "snapshot",
+      "out" : {
+        "assets" : [
+
+        ],
+        "batches" : [
+          {
+            "actor" : "user",
+            "id" : "@seed",
+            "intent" : "seed",
+            "status" : "applied"
+          },
+          {
+            "actor" : "user",
+            "id" : "@map",
+            "status" : "applied"
+          }
+        ],
+        "boards" : [
+          {
+            "deleted" : false,
+            "id" : "bbmain2222",
+            "permission" : "free",
+            "title" : "Sistema",
+            "updatedBy" : "user",
+            "version" : 1
+          }
+        ],
+        "boardsFts" : [
+          {
+            "boardId" : "bbmain2222",
+            "title" : "Sistema"
+          }
+        ],
+        "changes" : [
+          {
+            "actor" : "user",
+            "after" : {
+              "deleted" : false,
+              "id" : "bbmain2222",
+              "permission" : "free",
+              "title" : "Sistema",
+              "updatedBy" : "user",
+              "version" : 1
+            },
+            "batchId" : "@seed",
+            "boardId" : "bbmain2222",
+            "entity" : "board",
+            "entityId" : "bbmain2222",
+            "op" : "create",
+            "seq" : 1
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "bbmain2222",
+              "content" : {
+                "look" : "queue",
+                "text" : "Pedidos"
+              },
+              "deleted" : false,
+              "id" : "@q",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 200,
+              "x" : 0,
+              "y" : 0,
+              "z" : 1
+            },
+            "batchId" : "@map",
+            "boardId" : "bbmain2222",
+            "entity" : "item",
+            "entityId" : "@q",
+            "op" : "create",
+            "seq" : 2
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "bbmain2222",
+              "content" : {
+                "icon" : "cog",
+                "look" : "rectangle",
+                "text" : "Cobros"
+              },
+              "deleted" : false,
+              "id" : "@w",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 160,
+              "x" : 260,
+              "y" : 0,
+              "z" : 2
+            },
+            "batchId" : "@map",
+            "boardId" : "bbmain2222",
+            "entity" : "item",
+            "entityId" : "@w",
+            "op" : "create",
+            "seq" : 3
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "bbmain2222",
+              "color" : "blue",
+              "content" : {
+                "icon" : "database",
+                "look" : "cylinder",
+                "text" : "Postgres"
+              },
+              "deleted" : false,
+              "id" : "@d",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 140,
+              "x" : 480,
+              "y" : 0,
+              "z" : 3
+            },
+            "batchId" : "@map",
+            "boardId" : "bbmain2222",
+            "entity" : "item",
+            "entityId" : "@d",
+            "op" : "create",
+            "seq" : 4
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "bbmain2222",
+              "color" : "yellow",
+              "content" : {
+                "look" : "sticky",
+                "text" : "Falta reintentar"
+              },
+              "deleted" : false,
+              "id" : "@s",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 240,
+              "x" : 840,
+              "y" : 0,
+              "z" : 4
+            },
+            "batchId" : "@map",
+            "boardId" : "bbmain2222",
+            "entity" : "item",
+            "entityId" : "@s",
+            "op" : "create",
+            "seq" : 5
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "bbmain2222",
+              "content" : {
+                "look" : "text",
+                "text" : "# Pagos"
+              },
+              "deleted" : false,
+              "id" : "@t",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 260,
+              "x" : 0,
+              "y" : 152,
+              "z" : 5
+            },
+            "batchId" : "@map",
+            "boardId" : "bbmain2222",
+            "entity" : "item",
+            "entityId" : "@t",
+            "op" : "create",
+            "seq" : 6
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "bbmain2222",
+              "content" : {
+                "text" : "Nota normal"
+              },
+              "deleted" : false,
+              "id" : "@n",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 220,
+              "x" : 520,
+              "y" : 166,
+              "z" : 6
+            },
+            "batchId" : "@map",
+            "boardId" : "bbmain2222",
+            "entity" : "item",
+            "entityId" : "@n",
+            "op" : "create",
+            "seq" : 7
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "bbmain2222",
+              "deleted" : false,
+              "fromId" : "@q",
+              "id" : "@C1",
+              "toId" : "@w",
+              "updatedBy" : "user",
+              "version" : 1
+            },
+            "batchId" : "@map",
+            "boardId" : "bbmain2222",
+            "entity" : "connection",
+            "entityId" : "@C1",
+            "op" : "create",
+            "seq" : 8
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "bbmain2222",
+              "deleted" : false,
+              "fromId" : "@w",
+              "id" : "@C2",
+              "toId" : "@d",
+              "updatedBy" : "user",
+              "version" : 1
+            },
+            "batchId" : "@map",
+            "boardId" : "bbmain2222",
+            "entity" : "connection",
+            "entityId" : "@C2",
+            "op" : "create",
+            "seq" : 9
+          }
+        ],
+        "connections" : [
+          {
+            "boardId" : "bbmain2222",
+            "deleted" : false,
+            "fromId" : "@q",
+            "id" : "@C1",
+            "toId" : "@w",
+            "updatedBy" : "user",
+            "version" : 1
+          },
+          {
+            "boardId" : "bbmain2222",
+            "deleted" : false,
+            "fromId" : "@w",
+            "id" : "@C2",
+            "toId" : "@d",
+            "updatedBy" : "user",
+            "version" : 1
+          }
+        ],
+        "items" : [
+          {
+            "boardId" : "bbmain2222",
+            "content" : {
+              "look" : "queue",
+              "text" : "Pedidos"
+            },
+            "deleted" : false,
+            "id" : "@q",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 200,
+            "x" : 0,
+            "y" : 0,
+            "z" : 1
+          },
+          {
+            "boardId" : "bbmain2222",
+            "content" : {
+              "icon" : "cog",
+              "look" : "rectangle",
+              "text" : "Cobros"
+            },
+            "deleted" : false,
+            "id" : "@w",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 160,
+            "x" : 260,
+            "y" : 0,
+            "z" : 2
+          },
+          {
+            "boardId" : "bbmain2222",
+            "color" : "blue",
+            "content" : {
+              "icon" : "database",
+              "look" : "cylinder",
+              "text" : "Postgres"
+            },
+            "deleted" : false,
+            "id" : "@d",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 140,
+            "x" : 480,
+            "y" : 0,
+            "z" : 3
+          },
+          {
+            "boardId" : "bbmain2222",
+            "color" : "yellow",
+            "content" : {
+              "look" : "sticky",
+              "text" : "Falta reintentar"
+            },
+            "deleted" : false,
+            "id" : "@s",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 240,
+            "x" : 840,
+            "y" : 0,
+            "z" : 4
+          },
+          {
+            "boardId" : "bbmain2222",
+            "content" : {
+              "look" : "text",
+              "text" : "# Pagos"
+            },
+            "deleted" : false,
+            "id" : "@t",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 260,
+            "x" : 0,
+            "y" : 152,
+            "z" : 5
+          },
+          {
+            "boardId" : "bbmain2222",
+            "content" : {
+              "text" : "Nota normal"
+            },
+            "deleted" : false,
+            "id" : "@n",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 220,
+            "x" : 520,
+            "y" : 166,
+            "z" : 6
+          }
+        ],
+        "itemsFts" : [
+          {
+            "boardId" : "bbmain2222",
+            "body" : "Postgres",
+            "itemId" : "@d",
+            "kind" : "note",
+            "title" : "Postgres"
+          },
+          {
+            "boardId" : "bbmain2222",
+            "body" : "Nota normal",
+            "itemId" : "@n",
+            "kind" : "note",
+            "title" : "Nota normal"
+          },
+          {
+            "boardId" : "bbmain2222",
+            "body" : "Pedidos",
+            "itemId" : "@q",
+            "kind" : "note",
+            "title" : "Pedidos"
+          },
+          {
+            "boardId" : "bbmain2222",
+            "body" : "Falta reintentar",
+            "itemId" : "@s",
+            "kind" : "note",
+            "title" : "Falta reintentar"
+          },
+          {
+            "boardId" : "bbmain2222",
+            "body" : "# Pagos",
+            "itemId" : "@t",
+            "kind" : "note",
+            "title" : "Pagos"
+          },
+          {
+            "boardId" : "bbmain2222",
+            "body" : "Cobros",
+            "itemId" : "@w",
+            "kind" : "note",
+            "title" : "Cobros"
+          }
+        ],
+        "links" : [
+          {
+            "kind" : "connection",
+            "sourceBoardId" : "bbmain2222",
+            "sourceItemId" : "@q",
+            "targetBoardId" : "bbmain2222",
+            "targetItemId" : "@w"
+          },
+          {
+            "kind" : "connection",
+            "sourceBoardId" : "bbmain2222",
+            "sourceItemId" : "@w",
+            "targetBoardId" : "bbmain2222",
+            "targetItemId" : "@d"
+          }
+        ]
+      },
+      "step" : 1
+    },
+    {
+      "do" : "apply",
+      "out" : {
+        "batch" : "@turn",
+        "changes" : 5,
+        "created" : [
+
+        ],
+        "refs" : {
+
+        },
+        "status" : "applied"
+      },
+      "step" : 2
+    },
+    {
+      "do" : "boardSnapshot",
+      "out" : {
+        "board" : {
+          "deleted" : false,
+          "id" : "bbmain2222",
+          "permission" : "free",
+          "title" : "Sistema",
+          "updatedBy" : "user",
+          "version" : 1
+        },
+        "connections" : [
+          {
+            "boardId" : "bbmain2222",
+            "deleted" : false,
+            "fromId" : "@q",
+            "id" : "@C1",
+            "toId" : "@w",
+            "updatedBy" : "user",
+            "version" : 1
+          },
+          {
+            "boardId" : "bbmain2222",
+            "deleted" : false,
+            "fromId" : "@w",
+            "id" : "@C2",
+            "toId" : "@d",
+            "updatedBy" : "user",
+            "version" : 1
+          }
+        ],
+        "items" : [
+          {
+            "boardId" : "bbmain2222",
+            "content" : {
+              "look" : "queue",
+              "text" : "Pedidos nuevos"
+            },
+            "deleted" : false,
+            "id" : "@q",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 2,
+            "w" : 200,
+            "x" : 0,
+            "y" : 0,
+            "z" : 1
+          },
+          {
+            "boardId" : "bbmain2222",
+            "content" : {
+              "icon" : "square-function",
+              "look" : "rectangle",
+              "text" : "Cobros"
+            },
+            "deleted" : false,
+            "id" : "@w",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 2,
+            "w" : 160,
+            "x" : 260,
+            "y" : 0,
+            "z" : 2
+          },
+          {
+            "boardId" : "bbmain2222",
+            "color" : "blue",
+            "content" : {
+              "text" : "Postgres"
+            },
+            "deleted" : false,
+            "id" : "@d",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 2,
+            "w" : 220,
+            "x" : 480,
+            "y" : 0,
+            "z" : 3
+          },
+          {
+            "boardId" : "bbmain2222",
+            "color" : "yellow",
+            "content" : {
+              "look" : "diamond",
+              "text" : "Falta reintentar"
+            },
+            "deleted" : false,
+            "id" : "@s",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 2,
+            "w" : 180,
+            "x" : 840,
+            "y" : 0,
+            "z" : 4
+          },
+          {
+            "boardId" : "bbmain2222",
+            "content" : {
+              "look" : "text",
+              "text" : "# Pagos"
+            },
+            "deleted" : false,
+            "id" : "@t",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 260,
+            "x" : 0,
+            "y" : 152,
+            "z" : 5
+          },
+          {
+            "boardId" : "bbmain2222",
+            "content" : {
+              "look" : "sticky",
+              "text" : "Nota normal"
+            },
+            "deleted" : false,
+            "h" : 150,
+            "id" : "@n",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 2,
+            "w" : 300,
+            "x" : 520,
+            "y" : 166,
+            "z" : 6
+          }
+        ],
+        "path" : "/Sistema"
+      },
+      "step" : 3
+    },
+    {
+      "do" : "undo",
+      "out" : {
+        "cascaded" : [
+
+        ],
+        "conflicts" : [
+
+        ],
+        "restored" : [
+          {
+            "entity" : "item",
+            "id" : "@q"
+          },
+          {
+            "entity" : "item",
+            "id" : "@n"
+          },
+          {
+            "entity" : "item",
+            "id" : "@d"
+          },
+          {
+            "entity" : "item",
+            "id" : "@w"
+          },
+          {
+            "entity" : "item",
+            "id" : "@s"
+          }
+        ],
+        "status" : "undone",
+        "undoBatchId" : "@W1",
+        "undoneBatchId" : "@turn"
+      },
+      "step" : 4
+    },
+    {
+      "do" : "boardSnapshot",
+      "out" : {
+        "board" : {
+          "deleted" : false,
+          "id" : "bbmain2222",
+          "permission" : "free",
+          "title" : "Sistema",
+          "updatedBy" : "user",
+          "version" : 1
+        },
+        "connections" : [
+          {
+            "boardId" : "bbmain2222",
+            "deleted" : false,
+            "fromId" : "@q",
+            "id" : "@C1",
+            "toId" : "@w",
+            "updatedBy" : "user",
+            "version" : 1
+          },
+          {
+            "boardId" : "bbmain2222",
+            "deleted" : false,
+            "fromId" : "@w",
+            "id" : "@C2",
+            "toId" : "@d",
+            "updatedBy" : "user",
+            "version" : 1
+          }
+        ],
+        "items" : [
+          {
+            "boardId" : "bbmain2222",
+            "content" : {
+              "look" : "queue",
+              "text" : "Pedidos"
+            },
+            "deleted" : false,
+            "id" : "@q",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 3,
+            "w" : 200,
+            "x" : 0,
+            "y" : 0,
+            "z" : 1
+          },
+          {
+            "boardId" : "bbmain2222",
+            "content" : {
+              "icon" : "cog",
+              "look" : "rectangle",
+              "text" : "Cobros"
+            },
+            "deleted" : false,
+            "id" : "@w",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 3,
+            "w" : 160,
+            "x" : 260,
+            "y" : 0,
+            "z" : 2
+          },
+          {
+            "boardId" : "bbmain2222",
+            "color" : "blue",
+            "content" : {
+              "icon" : "database",
+              "look" : "cylinder",
+              "text" : "Postgres"
+            },
+            "deleted" : false,
+            "id" : "@d",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 3,
+            "w" : 140,
+            "x" : 480,
+            "y" : 0,
+            "z" : 3
+          },
+          {
+            "boardId" : "bbmain2222",
+            "color" : "yellow",
+            "content" : {
+              "look" : "sticky",
+              "text" : "Falta reintentar"
+            },
+            "deleted" : false,
+            "id" : "@s",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 3,
+            "w" : 240,
+            "x" : 840,
+            "y" : 0,
+            "z" : 4
+          },
+          {
+            "boardId" : "bbmain2222",
+            "content" : {
+              "look" : "text",
+              "text" : "# Pagos"
+            },
+            "deleted" : false,
+            "id" : "@t",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 260,
+            "x" : 0,
+            "y" : 152,
+            "z" : 5
+          },
+          {
+            "boardId" : "bbmain2222",
+            "content" : {
+              "text" : "Nota normal"
+            },
+            "deleted" : false,
+            "id" : "@n",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 3,
+            "w" : 220,
+            "x" : 520,
+            "y" : 166,
+            "z" : 6
+          }
+        ],
+        "path" : "/Sistema"
+      },
+      "step" : 5
+    },
+    {
+      "do" : "apply",
+      "out" : {
+        "error" : {
+          "code" : "invalid",
+          "hint" : "note, sticky, text, rectangle, pill, ellipse, diamond, parallelogram, hexagon, cylinder, cloud, queue, topic, database, cache, storage, warehouse, server, service, function, worker, container, scheduler, gateway, load-balancer, webhook, firewall, auth, search, model, monitoring, email, notification, payment, document, browser, mobile, user, cdn, external",
+          "message" : "op #0 (add): unknown element 'spaceship'"
+        }
+      },
+      "step" : 6
+    },
+    {
+      "do" : "apply",
+      "out" : {
+        "error" : {
+          "code" : "invalid",
+          "message" : "op #0 (add): \"element\" only applies to notes (kind is column)"
+        }
+      },
+      "step" : 7
+    },
+    {
+      "do" : "apply",
+      "out" : {
+        "batch" : "@W2",
+        "changes" : 2,
+        "created" : [
+          {
+            "entity" : "item",
+            "id" : "@c",
+            "kind" : "column",
+            "op" : 0,
+            "ref" : "c"
+          },
+          {
+            "entity" : "item",
+            "id" : "@I1",
+            "kind" : "note",
+            "op" : 1
+          }
+        ],
+        "refs" : {
+          "c" : "@c"
+        },
+        "status" : "applied"
+      },
+      "step" : 8
+    },
+    {
+      "do" : "apply",
+      "out" : {
+        "error" : {
+          "code" : "invalid",
+          "message" : "op #0 (edit): only notes can become an element (card is a column)"
+        }
+      },
+      "step" : 9
+    },
+    {
+      "do" : "markdown",
+      "out" : "# Sistema\n\n`bbmain2222` · /Sistema · permission: free · 8 cards · 2 connections\n\n## Column: Col `@c`\n\n- [note] **dentro** `@I1`\n\n## Cards\n\n- [note] **Pedidos** `@q`\n  → Cobros `@w`\n- [note] **Cobros** `@w`\n  → Postgres `@d`\n- [note] **Postgres** `@d` (blue)\n- [note] **Falta reintentar** `@s` (yellow)\n- [note] **Pagos** `@t`\n- [note] **Nota normal** `@n`\n\n## Connections\n\n- Pedidos `@q` → Cobros `@w` `@C1`\n- Cobros `@w` → Postgres `@d` `@C2`\n\n",
+      "step" : 10
+    },
+    {
+      "do" : "exportArchive",
+      "out" : {
+        "assets" : [
+
+        ],
+        "boards" : [
+          {
+            "deleted" : false,
+            "id" : "bbmain2222",
+            "permission" : "free",
+            "title" : "Sistema",
+            "updatedBy" : "user",
+            "version" : 1
+          }
+        ],
+        "connections" : [
+          {
+            "boardId" : "bbmain2222",
+            "deleted" : false,
+            "fromId" : "@q",
+            "id" : "@C1",
+            "toId" : "@w",
+            "updatedBy" : "user",
+            "version" : 1
+          },
+          {
+            "boardId" : "bbmain2222",
+            "deleted" : false,
+            "fromId" : "@w",
+            "id" : "@C2",
+            "toId" : "@d",
+            "updatedBy" : "user",
+            "version" : 1
+          }
+        ],
+        "format" : "lienzo",
+        "items" : [
+          {
+            "boardId" : "bbmain2222",
+            "content" : {
+              "look" : "queue",
+              "text" : "Pedidos"
+            },
+            "deleted" : false,
+            "id" : "@q",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 3,
+            "w" : 200,
+            "x" : 0,
+            "y" : 0,
+            "z" : 1
+          },
+          {
+            "boardId" : "bbmain2222",
+            "content" : {
+              "icon" : "cog",
+              "look" : "rectangle",
+              "text" : "Cobros"
+            },
+            "deleted" : false,
+            "id" : "@w",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 3,
+            "w" : 160,
+            "x" : 260,
+            "y" : 0,
+            "z" : 2
+          },
+          {
+            "boardId" : "bbmain2222",
+            "color" : "blue",
+            "content" : {
+              "icon" : "database",
+              "look" : "cylinder",
+              "text" : "Postgres"
+            },
+            "deleted" : false,
+            "id" : "@d",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 3,
+            "w" : 140,
+            "x" : 480,
+            "y" : 0,
+            "z" : 3
+          },
+          {
+            "boardId" : "bbmain2222",
+            "color" : "yellow",
+            "content" : {
+              "look" : "sticky",
+              "text" : "Falta reintentar"
+            },
+            "deleted" : false,
+            "id" : "@s",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 3,
+            "w" : 240,
+            "x" : 840,
+            "y" : 0,
+            "z" : 4
+          },
+          {
+            "boardId" : "bbmain2222",
+            "content" : {
+              "look" : "text",
+              "text" : "# Pagos"
+            },
+            "deleted" : false,
+            "id" : "@t",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 260,
+            "x" : 0,
+            "y" : 152,
+            "z" : 5
+          },
+          {
+            "boardId" : "bbmain2222",
+            "content" : {
+              "text" : "Nota normal"
+            },
+            "deleted" : false,
+            "id" : "@n",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 3,
+            "w" : 220,
+            "x" : 520,
+            "y" : 166,
+            "z" : 6
+          },
+          {
+            "boardId" : "bbmain2222",
+            "content" : {
+              "title" : "Col"
+            },
+            "deleted" : false,
+            "id" : "@c",
+            "kind" : "column",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 260,
+            "x" : 0,
+            "y" : 320,
+            "z" : 7
+          },
+          {
+            "boardId" : "bbmain2222",
+            "content" : {
+              "look" : "cylinder",
+              "text" : "dentro"
+            },
+            "deleted" : false,
+            "id" : "@I1",
+            "kind" : "note",
+            "parentItemId" : "@c",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 140,
+            "x" : 12,
+            "y" : 364,
+            "z" : 8
+          }
+        ],
+        "root" : "bbmain2222",
+        "version" : 1
+      },
+      "step" : 11
+    },
+    {
+      "do" : "importArchive",
+      "out" : {
+        "assetCount" : 0,
+        "boardCount" : 1,
+        "connectionCount" : 2,
+        "idMap" : {
+          "@C1" : "@C3",
+          "@C2" : "@C4",
+          "@I1" : "@I9",
+          "@c" : "@I2",
+          "@d" : "@I5",
+          "@n" : "@I8",
+          "@q" : "@I3",
+          "@s" : "@I6",
+          "@t" : "@I7",
+          "@w" : "@I4",
+          "bbmain2222" : "@B1"
+        },
+        "itemCount" : 8,
+        "rootBoardId" : "@B1"
+      },
+      "step" : 12
+    },
+    {
+      "do" : "snapshot",
+      "out" : {
+        "assets" : [
+
+        ],
+        "batches" : [
+          {
+            "actor" : "user",
+            "id" : "@seed",
+            "intent" : "seed",
+            "status" : "applied"
+          },
+          {
+            "actor" : "user",
+            "id" : "@map",
+            "status" : "applied"
+          },
+          {
+            "actor" : "user",
+            "id" : "@turn",
+            "status" : "undone"
+          },
+          {
+            "actor" : "user",
+            "id" : "@W1",
+            "intent" : "undo @turn",
+            "status" : "applied",
+            "undoOf" : "@turn"
+          },
+          {
+            "actor" : "user",
+            "id" : "@W2",
+            "status" : "applied"
+          },
+          {
+            "actor" : "user",
+            "id" : "@W3",
+            "status" : "applied"
+          }
+        ],
+        "boards" : [
+          {
+            "deleted" : false,
+            "id" : "bbmain2222",
+            "permission" : "free",
+            "title" : "Sistema",
+            "updatedBy" : "user",
+            "version" : 1
+          },
+          {
+            "deleted" : false,
+            "id" : "@B1",
+            "permission" : "free",
+            "title" : "Sistema",
+            "updatedBy" : "user",
+            "version" : 1
+          }
+        ],
+        "boardsFts" : [
+          {
+            "boardId" : "@B1",
+            "title" : "Sistema"
+          },
+          {
+            "boardId" : "bbmain2222",
+            "title" : "Sistema"
+          }
+        ],
+        "changes" : [
+          {
+            "actor" : "user",
+            "after" : {
+              "deleted" : false,
+              "id" : "bbmain2222",
+              "permission" : "free",
+              "title" : "Sistema",
+              "updatedBy" : "user",
+              "version" : 1
+            },
+            "batchId" : "@seed",
+            "boardId" : "bbmain2222",
+            "entity" : "board",
+            "entityId" : "bbmain2222",
+            "op" : "create",
+            "seq" : 1
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "bbmain2222",
+              "content" : {
+                "look" : "queue",
+                "text" : "Pedidos"
+              },
+              "deleted" : false,
+              "id" : "@q",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 200,
+              "x" : 0,
+              "y" : 0,
+              "z" : 1
+            },
+            "batchId" : "@map",
+            "boardId" : "bbmain2222",
+            "entity" : "item",
+            "entityId" : "@q",
+            "op" : "create",
+            "seq" : 2
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "bbmain2222",
+              "content" : {
+                "icon" : "cog",
+                "look" : "rectangle",
+                "text" : "Cobros"
+              },
+              "deleted" : false,
+              "id" : "@w",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 160,
+              "x" : 260,
+              "y" : 0,
+              "z" : 2
+            },
+            "batchId" : "@map",
+            "boardId" : "bbmain2222",
+            "entity" : "item",
+            "entityId" : "@w",
+            "op" : "create",
+            "seq" : 3
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "bbmain2222",
+              "color" : "blue",
+              "content" : {
+                "icon" : "database",
+                "look" : "cylinder",
+                "text" : "Postgres"
+              },
+              "deleted" : false,
+              "id" : "@d",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 140,
+              "x" : 480,
+              "y" : 0,
+              "z" : 3
+            },
+            "batchId" : "@map",
+            "boardId" : "bbmain2222",
+            "entity" : "item",
+            "entityId" : "@d",
+            "op" : "create",
+            "seq" : 4
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "bbmain2222",
+              "color" : "yellow",
+              "content" : {
+                "look" : "sticky",
+                "text" : "Falta reintentar"
+              },
+              "deleted" : false,
+              "id" : "@s",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 240,
+              "x" : 840,
+              "y" : 0,
+              "z" : 4
+            },
+            "batchId" : "@map",
+            "boardId" : "bbmain2222",
+            "entity" : "item",
+            "entityId" : "@s",
+            "op" : "create",
+            "seq" : 5
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "bbmain2222",
+              "content" : {
+                "look" : "text",
+                "text" : "# Pagos"
+              },
+              "deleted" : false,
+              "id" : "@t",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 260,
+              "x" : 0,
+              "y" : 152,
+              "z" : 5
+            },
+            "batchId" : "@map",
+            "boardId" : "bbmain2222",
+            "entity" : "item",
+            "entityId" : "@t",
+            "op" : "create",
+            "seq" : 6
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "bbmain2222",
+              "content" : {
+                "text" : "Nota normal"
+              },
+              "deleted" : false,
+              "id" : "@n",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 220,
+              "x" : 520,
+              "y" : 166,
+              "z" : 6
+            },
+            "batchId" : "@map",
+            "boardId" : "bbmain2222",
+            "entity" : "item",
+            "entityId" : "@n",
+            "op" : "create",
+            "seq" : 7
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "bbmain2222",
+              "deleted" : false,
+              "fromId" : "@q",
+              "id" : "@C1",
+              "toId" : "@w",
+              "updatedBy" : "user",
+              "version" : 1
+            },
+            "batchId" : "@map",
+            "boardId" : "bbmain2222",
+            "entity" : "connection",
+            "entityId" : "@C1",
+            "op" : "create",
+            "seq" : 8
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "bbmain2222",
+              "deleted" : false,
+              "fromId" : "@w",
+              "id" : "@C2",
+              "toId" : "@d",
+              "updatedBy" : "user",
+              "version" : 1
+            },
+            "batchId" : "@map",
+            "boardId" : "bbmain2222",
+            "entity" : "connection",
+            "entityId" : "@C2",
+            "op" : "create",
+            "seq" : 9
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "bbmain2222",
+              "color" : "yellow",
+              "content" : {
+                "look" : "diamond",
+                "text" : "Falta reintentar"
+              },
+              "deleted" : false,
+              "id" : "@s",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 2,
+              "w" : 180,
+              "x" : 840,
+              "y" : 0,
+              "z" : 4
+            },
+            "batchId" : "@turn",
+            "before" : {
+              "boardId" : "bbmain2222",
+              "color" : "yellow",
+              "content" : {
+                "look" : "sticky",
+                "text" : "Falta reintentar"
+              },
+              "deleted" : false,
+              "id" : "@s",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 240,
+              "x" : 840,
+              "y" : 0,
+              "z" : 4
+            },
+            "boardId" : "bbmain2222",
+            "entity" : "item",
+            "entityId" : "@s",
+            "op" : "update",
+            "seq" : 10
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "bbmain2222",
+              "content" : {
+                "icon" : "square-function",
+                "look" : "rectangle",
+                "text" : "Cobros"
+              },
+              "deleted" : false,
+              "id" : "@w",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 2,
+              "w" : 160,
+              "x" : 260,
+              "y" : 0,
+              "z" : 2
+            },
+            "batchId" : "@turn",
+            "before" : {
+              "boardId" : "bbmain2222",
+              "content" : {
+                "icon" : "cog",
+                "look" : "rectangle",
+                "text" : "Cobros"
+              },
+              "deleted" : false,
+              "id" : "@w",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 160,
+              "x" : 260,
+              "y" : 0,
+              "z" : 2
+            },
+            "boardId" : "bbmain2222",
+            "entity" : "item",
+            "entityId" : "@w",
+            "op" : "update",
+            "seq" : 11
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "bbmain2222",
+              "color" : "blue",
+              "content" : {
+                "text" : "Postgres"
+              },
+              "deleted" : false,
+              "id" : "@d",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 2,
+              "w" : 220,
+              "x" : 480,
+              "y" : 0,
+              "z" : 3
+            },
+            "batchId" : "@turn",
+            "before" : {
+              "boardId" : "bbmain2222",
+              "color" : "blue",
+              "content" : {
+                "icon" : "database",
+                "look" : "cylinder",
+                "text" : "Postgres"
+              },
+              "deleted" : false,
+              "id" : "@d",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 140,
+              "x" : 480,
+              "y" : 0,
+              "z" : 3
+            },
+            "boardId" : "bbmain2222",
+            "entity" : "item",
+            "entityId" : "@d",
+            "op" : "update",
+            "seq" : 12
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "bbmain2222",
+              "content" : {
+                "look" : "sticky",
+                "text" : "Nota normal"
+              },
+              "deleted" : false,
+              "h" : 150,
+              "id" : "@n",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 2,
+              "w" : 300,
+              "x" : 520,
+              "y" : 166,
+              "z" : 6
+            },
+            "batchId" : "@turn",
+            "before" : {
+              "boardId" : "bbmain2222",
+              "content" : {
+                "text" : "Nota normal"
+              },
+              "deleted" : false,
+              "id" : "@n",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 220,
+              "x" : 520,
+              "y" : 166,
+              "z" : 6
+            },
+            "boardId" : "bbmain2222",
+            "entity" : "item",
+            "entityId" : "@n",
+            "op" : "update",
+            "seq" : 13
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "bbmain2222",
+              "content" : {
+                "look" : "queue",
+                "text" : "Pedidos nuevos"
+              },
+              "deleted" : false,
+              "id" : "@q",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 2,
+              "w" : 200,
+              "x" : 0,
+              "y" : 0,
+              "z" : 1
+            },
+            "batchId" : "@turn",
+            "before" : {
+              "boardId" : "bbmain2222",
+              "content" : {
+                "look" : "queue",
+                "text" : "Pedidos"
+              },
+              "deleted" : false,
+              "id" : "@q",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 200,
+              "x" : 0,
+              "y" : 0,
+              "z" : 1
+            },
+            "boardId" : "bbmain2222",
+            "entity" : "item",
+            "entityId" : "@q",
+            "op" : "update",
+            "seq" : 14
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "bbmain2222",
+              "content" : {
+                "look" : "queue",
+                "text" : "Pedidos"
+              },
+              "deleted" : false,
+              "id" : "@q",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 3,
+              "w" : 200,
+              "x" : 0,
+              "y" : 0,
+              "z" : 1
+            },
+            "batchId" : "@W1",
+            "before" : {
+              "boardId" : "bbmain2222",
+              "content" : {
+                "look" : "queue",
+                "text" : "Pedidos nuevos"
+              },
+              "deleted" : false,
+              "id" : "@q",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 2,
+              "w" : 200,
+              "x" : 0,
+              "y" : 0,
+              "z" : 1
+            },
+            "boardId" : "bbmain2222",
+            "entity" : "item",
+            "entityId" : "@q",
+            "op" : "update",
+            "seq" : 15
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "bbmain2222",
+              "content" : {
+                "text" : "Nota normal"
+              },
+              "deleted" : false,
+              "id" : "@n",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 3,
+              "w" : 220,
+              "x" : 520,
+              "y" : 166,
+              "z" : 6
+            },
+            "batchId" : "@W1",
+            "before" : {
+              "boardId" : "bbmain2222",
+              "content" : {
+                "look" : "sticky",
+                "text" : "Nota normal"
+              },
+              "deleted" : false,
+              "h" : 150,
+              "id" : "@n",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 2,
+              "w" : 300,
+              "x" : 520,
+              "y" : 166,
+              "z" : 6
+            },
+            "boardId" : "bbmain2222",
+            "entity" : "item",
+            "entityId" : "@n",
+            "op" : "update",
+            "seq" : 16
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "bbmain2222",
+              "color" : "blue",
+              "content" : {
+                "icon" : "database",
+                "look" : "cylinder",
+                "text" : "Postgres"
+              },
+              "deleted" : false,
+              "id" : "@d",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 3,
+              "w" : 140,
+              "x" : 480,
+              "y" : 0,
+              "z" : 3
+            },
+            "batchId" : "@W1",
+            "before" : {
+              "boardId" : "bbmain2222",
+              "color" : "blue",
+              "content" : {
+                "text" : "Postgres"
+              },
+              "deleted" : false,
+              "id" : "@d",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 2,
+              "w" : 220,
+              "x" : 480,
+              "y" : 0,
+              "z" : 3
+            },
+            "boardId" : "bbmain2222",
+            "entity" : "item",
+            "entityId" : "@d",
+            "op" : "update",
+            "seq" : 17
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "bbmain2222",
+              "content" : {
+                "icon" : "cog",
+                "look" : "rectangle",
+                "text" : "Cobros"
+              },
+              "deleted" : false,
+              "id" : "@w",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 3,
+              "w" : 160,
+              "x" : 260,
+              "y" : 0,
+              "z" : 2
+            },
+            "batchId" : "@W1",
+            "before" : {
+              "boardId" : "bbmain2222",
+              "content" : {
+                "icon" : "square-function",
+                "look" : "rectangle",
+                "text" : "Cobros"
+              },
+              "deleted" : false,
+              "id" : "@w",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 2,
+              "w" : 160,
+              "x" : 260,
+              "y" : 0,
+              "z" : 2
+            },
+            "boardId" : "bbmain2222",
+            "entity" : "item",
+            "entityId" : "@w",
+            "op" : "update",
+            "seq" : 18
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "bbmain2222",
+              "color" : "yellow",
+              "content" : {
+                "look" : "sticky",
+                "text" : "Falta reintentar"
+              },
+              "deleted" : false,
+              "id" : "@s",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 3,
+              "w" : 240,
+              "x" : 840,
+              "y" : 0,
+              "z" : 4
+            },
+            "batchId" : "@W1",
+            "before" : {
+              "boardId" : "bbmain2222",
+              "color" : "yellow",
+              "content" : {
+                "look" : "diamond",
+                "text" : "Falta reintentar"
+              },
+              "deleted" : false,
+              "id" : "@s",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 2,
+              "w" : 180,
+              "x" : 840,
+              "y" : 0,
+              "z" : 4
+            },
+            "boardId" : "bbmain2222",
+            "entity" : "item",
+            "entityId" : "@s",
+            "op" : "update",
+            "seq" : 19
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "bbmain2222",
+              "content" : {
+                "title" : "Col"
+              },
+              "deleted" : false,
+              "id" : "@c",
+              "kind" : "column",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 260,
+              "x" : 0,
+              "y" : 320,
+              "z" : 7
+            },
+            "batchId" : "@W2",
+            "boardId" : "bbmain2222",
+            "entity" : "item",
+            "entityId" : "@c",
+            "op" : "create",
+            "seq" : 20
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "bbmain2222",
+              "content" : {
+                "look" : "cylinder",
+                "text" : "dentro"
+              },
+              "deleted" : false,
+              "id" : "@I1",
+              "kind" : "note",
+              "parentItemId" : "@c",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 140,
+              "x" : 12,
+              "y" : 364,
+              "z" : 8
+            },
+            "batchId" : "@W2",
+            "boardId" : "bbmain2222",
+            "entity" : "item",
+            "entityId" : "@I1",
+            "op" : "create",
+            "seq" : 21
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "deleted" : false,
+              "id" : "@B1",
+              "permission" : "free",
+              "title" : "Sistema",
+              "updatedBy" : "user",
+              "version" : 1
+            },
+            "batchId" : "@W3",
+            "boardId" : "@B1",
+            "entity" : "board",
+            "entityId" : "@B1",
+            "op" : "create",
+            "seq" : 22
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "@B1",
+              "content" : {
+                "title" : "Col"
+              },
+              "deleted" : false,
+              "id" : "@I2",
+              "kind" : "column",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 260,
+              "x" : 0,
+              "y" : 320,
+              "z" : 7
+            },
+            "batchId" : "@W3",
+            "boardId" : "@B1",
+            "entity" : "item",
+            "entityId" : "@I2",
+            "op" : "create",
+            "seq" : 23
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "@B1",
+              "content" : {
+                "look" : "queue",
+                "text" : "Pedidos"
+              },
+              "deleted" : false,
+              "id" : "@I3",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 200,
+              "x" : 0,
+              "y" : 0,
+              "z" : 1
+            },
+            "batchId" : "@W3",
+            "boardId" : "@B1",
+            "entity" : "item",
+            "entityId" : "@I3",
+            "op" : "create",
+            "seq" : 24
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "@B1",
+              "content" : {
+                "icon" : "cog",
+                "look" : "rectangle",
+                "text" : "Cobros"
+              },
+              "deleted" : false,
+              "id" : "@I4",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 160,
+              "x" : 260,
+              "y" : 0,
+              "z" : 2
+            },
+            "batchId" : "@W3",
+            "boardId" : "@B1",
+            "entity" : "item",
+            "entityId" : "@I4",
+            "op" : "create",
+            "seq" : 25
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "@B1",
+              "color" : "blue",
+              "content" : {
+                "icon" : "database",
+                "look" : "cylinder",
+                "text" : "Postgres"
+              },
+              "deleted" : false,
+              "id" : "@I5",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 140,
+              "x" : 480,
+              "y" : 0,
+              "z" : 3
+            },
+            "batchId" : "@W3",
+            "boardId" : "@B1",
+            "entity" : "item",
+            "entityId" : "@I5",
+            "op" : "create",
+            "seq" : 26
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "@B1",
+              "color" : "yellow",
+              "content" : {
+                "look" : "sticky",
+                "text" : "Falta reintentar"
+              },
+              "deleted" : false,
+              "id" : "@I6",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 240,
+              "x" : 840,
+              "y" : 0,
+              "z" : 4
+            },
+            "batchId" : "@W3",
+            "boardId" : "@B1",
+            "entity" : "item",
+            "entityId" : "@I6",
+            "op" : "create",
+            "seq" : 27
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "@B1",
+              "content" : {
+                "look" : "text",
+                "text" : "# Pagos"
+              },
+              "deleted" : false,
+              "id" : "@I7",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 260,
+              "x" : 0,
+              "y" : 152,
+              "z" : 5
+            },
+            "batchId" : "@W3",
+            "boardId" : "@B1",
+            "entity" : "item",
+            "entityId" : "@I7",
+            "op" : "create",
+            "seq" : 28
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "@B1",
+              "content" : {
+                "text" : "Nota normal"
+              },
+              "deleted" : false,
+              "id" : "@I8",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 220,
+              "x" : 520,
+              "y" : 166,
+              "z" : 6
+            },
+            "batchId" : "@W3",
+            "boardId" : "@B1",
+            "entity" : "item",
+            "entityId" : "@I8",
+            "op" : "create",
+            "seq" : 29
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "@B1",
+              "content" : {
+                "look" : "cylinder",
+                "text" : "dentro"
+              },
+              "deleted" : false,
+              "id" : "@I9",
+              "kind" : "note",
+              "parentItemId" : "@I2",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 140,
+              "x" : 12,
+              "y" : 364,
+              "z" : 8
+            },
+            "batchId" : "@W3",
+            "boardId" : "@B1",
+            "entity" : "item",
+            "entityId" : "@I9",
+            "op" : "create",
+            "seq" : 30
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "@B1",
+              "deleted" : false,
+              "fromId" : "@I3",
+              "id" : "@C3",
+              "toId" : "@I4",
+              "updatedBy" : "user",
+              "version" : 1
+            },
+            "batchId" : "@W3",
+            "boardId" : "@B1",
+            "entity" : "connection",
+            "entityId" : "@C3",
+            "op" : "create",
+            "seq" : 31
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "@B1",
+              "deleted" : false,
+              "fromId" : "@I4",
+              "id" : "@C4",
+              "toId" : "@I5",
+              "updatedBy" : "user",
+              "version" : 1
+            },
+            "batchId" : "@W3",
+            "boardId" : "@B1",
+            "entity" : "connection",
+            "entityId" : "@C4",
+            "op" : "create",
+            "seq" : 32
+          }
+        ],
+        "connections" : [
+          {
+            "boardId" : "bbmain2222",
+            "deleted" : false,
+            "fromId" : "@q",
+            "id" : "@C1",
+            "toId" : "@w",
+            "updatedBy" : "user",
+            "version" : 1
+          },
+          {
+            "boardId" : "bbmain2222",
+            "deleted" : false,
+            "fromId" : "@w",
+            "id" : "@C2",
+            "toId" : "@d",
+            "updatedBy" : "user",
+            "version" : 1
+          },
+          {
+            "boardId" : "@B1",
+            "deleted" : false,
+            "fromId" : "@I3",
+            "id" : "@C3",
+            "toId" : "@I4",
+            "updatedBy" : "user",
+            "version" : 1
+          },
+          {
+            "boardId" : "@B1",
+            "deleted" : false,
+            "fromId" : "@I4",
+            "id" : "@C4",
+            "toId" : "@I5",
+            "updatedBy" : "user",
+            "version" : 1
+          }
+        ],
+        "items" : [
+          {
+            "boardId" : "bbmain2222",
+            "content" : {
+              "look" : "queue",
+              "text" : "Pedidos"
+            },
+            "deleted" : false,
+            "id" : "@q",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 3,
+            "w" : 200,
+            "x" : 0,
+            "y" : 0,
+            "z" : 1
+          },
+          {
+            "boardId" : "bbmain2222",
+            "content" : {
+              "icon" : "cog",
+              "look" : "rectangle",
+              "text" : "Cobros"
+            },
+            "deleted" : false,
+            "id" : "@w",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 3,
+            "w" : 160,
+            "x" : 260,
+            "y" : 0,
+            "z" : 2
+          },
+          {
+            "boardId" : "bbmain2222",
+            "color" : "blue",
+            "content" : {
+              "icon" : "database",
+              "look" : "cylinder",
+              "text" : "Postgres"
+            },
+            "deleted" : false,
+            "id" : "@d",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 3,
+            "w" : 140,
+            "x" : 480,
+            "y" : 0,
+            "z" : 3
+          },
+          {
+            "boardId" : "bbmain2222",
+            "color" : "yellow",
+            "content" : {
+              "look" : "sticky",
+              "text" : "Falta reintentar"
+            },
+            "deleted" : false,
+            "id" : "@s",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 3,
+            "w" : 240,
+            "x" : 840,
+            "y" : 0,
+            "z" : 4
+          },
+          {
+            "boardId" : "bbmain2222",
+            "content" : {
+              "look" : "text",
+              "text" : "# Pagos"
+            },
+            "deleted" : false,
+            "id" : "@t",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 260,
+            "x" : 0,
+            "y" : 152,
+            "z" : 5
+          },
+          {
+            "boardId" : "bbmain2222",
+            "content" : {
+              "text" : "Nota normal"
+            },
+            "deleted" : false,
+            "id" : "@n",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 3,
+            "w" : 220,
+            "x" : 520,
+            "y" : 166,
+            "z" : 6
+          },
+          {
+            "boardId" : "bbmain2222",
+            "content" : {
+              "title" : "Col"
+            },
+            "deleted" : false,
+            "id" : "@c",
+            "kind" : "column",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 260,
+            "x" : 0,
+            "y" : 320,
+            "z" : 7
+          },
+          {
+            "boardId" : "bbmain2222",
+            "content" : {
+              "look" : "cylinder",
+              "text" : "dentro"
+            },
+            "deleted" : false,
+            "id" : "@I1",
+            "kind" : "note",
+            "parentItemId" : "@c",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 140,
+            "x" : 12,
+            "y" : 364,
+            "z" : 8
+          },
+          {
+            "boardId" : "@B1",
+            "content" : {
+              "title" : "Col"
+            },
+            "deleted" : false,
+            "id" : "@I2",
+            "kind" : "column",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 260,
+            "x" : 0,
+            "y" : 320,
+            "z" : 7
+          },
+          {
+            "boardId" : "@B1",
+            "content" : {
+              "look" : "queue",
+              "text" : "Pedidos"
+            },
+            "deleted" : false,
+            "id" : "@I3",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 200,
+            "x" : 0,
+            "y" : 0,
+            "z" : 1
+          },
+          {
+            "boardId" : "@B1",
+            "content" : {
+              "icon" : "cog",
+              "look" : "rectangle",
+              "text" : "Cobros"
+            },
+            "deleted" : false,
+            "id" : "@I4",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 160,
+            "x" : 260,
+            "y" : 0,
+            "z" : 2
+          },
+          {
+            "boardId" : "@B1",
+            "color" : "blue",
+            "content" : {
+              "icon" : "database",
+              "look" : "cylinder",
+              "text" : "Postgres"
+            },
+            "deleted" : false,
+            "id" : "@I5",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 140,
+            "x" : 480,
+            "y" : 0,
+            "z" : 3
+          },
+          {
+            "boardId" : "@B1",
+            "color" : "yellow",
+            "content" : {
+              "look" : "sticky",
+              "text" : "Falta reintentar"
+            },
+            "deleted" : false,
+            "id" : "@I6",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 240,
+            "x" : 840,
+            "y" : 0,
+            "z" : 4
+          },
+          {
+            "boardId" : "@B1",
+            "content" : {
+              "look" : "text",
+              "text" : "# Pagos"
+            },
+            "deleted" : false,
+            "id" : "@I7",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 260,
+            "x" : 0,
+            "y" : 152,
+            "z" : 5
+          },
+          {
+            "boardId" : "@B1",
+            "content" : {
+              "text" : "Nota normal"
+            },
+            "deleted" : false,
+            "id" : "@I8",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 220,
+            "x" : 520,
+            "y" : 166,
+            "z" : 6
+          },
+          {
+            "boardId" : "@B1",
+            "content" : {
+              "look" : "cylinder",
+              "text" : "dentro"
+            },
+            "deleted" : false,
+            "id" : "@I9",
+            "kind" : "note",
+            "parentItemId" : "@I2",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 140,
+            "x" : 12,
+            "y" : 364,
+            "z" : 8
+          }
+        ],
+        "itemsFts" : [
+          {
+            "boardId" : "bbmain2222",
+            "body" : "dentro",
+            "itemId" : "@I1",
+            "kind" : "note",
+            "title" : "dentro"
+          },
+          {
+            "boardId" : "@B1",
+            "body" : "",
+            "itemId" : "@I2",
+            "kind" : "column",
+            "title" : "Col"
+          },
+          {
+            "boardId" : "@B1",
+            "body" : "Pedidos",
+            "itemId" : "@I3",
+            "kind" : "note",
+            "title" : "Pedidos"
+          },
+          {
+            "boardId" : "@B1",
+            "body" : "Cobros",
+            "itemId" : "@I4",
+            "kind" : "note",
+            "title" : "Cobros"
+          },
+          {
+            "boardId" : "@B1",
+            "body" : "Postgres",
+            "itemId" : "@I5",
+            "kind" : "note",
+            "title" : "Postgres"
+          },
+          {
+            "boardId" : "@B1",
+            "body" : "Falta reintentar",
+            "itemId" : "@I6",
+            "kind" : "note",
+            "title" : "Falta reintentar"
+          },
+          {
+            "boardId" : "@B1",
+            "body" : "# Pagos",
+            "itemId" : "@I7",
+            "kind" : "note",
+            "title" : "Pagos"
+          },
+          {
+            "boardId" : "@B1",
+            "body" : "Nota normal",
+            "itemId" : "@I8",
+            "kind" : "note",
+            "title" : "Nota normal"
+          },
+          {
+            "boardId" : "@B1",
+            "body" : "dentro",
+            "itemId" : "@I9",
+            "kind" : "note",
+            "title" : "dentro"
+          },
+          {
+            "boardId" : "bbmain2222",
+            "body" : "",
+            "itemId" : "@c",
+            "kind" : "column",
+            "title" : "Col"
+          },
+          {
+            "boardId" : "bbmain2222",
+            "body" : "Postgres",
+            "itemId" : "@d",
+            "kind" : "note",
+            "title" : "Postgres"
+          },
+          {
+            "boardId" : "bbmain2222",
+            "body" : "Nota normal",
+            "itemId" : "@n",
+            "kind" : "note",
+            "title" : "Nota normal"
+          },
+          {
+            "boardId" : "bbmain2222",
+            "body" : "Pedidos",
+            "itemId" : "@q",
+            "kind" : "note",
+            "title" : "Pedidos"
+          },
+          {
+            "boardId" : "bbmain2222",
+            "body" : "Falta reintentar",
+            "itemId" : "@s",
+            "kind" : "note",
+            "title" : "Falta reintentar"
+          },
+          {
+            "boardId" : "bbmain2222",
+            "body" : "# Pagos",
+            "itemId" : "@t",
+            "kind" : "note",
+            "title" : "Pagos"
+          },
+          {
+            "boardId" : "bbmain2222",
+            "body" : "Cobros",
+            "itemId" : "@w",
+            "kind" : "note",
+            "title" : "Cobros"
+          }
+        ],
+        "links" : [
+          {
+            "kind" : "connection",
+            "sourceBoardId" : "@B1",
+            "sourceItemId" : "@I3",
+            "targetBoardId" : "@B1",
+            "targetItemId" : "@I4"
+          },
+          {
+            "kind" : "connection",
+            "sourceBoardId" : "@B1",
+            "sourceItemId" : "@I4",
+            "targetBoardId" : "@B1",
+            "targetItemId" : "@I5"
+          },
+          {
+            "kind" : "connection",
+            "sourceBoardId" : "bbmain2222",
+            "sourceItemId" : "@q",
+            "targetBoardId" : "bbmain2222",
+            "targetItemId" : "@w"
+          },
+          {
+            "kind" : "connection",
+            "sourceBoardId" : "bbmain2222",
+            "sourceItemId" : "@w",
+            "targetBoardId" : "bbmain2222",
+            "targetItemId" : "@d"
+          }
+        ]
+      },
+      "step" : 13
+    }
+  ]
+}

@@ -163,6 +163,14 @@ order in column), content, createdAt, updatedAt, updatedBy, version, deleted`.
 - `estimatedHeight: Double` — `h` if set, else: note `24 + lines*19` (wrap at `(w-24)/7.2` chars/line), link 90 (+`w*0.52` when `imageURL` or `imageAssetId` is set),
   video `w*9/16+56`, image `w*0.75`, board 140, ref 90, column 120 (use `Geometry.columnHeight` for real column height).
 - `deepLink` → `lienzo://b/<boardId>#<id>`.
+- **Elements**: a note is drawn as a sticky note, free text or a shape when `content.look` is set (`ElementLook`: sticky, text, rectangle,
+  pill, ellipse, diamond, parallelogram, hexagon, cylinder, queue, cloud), with an optional `content.icon` above the text of a shape
+  (`ElementIcon`). Both are kept as text: an unknown look is drawn as a plain note, an unknown icon is not drawn, and edits keep them.
+  `item.look` / `item.element` read them. `ElementPreset` is the catalogue shown by the apps and named by `element` in the CLI, plans and
+  MCP; it is generated with the icons from `elements/` by `scripts/generate-elements.py` (`--check` tells whether it is current).
+  `ElementLook.paths(width:height:scale:)` gives the outline and the inner lines, `textArea` the share of the box for text and
+  `estimatedHeight` its height; auto height is at least `minHeight(width:)` (a sticky is square). Pinned by `conformance/pure/elements.json`
+  and `s21_elements`.
 - Positions are top-left in board coordinates (y grows downward). Items inside a column keep approximate canvas
   coordinates (column x + 12, stacked y) but are drawn inside the column; `Geometry.frames` excludes them.
 
@@ -171,7 +179,8 @@ order in column), content, createdAt, updatedAt, updatedBy, version, deleted`.
 - `shape` nil = never chosen (Mac and iPad draw it straight, Android with its default curve). `points: [ConnectionPoint]?` are the bend
   points `{x, y}` in board units relative to the midpoint between both card centers, so they follow the cards; nil = automatic. Stored
   points are finite, within ±10,000,000 and at most 32; an empty list is nil.
-- `ConnectionRoute.between(_:_:shape:points:gap:scale:)` computes the drawn polyline between two frames (nil for overlapping cards
+- `ConnectionRoute.between(_:_:shape:points:gap:scale:fromLook:toLook:)` computes the drawn polyline between two frames; with looks, arrows stop at the
+  outline of a shape instead of at its box (nil for overlapping cards
   without bend points): `line`, `vertices`, `pieces`, `midpoint`, `distance(toX:y:)`, `bounds`, `trimmed(by:)`, and for editing
   `handles`, `dragging`, `removingVertex` and `presetPoints`. Pinned by `conformance/pure/connections.json`.
 
@@ -341,7 +350,8 @@ JSON, updates the links index and FTS. Writes that change nothing are skipped (n
   `addColumn(to:, title:, color:, placement:)`, `addImage(to:, assetId:, title:, w:, placement:, columnId:)`,
   `addRef(to:, targetBoardId:, targetItemId:, color:, placement:)`.
 - `editItem(_ id, _ patch: ItemPatch) -> Item`. `ItemPatch` fields (nil = unchanged; double optionals: `.some(nil)` clears):
-  `text` (note only), `title` (link/video/image/column; on a **board card renames the board**; note/ref → `invalid`),
+  `text` (note only), `element` (note only: turns it into that `ElementPreset`; a new look brings the preset width and auto height
+  unless the patch sets them), `title` (link/video/image/column; on a **board card renames the board**; note/ref → `invalid`),
   `url` (link/video; video URL must be YouTube; changing a link URL clears title/summary/imageURL/imageAssetId/iconAssetId/contentType
   unless title given in the same patch (a video whose id changes loses title/imageAssetId/channel, the title kept only when given
   in the same patch; the same video id keeps everything); a link/video `title` sets `titleEdited` (`""` clears both), a new URL

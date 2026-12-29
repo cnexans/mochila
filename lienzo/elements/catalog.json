@@ -1,0 +1,51 @@
+{
+  "groups": [
+    {"id": "notes", "title": "Notas"},
+    {"id": "shapes", "title": "Formas"},
+    {"id": "systems", "title": "Sistemas"}
+  ],
+  "elements": [
+    {"id": "note", "title": "Nota", "group": "notes", "w": 220, "keywords": "tarjeta markdown"},
+    {"id": "sticky", "title": "Sticky", "group": "notes", "look": "sticky", "w": 180, "keywords": "post-it nota adhesiva idea"},
+    {"id": "text", "title": "Texto", "group": "notes", "look": "text", "w": 260, "keywords": "titulo etiqueta libre"},
+
+    {"id": "rectangle", "title": "Rectángulo", "group": "shapes", "look": "rectangle", "w": 160, "keywords": "caja proceso paso"},
+    {"id": "pill", "title": "Píldora", "group": "shapes", "look": "pill", "w": 160, "keywords": "inicio fin terminal"},
+    {"id": "ellipse", "title": "Óvalo", "group": "shapes", "look": "ellipse", "w": 160, "keywords": "circulo elipse"},
+    {"id": "diamond", "title": "Rombo", "group": "shapes", "look": "diamond", "w": 180, "keywords": "decision condicion si no"},
+    {"id": "parallelogram", "title": "Paralelogramo", "group": "shapes", "look": "parallelogram", "w": 180, "keywords": "entrada salida datos"},
+    {"id": "hexagon", "title": "Hexágono", "group": "shapes", "look": "hexagon", "w": 180, "keywords": "preparacion"},
+    {"id": "cylinder", "title": "Cilindro", "group": "shapes", "look": "cylinder", "w": 140, "keywords": "datos"},
+    {"id": "cloud", "title": "Nube", "group": "shapes", "look": "cloud", "w": 180, "keywords": "internet"},
+
+    {"id": "queue", "title": "Cola", "group": "systems", "look": "queue", "w": 200, "keywords": "queue mensajes sqs rabbitmq fifo"},
+    {"id": "topic", "title": "Topic", "group": "systems", "look": "queue", "icon": "radio", "w": 200, "keywords": "eventos stream kafka pubsub sns"},
+    {"id": "database", "title": "Base de datos", "group": "systems", "look": "cylinder", "icon": "database", "w": 140, "keywords": "database sql postgres mysql"},
+    {"id": "cache", "title": "Caché", "group": "systems", "look": "cylinder", "icon": "zap", "w": 140, "keywords": "cache redis memcached"},
+    {"id": "storage", "title": "Almacenamiento", "group": "systems", "look": "cylinder", "icon": "hard-drive", "w": 160, "keywords": "storage s3 bucket blob archivos"},
+    {"id": "warehouse", "title": "Data warehouse", "group": "systems", "look": "cylinder", "icon": "warehouse", "w": 160, "keywords": "analitica bigquery snowflake"},
+    {"id": "server", "title": "Servidor", "group": "systems", "look": "rectangle", "icon": "server", "w": 160, "keywords": "server backend host maquina"},
+    {"id": "service", "title": "Servicio", "group": "systems", "look": "rectangle", "icon": "box", "w": 160, "keywords": "service microservicio modulo"},
+    {"id": "function", "title": "Función", "group": "systems", "look": "rectangle", "icon": "square-function", "w": 160, "keywords": "function lambda serverless"},
+    {"id": "worker", "title": "Worker", "group": "systems", "look": "rectangle", "icon": "cog", "w": 160, "keywords": "consumidor proceso job"},
+    {"id": "container", "title": "Contenedor", "group": "systems", "look": "rectangle", "icon": "container", "w": 160, "keywords": "container docker kubernetes pod"},
+    {"id": "scheduler", "title": "Tarea programada", "group": "systems", "look": "rectangle", "icon": "clock", "w": 160, "keywords": "cron scheduler reloj"},
+    {"id": "gateway", "title": "API Gateway", "group": "systems", "look": "hexagon", "icon": "waypoints", "w": 190, "keywords": "api entrada proxy"},
+    {"id": "load-balancer", "title": "Balanceador", "group": "systems", "look": "hexagon", "icon": "network", "w": 190, "keywords": "load balancer nginx trafico"},
+    {"id": "webhook", "title": "Webhook", "group": "systems", "look": "rectangle", "icon": "webhook", "w": 160, "keywords": "callback evento http"},
+    {"id": "firewall", "title": "Firewall", "group": "systems", "look": "rectangle", "icon": "brick-wall", "w": 160, "keywords": "seguridad waf red"},
+    {"id": "auth", "title": "Autenticación", "group": "systems", "look": "rectangle", "icon": "key-round", "w": 160, "keywords": "auth login oauth identidad"},
+    {"id": "search", "title": "Buscador", "group": "systems", "look": "rectangle", "icon": "search", "w": 160, "keywords": "search elasticsearch indice"},
+    {"id": "model", "title": "Modelo de IA", "group": "systems", "look": "rectangle", "icon": "sparkles", "w": 160, "keywords": "ai llm claude agente"},
+    {"id": "monitoring", "title": "Métricas", "group": "systems", "look": "rectangle", "icon": "activity", "w": 160, "keywords": "monitoring logs observabilidad alertas"},
+    {"id": "email", "title": "Correo", "group": "systems", "look": "rectangle", "icon": "mail", "w": 160, "keywords": "email smtp"},
+    {"id": "notification", "title": "Notificación", "group": "systems", "look": "rectangle", "icon": "bell", "w": 160, "keywords": "push aviso alerta"},
+    {"id": "payment", "title": "Pagos", "group": "systems", "look": "rectangle", "icon": "credit-card", "w": 160, "keywords": "payment stripe cobro"},
+    {"id": "document", "title": "Documento", "group": "systems", "look": "rectangle", "icon": "file-text", "w": 160, "keywords": "archivo file informe"},
+    {"id": "browser", "title": "Navegador", "group": "systems", "look": "rectangle", "icon": "app-window", "w": 160, "keywords": "browser web frontend pagina"},
+    {"id": "mobile", "title": "App móvil", "group": "systems", "look": "rectangle", "icon": "smartphone", "w": 160, "keywords": "mobile telefono ios android"},
+    {"id": "user", "title": "Usuario", "group": "systems", "look": "pill", "icon": "user", "w": 160, "keywords": "user actor persona cliente"},
+    {"id": "cdn", "title": "CDN", "group": "systems", "look": "cloud", "icon": "globe", "w": 190, "keywords": "red edge cloudfront"},
+    {"id": "external", "title": "Servicio externo", "group": "systems", "look": "cloud", "icon": "external-link", "w": 190, "keywords": "external terceros saas api"}
+  ]
+}

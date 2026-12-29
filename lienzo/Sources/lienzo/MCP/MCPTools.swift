@@ -205,6 +205,7 @@ enum MCPTools {
             "kind": Schema.string("Card kind (default note; link if url is given; image if path is given). board creates a child board (title); ref points to `to`.",
                                   enum: ["note", "link", "video", "image", "column", "board", "ref"]),
             "text": Schema.string("note: markdown text. First line is the title — keep it short. [[Board]] or [[Board#Card]] creates a wiki link. Checklists: \"- [ ] task\"."),
+            "element": Schema.string(Schema.elementHint, enum: ElementPreset.ids),
             "url": Schema.string("link/video: page URL (YouTube URLs become playable video cards); image: http(s) URL to download."),
             "path": Schema.string("image: absolute path of a local image file."),
             "title": Schema.string("link/video/image/column/board title (links get title, summary, image or site icon from the page automatically; a title you give is kept)."),
@@ -212,7 +213,7 @@ enum MCPTools {
             "color": Schema.string(Schema.colorHint, enum: Schema.colors),
             "x": Schema.number("Exact x (top-left; give with y). Omit to auto-place without overlapping."),
             "y": Schema.number("Exact y (y grows downward)."),
-            "w": Schema.number("Width in px (defaults: note 220, link 260, video 320, image 240, column 260).", exclusiveMinimum: 0),
+            "w": Schema.number("Width in px (defaults: note 220 or its element's own, link 260, video 320, image 240, column 260).", exclusiveMinimum: 0),
             "near": Schema.string("Place next to this card: an existing card reference or \"$name\" of a card added earlier in this call."),
             "dir": Schema.string("Side of near.", enum: ["right", "below"], default: "right"),
             "in": Schema.string("Put the card inside this column (card reference or \"$name\")."),
@@ -285,13 +286,14 @@ enum MCPTools {
         name: "update_items", title: "Update cards",
         description: """
         Edit cards in ONE batch: text (notes), title (link/video/image/column; on a board card it renames the board), \
-        url, summary, color, position (x, y), size (w, h; h null = auto) or column (move into a column; null takes it \
+        url, summary, element (notes), color, position (x, y), size (w, h; h null = auto) or column (move into a column; null takes it \
         out). Only the fields you pass change. Do not move the user's cards unless asked.
         """,
         inputSchema: Schema.object([
             "items": Schema.array(Schema.object([
                 "id": Schema.string(Schema.cardRef),
                 "text": Schema.string("New markdown text (notes only)."),
+                "element": Schema.string("Turn a note into this element; note = the plain card.", enum: ElementPreset.ids),
                 "title": Schema.string("New title."),
                 "url": Schema.string("New URL (link/video)."),
                 "summary": Schema.string("New summary (link)."),
@@ -319,6 +321,7 @@ enum MCPTools {
                 patch.title = try e.string("title")
                 patch.url = try e.string("url")
                 patch.summary = try e.string("summary")
+                patch.element = try e.string("element").map(ElementPreset.required)
                 patch.color = try e.color()
                 patch.x = try e.double("x")
                 patch.y = try e.double("y")
@@ -421,9 +424,10 @@ enum MCPTools {
         description: """
         Run several operations as ONE atomic batch: if any op fails nothing is written and the error names the op \
         (\"op #3 (connect): …\"). Best way to build or restructure a map (more than ~3 changes). Ops (field "op"):
-        - add: kind (note|link|video|image|column|board|ref), text, title, url, path (image file), to (ref target), \
+        - add: kind (note|link|video|image|column|board|ref), element (notes: sticky, text, a shape or a system piece \
+        such as queue, database or server; see add_items), text, title, url, path (image file), to (ref target), \
         color, w, h, x+y | near+dir (right|below) | in (column) + index, board (another board), ref (name)
-        - edit: id|ids, text, title, url, summary, color, x, y, w, h ("auto"), in/column
+        - edit: id|ids, text, title, url, summary, element, color, x, y, w, h ("auto"), in/column
         - move: id|ids + one of to:[x,y], by:[dx,dy], near(+dir), in(+index), out:true, board
         - connect: from, to, label, color, style (solid|dashed|dotted), shape (straight|curved|elbow)
         - disconnect: id, or from+to

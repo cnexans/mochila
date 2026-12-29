@@ -11,11 +11,12 @@ import Foundation
 ///
 /// Ops:
 /// - `add`: `kind` (note|link|video|image|column|board|ref; default note), `text`, `title`, `url`,
-///   `summary`/`imageURL`/`siteName` (link metadata),
+///   `summary`/`imageURL`/`siteName` (link metadata), `element` (note: sticky, text, a shape or a system piece, see
+///   `ElementPreset`),
 ///   `path`/`assetId` (image), `to` (ref target `<board>[#card]`), `color`, `w`, `h`, placement
 ///   (`x`+`y` or `at:[x,y]`, or `near` + `dir` right|below), `in` (column) + `index`, `board`
 ///   (other board; default plan board).
-/// - `edit`: `id`, `text`, `title`, `url`, `summary`, `color` (`default` clears), `x`, `y`, `w`, `h`
+/// - `edit`: `id`, `text`, `title`, `url`, `summary`, `element` (`note` = plain card), `color` (`default` clears), `x`, `y`, `w`, `h`
 ///   (`auto` clears), `z`.
 /// - `move`: `id` or `ids`, and one of `to:[x,y]`, `by:[dx,dy]`, `near`(+`dir`), `in`(+`index`),
 ///   `out:true`, `board` (other board).
@@ -294,6 +295,8 @@ struct PlanContext {
         }
         let placement = try placement(o, board: dest)
         let colorValue = try color(o) ?? nil
+        let element = try str(o, "element").map(ElementPreset.required)
+        guard element == nil || kind == .note else { throw LienzoError(.invalid, "\"element\" only applies to notes (kind is \(kind.rawValue))") }
         if kind == .board {
             guard let title = str(o, "title") ?? str(o, "text") else { throw LienzoError(.invalid, "board needs a title") }
             let creation = try writer.createBoard(title: title, parentId: dest, placement: placement, cardColor: colorValue)
@@ -303,7 +306,12 @@ struct PlanContext {
         }
         var content = ItemContent()
         switch kind {
-        case .note: content.text = str(o, "text") ?? str(o, "title") ?? ""
+        case .note:
+            content.text = str(o, "text") ?? str(o, "title") ?? ""
+            if let element {
+                content.look = element.look?.rawValue
+                content.icon = element.icon
+            }
         case .column: content.title = str(o, "title") ?? str(o, "text")
         case .link, .video:
             content.url = str(o, "url")
@@ -328,7 +336,7 @@ struct PlanContext {
             content.linkedItemId = t.item
         case .board: break
         }
-        var spec = NewItem(kind: kind, content: content, color: colorValue, w: try num(o, "w"), h: try num(o, "h"),
+        var spec = NewItem(kind: kind, content: content, color: colorValue, w: try num(o, "w") ?? element?.width, h: try num(o, "h"),
                            placement: placement)
         if let col = str(o, "in") ?? str(o, "column") {
             spec.columnId = try item(col).id
@@ -360,6 +368,7 @@ struct PlanContext {
             patch.title = str(o, "title")
             patch.url = str(o, "url")
             patch.summary = str(o, "summary")
+            patch.element = try str(o, "element").map(ElementPreset.required)
             patch.color = try color(o)
             patch.x = try num(o, "x")
             patch.y = try num(o, "y")

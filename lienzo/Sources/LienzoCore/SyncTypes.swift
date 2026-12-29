@@ -12,9 +12,20 @@ extension ItemKind {
         }
     }
 
+    /// Notes with a look (sticky, shapes…): versions that cannot draw them refuse the document («Actualización
+    /// necesaria») instead of receiving it as plain notes and sending it back without its look.
+    public static let elementSyncTypeID = "lienzo.note.v2"
+
+    /// Every card type this version understands, unordered.
+    public static var allSyncTypeIDs: [String] { allCases.map(\.syncTypeID) + [elementSyncTypeID] }
+
     public static func fromSyncTypeID(_ id: String) -> Self? {
-        allCases.first { $0.syncTypeID == id }
+        id == elementSyncTypeID ? .note : allCases.first { $0.syncTypeID == id }
     }
+}
+
+extension Item {
+    public var syncTypeID: String { kind == .note && content.look != nil ? ItemKind.elementSyncTypeID : kind.syncTypeID }
 }
 
 /// Structural sync records that are not cards (WIRE.md «Manifest and records»): the board row of a board document and

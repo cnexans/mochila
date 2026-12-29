@@ -1,7 +1,8 @@
 # Third-party notices
 
-Lienzo is MIT licensed (see `LICENSE`). It depends on the following third-party work. None of it is copied into
-this repository: the build tools download each one, and it ships inside the built apps under its own license.
+Lienzo is MIT licensed (see `LICENSE`). It depends on the following third-party work. Except for the
+Lucide icons, none of it is copied into this repository: the build tools download each one, and it ships inside the built
+apps under its own license.
 
 | Component | Used by | License |
 | --- | --- | --- |
@@ -10,6 +11,7 @@ this repository: the build tools download each one, and it ships inside the buil
 | [AndroidX](https://developer.android.com/jetpack/androidx) (Core, Activity, Lifecycle, SQLite) and [Jetpack Compose](https://developer.android.com/jetpack/compose) (UI, Material 3, Material Icons) | Android `:app`, `:core` | Apache License 2.0, © The Android Open Source Project |
 | [OkHttp](https://github.com/square/okhttp) | Android link previews | Apache License 2.0, © Square, Inc. |
 | [Coil](https://github.com/coil-kt/coil) (compose, svg) | Android images | Apache License 2.0, © Coil Contributors |
+| [Lucide](https://lucide.dev) icons (`elements/icons`, redrawn as paths by `scripts/generate-elements.py`) | Icons of the elements, all platforms | ISC License, © Lucide Icons and Contributors; some derived from Feather, MIT License, © Cole Bemis (`elements/icons/LICENSE`) |
 | [JUnit 4](https://github.com/junit-team/junit4) | Android tests only | Eclipse Public License 1.0 |
 | [ZXing core](https://github.com/zxing/zxing) | Android «Dispositivos»: draws and reads the pairing QR on the device | Apache License 2.0, © ZXing authors |
 | [AndroidX CameraX](https://developer.android.com/media/camera/camerax) (camera2, lifecycle, view) | Android «Escanear código» while pairing | Apache License 2.0, © The Android Open Source Project |

@@ -1,0 +1,189 @@
+{
+ "description": "Elements: notes drawn as sticky notes, text, shapes and system pieces; turning one into another, errors, undo and the .lienzo round trip.",
+ "seed": {
+  "boards": [
+   {
+    "id": "bbmain2222",
+    "title": "Sistema"
+   }
+  ]
+ },
+ "steps": [
+  {
+   "do": "apply",
+   "board": "Sistema",
+   "nameBatch": "map",
+   "plan": [
+    {
+     "op": "add",
+     "element": "queue",
+     "text": "Pedidos",
+     "ref": "q"
+    },
+    {
+     "op": "add",
+     "element": "Worker ",
+     "text": "Cobros",
+     "ref": "w",
+     "near": "$q"
+    },
+    {
+     "op": "add",
+     "element": "database",
+     "text": "Postgres",
+     "ref": "d",
+     "near": "$w",
+     "color": "blue"
+    },
+    {
+     "op": "add",
+     "element": "sticky",
+     "text": "Falta reintentar",
+     "ref": "s",
+     "color": "yellow",
+     "w": 240
+    },
+    {
+     "op": "add",
+     "element": "text",
+     "text": "# Pagos",
+     "ref": "t"
+    },
+    {
+     "op": "add",
+     "element": "note",
+     "text": "Nota normal",
+     "ref": "n"
+    },
+    {
+     "op": "connect",
+     "from": "$q",
+     "to": "$w"
+    },
+    {
+     "op": "connect",
+     "from": "$w",
+     "to": "$d"
+    }
+   ]
+  },
+  {
+   "do": "snapshot"
+  },
+  {
+   "do": "apply",
+   "board": "Sistema",
+   "nameBatch": "turn",
+   "plan": [
+    {
+     "op": "edit",
+     "id": "@s",
+     "element": "diamond"
+    },
+    {
+     "op": "edit",
+     "id": "@w",
+     "element": "function"
+    },
+    {
+     "op": "edit",
+     "id": "@d",
+     "element": "note"
+    },
+    {
+     "op": "edit",
+     "id": "@n",
+     "element": "sticky",
+     "w": 300,
+     "h": 150
+    },
+    {
+     "op": "edit",
+     "id": "@q",
+     "text": "Pedidos nuevos"
+    }
+   ]
+  },
+  {
+   "do": "boardSnapshot",
+   "board": "Sistema"
+  },
+  {
+   "do": "undo",
+   "batch": "@turn"
+  },
+  {
+   "do": "boardSnapshot",
+   "board": "Sistema"
+  },
+  {
+   "do": "apply",
+   "board": "Sistema",
+   "plan": [
+    {
+     "op": "add",
+     "element": "spaceship",
+     "text": "x"
+    }
+   ]
+  },
+  {
+   "do": "apply",
+   "board": "Sistema",
+   "plan": [
+    {
+     "op": "add",
+     "kind": "column",
+     "element": "queue",
+     "title": "x"
+    }
+   ]
+  },
+  {
+   "do": "apply",
+   "board": "Sistema",
+   "plan": [
+    {
+     "op": "add",
+     "kind": "column",
+     "title": "Col",
+     "ref": "c"
+    },
+    {
+     "op": "add",
+     "element": "cylinder",
+     "text": "dentro",
+     "in": "$c"
+    }
+   ]
+  },
+  {
+   "do": "apply",
+   "board": "Sistema",
+   "plan": [
+    {
+     "op": "edit",
+     "id": "@c",
+     "element": "sticky"
+    }
+   ]
+  },
+  {
+   "do": "markdown",
+   "board": "Sistema",
+   "depth": 1
+  },
+  {
+   "do": "exportArchive",
+   "board": "Sistema",
+   "as": "arch"
+  },
+  {
+   "do": "importArchive",
+   "archive": "arch"
+  },
+  {
+   "do": "snapshot"
+  }
+ ]
+}

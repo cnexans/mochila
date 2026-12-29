@@ -25,6 +25,11 @@ public struct NewItem: Sendable {
         NewItem(kind: .note, content: ItemContent(text: text), color: color, placement: placement)
     }
 
+    /// A sticky note, a shape or any other entry of the catalogue.
+    public static func element(_ preset: ElementPreset, text: String, color: ItemColor? = nil, placement: Placement = .auto) -> NewItem {
+        NewItem(kind: .note, content: preset.content(text: text), color: color, w: preset.width, placement: placement)
+    }
+
     public static func column(_ title: String, placement: Placement = .auto) -> NewItem {
         NewItem(kind: .column, content: ItemContent(title: title), placement: placement)
     }
@@ -79,6 +84,9 @@ public struct ItemPatch: Sendable {
     /// ref only: retarget.
     public var linkedBoardId: String?
     public var linkedItemId: String??
+    /// note only: turns it into this element (`note` = the plain card). When the look changes, the card takes the
+    /// element's width and an automatic height, unless the patch sets them.
+    public var element: ElementPreset?
 
     public init(text: String? = nil, title: String? = nil, url: String? = nil, summary: String? = nil,
                 imageURL: String? = nil, siteName: String? = nil, color: ItemColor?? = nil, x: Double? = nil,
@@ -92,6 +100,7 @@ public struct ItemPatch: Sendable {
     public var isEmpty: Bool {
         text == nil && title == nil && url == nil && summary == nil && imageURL == nil && siteName == nil &&
             imageAssetId == nil && iconAssetId == nil && contentType == nil && channel == nil && color == nil && x == nil && y == nil && w == nil && h == nil && z == nil && linkedBoardId == nil && linkedItemId == nil
+            && element == nil
     }
 }
 
@@ -145,7 +154,10 @@ extension Writer {
 
         switch kind {
         case .note:
-            content = ItemContent(text: content.text ?? "")
+            var note = ItemContent(text: content.text ?? "")
+            note.look = content.look
+            note.icon = content.look == nil ? nil : content.icon
+            content = note
         case .link, .video:
             let raw = content.url ?? (content.videoId.map { "https://www.youtube.com/watch?v=\($0)" } ?? "")
             guard let url = URLTools.normalize(raw) else {
@@ -277,6 +289,15 @@ extension Writer {
         if let text = patch.text {
             guard item.kind == .note else { throw LienzoError(.invalid, "--text only applies to notes (card is a \(item.kind.rawValue))", hint: "use --title") }
             item.content.text = text
+        }
+        if let element = patch.element {
+            guard item.kind == .note else { throw LienzoError(.invalid, "only notes can become an element (card is a \(item.kind.rawValue))") }
+            if item.content.look != element.look?.rawValue {
+                if patch.w == nil { item.w = element.width }
+                if patch.h == nil { item.h = nil }
+            }
+            item.content.look = element.look?.rawValue
+            item.content.icon = element.icon
         }
         if let title = patch.title {
             switch item.kind {

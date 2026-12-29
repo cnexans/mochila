@@ -101,6 +101,10 @@ public struct LienzoSyncExporter {
                         content.append(("linkedItemId", .string(t.string)))
                     }
                 }
+                if let look = c.look {
+                    s("look", look)
+                    s("icon", c.icon)
+                }
                 s("siteName", c.siteName)
                 s("summary", c.summary)
                 if let text = c.text {
@@ -116,7 +120,7 @@ public struct LienzoSyncExporter {
                 s("url", c.url)
                 s("videoId", c.videoId)
                 content.sort { SyncWire.precedes($0.0, $1.0) }
-                try add(id: id, type: item.kind.syncTypeID,
+                try add(id: id, type: item.syncTypeID,
                         payload: LienzoSyncCodec.itemPayload(id: id, item: item, parentItemId: parentItem, content: content),
                         refs: parentItem.map { [$0] } ?? [], assets: assets)
             }

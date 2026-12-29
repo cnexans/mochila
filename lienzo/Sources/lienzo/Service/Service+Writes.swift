@@ -111,8 +111,13 @@ extension LienzoService {
         return itemOutput(r, verb: "Added")
     }
 
-    func addNote(board: String, text: String, input: CardInput) throws -> Output {
-        try addCard(board: board, kind: .note, content: ItemContent(text: text), input: input)
+    func addNote(board: String, text: String, element: String? = nil, input: CardInput) throws -> Output {
+        guard let preset = try element.map(ElementPreset.required) else {
+            return try addCard(board: board, kind: .note, content: ItemContent(text: text), input: input)
+        }
+        var input = input
+        input.w = input.w ?? preset.width
+        return try addCard(board: board, kind: .note, content: preset.content(text: text), input: input)
     }
 
     func addColumn(board: String, title: String, input: CardInput) throws -> Output {

@@ -58,6 +58,8 @@ enum Schema {
     static let colors = ["white", "yellow", "green", "blue", "red", "purple", "default"]
     static let colorHint = "Card color. Conventions: yellow = idea, green = decision, red = risk, purple = question; default/null = plain."
 
+    static let elementHint = "note: draw it as a sticky note, free text, a diagram shape or a system piece (queue, database, server…). Default note = plain card."
+
     static var intent: JSONValue {
         string("One short sentence saying why you are making this change (e.g. \"map of the Q1 launch risks\"). Shown to the user in the activity panel next to Undo; always set it.")
     }

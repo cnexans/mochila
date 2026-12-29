@@ -46,7 +46,7 @@ public final class LienzoSyncAdapter: SyncAdapter {
 
     /// Structural and element types with a working codec, ascending.
     public static var supportedTypes: [String] {
-        (SyncStructuralType.allCases.map(\.syncTypeID) + ItemKind.allCases.map(\.syncTypeID)).sorted(by: SyncWire.precedes)
+        (SyncStructuralType.allCases.map(\.syncTypeID) + ItemKind.allSyncTypeIDs).sorted(by: SyncWire.precedes)
     }
 
     /// The types this build sends in HELLO. Narrowed only to model an older build (tests, `lienzo sync serve

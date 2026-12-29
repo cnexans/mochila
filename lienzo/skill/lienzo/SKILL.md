@@ -70,7 +70,7 @@ lienzo board new "Title" [--parent /Path]       # root board, or child board + i
 lienzo board rename /Path "New title"
 lienzo board rm /Path                           # board + sub-boards + their cards (undoable)
 lienzo board permission /Path confirm           # free | confirm | readonly (agents may only tighten)
-lienzo add note /Path $'Title\nbody' [--near <card> --dir below] [--color yellow] [--in <column>]
+lienzo add note /Path $'Title\nbody' [--near <card> --dir below] [--color yellow] [--element sticky] [--in <column>]
 lienzo add note /Path "- [ ] task"              # checklist (text starting with '-' is fine; or: -- "- [ ] task")
 printf '%s\n' '- [ ] a' '- [ ] b' | lienzo add note /Path -   # long text from stdin
 lienzo add link /Path https://… [--title t]     # preview fetched: title, summary, image or site icon (PDF page 1,
@@ -85,7 +85,7 @@ lienzo add image /Path ./figure.png             # or an http(s) URL (≤ 5 MB, �
 lienzo add column /Path "To do"
 lienzo add board /Path "Sub-topic"              # child board
 lienzo link /Path --to "/Other#Card title"      # reference card
-lienzo edit <card> [--text …] [--title …] [--url …] [--color …] [--w …] [--h n|auto]
+lienzo edit <card> [--text …] [--title …] [--url …] [--element …] [--color …] [--w …] [--h n|auto]
                                                 # --url: the old preview is cleared and the new page's is fetched
                                                 # in the same batch (--no-fetch: leave it empty)
 lienzo move <cards…> --near <card> | --to x,y | --by dx,dy | --in <column> | --out | --board <b>
@@ -120,8 +120,8 @@ everything and names the op (`op #3 (connect): …`). Output: `{"batch","status"
 
 | op | fields |
 | --- | --- |
-| `add` | `kind` note\|link\|video\|image\|column\|board\|ref, `text`, `title`, `url`, `path` (image), `to` (ref), `color`, `w`; placement `x`+`y` \| `near`+`dir` \| `in` (column) + `index`; `board`; `ref` (name) |
-| `edit` | `id`/`ids`, `text`, `title`, `url`, `summary`, `color`, `x`, `y`, `w`, `h`, `in` |
+| `add` | `kind` note\|link\|video\|image\|column\|board\|ref, `element` (notes), `text`, `title`, `url`, `path` (image), `to` (ref), `color`, `w`; placement `x`+`y` \| `near`+`dir` \| `in` (column) + `index`; `board`; `ref` (name) |
+| `edit` | `id`/`ids`, `text`, `title`, `url`, `summary`, `element`, `color`, `x`, `y`, `w`, `h`, `in` |
 | `move` | `id`/`ids` + `to:[x,y]` \| `by:[dx,dy]` \| `near`(+`dir`) \| `in` \| `out:true` \| `board` |
 | `connect` | `from`, `to`, `label`, `color`, `style` (solid\|dashed\|dotted), `shape` (straight\|curved\|elbow) |
 | `disconnect` / `rm` | `id` (or `from`+`to`) / `id`/`ids` |
@@ -131,6 +131,21 @@ everything and names the op (`op #3 (connect): …`). Output: `{"batch","status"
 
 Without placement, cards are auto-placed without overlapping. For maps, add the nodes, connect them, then finish
 with `{"op":"layout","mode":"tree","items":["$a","$b",…]}` to arrange only your cards.
+
+## Elements (`--element`, `"element"` in plans and MCP)
+
+A note can be drawn as something else; its text, links, connections and columns work the same. `edit --element note`
+turns it back into a plain card.
+- `sticky` (sticky note, yellow unless `--color`), `text` (free text without a card, good for headings).
+- Shapes: `rectangle` (step), `diamond` (decision), `pill` (start/end), `ellipse`, `parallelogram` (data), `hexagon`,
+  `cylinder`, `cloud`.
+- Systems, with an icon: `queue`, `topic`, `database`, `cache`, `storage`, `warehouse`, `server`, `service`, `function`,
+  `worker`, `container`, `scheduler`, `gateway`, `load-balancer`, `webhook`, `firewall`, `auth`, `search`, `model`,
+  `monitoring`, `email`, `notification`, `payment`, `document`, `browser`, `mobile`, `user`, `cdn`, `external`.
+
+For an architecture diagram use one element per component with a short name (`{"op":"add","element":"queue","text":
+"Orders","ref":"q"}`), connect them in the direction of the data, and finish with a `tree` layout. Keep plain notes for
+anything longer than a couple of lines.
 
 ## Recipes
 

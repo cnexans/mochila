@@ -265,6 +265,20 @@ enum PureFunctions {
         case "geometry.validateSize":
             try Geometry.validateSize(v.doubleValue ?? .nan, "width")
             return .object(["ok": .bool(true)])
+        case "element.catalog":
+            return .object(["groups": .array(ElementPreset.groups.map { .array([.string($0.id), .string($0.title)]) }),
+                            "elements": .array(ElementPreset.all.map { e in
+                                .array([.string(e.id), .string(e.title), .string(e.group), e.look.map { .string($0.rawValue) } ?? .null,
+                                        e.icon.map(JSONValue.string) ?? .null, .number(e.width)])
+                            })])
+        case "element.icon": return ElementIcon.path(s()).map(pathJSON) ?? .null
+        case "element.search": return .array(ElementPreset.search(s()).map { .string($0.id) })
+        case "element.paths":
+            guard let look = ElementLook(rawValue: v["look"]?.stringValue ?? "") else { throw LienzoError(.invalid, "bad look") }
+            let p = look.paths(width: v["w"]?.doubleValue ?? 0, height: v["h"]?.doubleValue ?? 0, scale: v["scale"]?.doubleValue ?? 1)
+            return .object(["outline": pathJSON(p.outline), "detail": p.detail.map(pathJSON) ?? .null,
+                            "minHeight": .number(look.minHeight(width: v["w"]?.doubleValue ?? 0)), "isShape": .bool(look.isShape),
+                            "textArea": .array([.number(look.textArea.w), .number(look.textArea.h)])])
         case "connection.route":
             return try connectionRoute(v).map(routeJSON) ?? .null
         case "connection.preset":
@@ -439,7 +453,13 @@ enum PureFunctions {
         guard let shape = ConnectionShape(rawValue: v["shape"]?.stringValue ?? "") else { throw LienzoError(.invalid, "bad shape") }
         return ConnectionRoute.between(try rect(v["from"] ?? .null), try rect(v["to"] ?? .null), shape: shape,
                                        points: try v["points"]?.arrayValue?.map(point), gap: v["gap"]?.doubleValue ?? ConnectionRoute.gap,
-                                       scale: v["scale"]?.doubleValue ?? 1)
+                                       scale: v["scale"]?.doubleValue ?? 1,
+                                       fromLook: v["fromLook"]?.stringValue.flatMap(ElementLook.init(rawValue:)),
+                                       toLook: v["toLook"]?.stringValue.flatMap(ElementLook.init(rawValue:)))
+    }
+
+    static func pathJSON(_ p: ElementPath) -> JSONValue {
+        .array(p.commands.map { .array([.string(String($0.op))] + $0.values.map(JSONValue.number)) })
     }
 
     /// The route's bends, ends and measures, plus samples of the line (every 8th point) and its handles.

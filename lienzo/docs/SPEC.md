@@ -116,9 +116,9 @@ Commands:
 - `boards` — list boards (tree-ordered) with item counts.
 - `board new "Title" [--parent <board>]` (creates child board card in parent at auto position), `board rename <board> "Title"`, `board rm <board>` (soft delete board + its items), `board permission <board> free|confirm|readonly`.
 - `show <board> [--format md|json] [--depth N]` — full board read; md = readable outline grouped by columns/connections with ids; depth includes child/ref board summaries.
-- `add note <board> "text" [--at x,y | --near <item> --dir right|below] [--in <column>] [--color c] [--w n]`
+- `add note <board> "text" [--at x,y | --near <item> --dir right|below] [--in <column>] [--color c] [--element e] [--w n]`
 - `add link <board> <url> [--title t] [--no-fetch]` (YouTube URL -> video card), `add image <board> <path|url>`, `add board <board> "Title"` (child board), `add column <board> "Title"`.
-- `edit <item> [--text --title --url --color --w --h]`, `move <items...> (--to x,y | --by dx,dy | --near <item> [--dir] | --in <column> | --out)`.
+- `edit <item> [--text --title --url --element --color --w --h]`, `move <items...> (--to x,y | --by dx,dy | --near <item> [--dir] | --in <column> | --out)`.
 - `connect <from> <to> [--label l] [--color c] [--shape straight|curved|elbow]`, `disconnect <connectionId | from to>`, `rm <ids...>` (items/connections; deleting an item also soft-deletes its connections; deleting a `board` card does NOT delete the child board unless `--with-board`).
 - `link <board> --to <target>[#item]` (creates `ref` card; position options as add), `mv <board> --parent <board|/>`.
 - Navigation: `tree [path] [--depth N]`, `ls <board>`, `cat <item>`, `neighbors <ref> [--depth N] [--dir in|out|both]`, `backlinks <ref>`, `path <from> <to>`.

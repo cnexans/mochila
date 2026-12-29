@@ -26,11 +26,14 @@ public enum ConnectionRouter {
     /// New bends by connection id, only for the arrows that change. An arrow is rerouted when it passes behind a card
     /// or crosses another one; so are the automatic arrows leaving the same card, so a fan keeps one look. Arrows
     /// without problems, bent by hand or not, stay as they are. `columnOf`: column of each card inside one.
-    public static func tidy(frames: [String: Rect], columnOf: [String: String], connections: [Connection]) -> [String: Bend] {
+    /// `looks`: look of each note that has one (arrows touch the outline of a shape).
+    public static func tidy(frames: [String: Rect], columnOf: [String: String], looks: [String: ElementLook] = [:],
+                            connections: [Connection]) -> [String: Bend] {
         var lines: [String: [Point]] = [:]
         for c in connections {
             guard let from = frames[c.fromId], let to = frames[c.toId],
-                  let route = ConnectionRoute.between(from, to, shape: c.shape ?? .straight, points: c.points) else { continue }
+                  let route = ConnectionRoute.between(from, to, shape: c.shape ?? .straight, points: c.points,
+                                                        fromLook: looks[c.fromId], toLook: looks[c.toId]) else { continue }
             lines[c.id] = route.line
         }
         let drawn = connections.filter { lines[$0.id] != nil }
@@ -64,7 +67,7 @@ public enum ConnectionRouter {
             let others = placed.map { (line: lines[$0.id]!, related: $0.fromId == c.fromId || $0.toId == c.toId) }
             let a = center(from), b = center(to)
             var vertices: [Point]?
-            if min(abs(a.x - b.x), abs(a.y - b.y)) < aligned, let straight = ConnectionRoute.between(from, to, shape: .straight),
+            if min(abs(a.x - b.x), abs(a.y - b.y)) < aligned, let straight = ConnectionRoute.between(from, to, shape: .straight, fromLook: looks[c.fromId], toLook: looks[c.toId]),
                problems(c, straight.line, against: placed) == (0, 0) {
                 vertices = []
             }
@@ -72,7 +75,8 @@ public enum ConnectionRouter {
                 let mid = Point(x: (a.x + b.x) / 2, y: (a.y + b.y) / 2)
                 let points = vertices.map { Point(x: $0.x - mid.x, y: $0.y - mid.y) }
                 let bend = vertices.isEmpty ? Bend(shape: .straight, points: nil) : Bend(shape: .elbow, points: points)
-                if let route = ConnectionRoute.between(from, to, shape: bend.shape, points: bend.points) {
+                if let route = ConnectionRoute.between(from, to, shape: bend.shape, points: bend.points,
+                                                       fromLook: looks[c.fromId], toLook: looks[c.toId]) {
                     let before = problems(c, lines[c.id]!, against: placed), after = problems(c, route.line, against: placed)
                     if (after.hits, after.crossings) <= (before.hits, before.crossings) {
                         lines[c.id] = route.line

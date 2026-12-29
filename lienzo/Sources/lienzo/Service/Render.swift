@@ -80,6 +80,7 @@ enum Render {
         lines.append(d.deepLink)
         var geo = "position \(Text.position(it.x, it.y)) · width \(Text.number(it.w))"
         if let h = it.h { geo += " · height \(Text.number(h))" }
+        if let e = it.element, e.look != nil { geo += " · element \(e.id)" }
         if let c = it.color { geo += " · color \(c.rawValue)" }
         geo += " · v\(it.version) by \(it.updatedBy)"
         lines.append(geo)

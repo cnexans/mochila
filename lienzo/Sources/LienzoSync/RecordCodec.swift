@@ -22,8 +22,8 @@ public enum LienzoSyncCodec {
     /// Present only when the connection has them: a connection without a shape encodes as it did before shapes existed.
     public static let optionalConnectionKeys = ["points", "shape"]
     /// Content fields by name; all strings except `titleEdited` (bool).
-    public static let contentKeys = ["assetId", "channel", "contentType", "iconAssetId", "imageAssetId", "imageURL", "linkedBoardId",
-                                     "linkedItemId", "siteName", "summary", "text", "title", "titleEdited", "url", "videoId"]
+    public static let contentKeys = ["assetId", "channel", "contentType", "icon", "iconAssetId", "imageAssetId", "imageURL", "linkedBoardId",
+                                     "linkedItemId", "look", "siteName", "summary", "text", "title", "titleEdited", "url", "videoId"]
     public static let assetContentKeys = ["assetId", "iconAssetId", "imageAssetId"]
 
     // MARK: Reals
@@ -258,6 +258,9 @@ public enum LienzoSyncCodec {
             }
             content[member.key] = member.value
         }
+        // Only `lienzo.note.v2` carries a look, and always one.
+        guard (content["look"] != nil) == (type == ItemKind.elementSyncTypeID) else { throw fail("content.look") }
+        guard content["icon"] == nil || content["look"] != nil else { throw fail("content.icon") }
         guard case .int(let z)? = m["z"] else { throw fail("z") }
         let parent = try optUUID("parentItemId")
         let x = try optReal("x"), y = try optReal("y")

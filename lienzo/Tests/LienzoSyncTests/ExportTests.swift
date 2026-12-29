@@ -20,7 +20,7 @@ final class ExportTests: LienzoSyncTestCase {
         XCTAssertEqual(decoded, r.manifest)
         // Every advertised type (conformance/sync-types.txt) plus the structural ones: link and video included.
         XCTAssertEqual(decoded.requiredTypes, ["lienzo.board.v1", "lienzo.column.v1", "lienzo.connection.v1", "lienzo.image.v1",
-                                               "lienzo.link.v1", "lienzo.note.v1", "lienzo.ref.v1", "lienzo.root.v1",
+                                               "lienzo.link.v1", "lienzo.note.v1", "lienzo.note.v2", "lienzo.ref.v1", "lienzo.root.v1",
                                                "lienzo.video.v1"])
         XCTAssertEqual(Set(decoded.requiredTypes), Set(LienzoSyncAdapter.supportedTypes))
         // Every payload decodes strictly and hashes to its descriptor.
@@ -171,7 +171,7 @@ final class ExportTests: LienzoSyncTestCase {
         XCTAssertEqual(try adapter.documents(in: [SyncMessage.SubscribeRoot(id: la, recursive: false)]), [la])
         XCTAssertEqual(try adapter.documents(in: [SyncMessage.SubscribeRoot(id: roots[0].id, recursive: true)]), [la, lb].sorted())
         XCTAssertEqual(adapter.supportedTypes, LienzoSyncAdapter.supportedTypes)
-        XCTAssertEqual(adapter.supportedTypes.count, 9)
+        XCTAssertEqual(adapter.supportedTypes.count, 10)
         _ = try store.write(actor: Actor.user) { try $0.addNote(to: b.id, text: "x") }
         XCTAssertEqual(try adapter.changes(since: feed.generation).documents, [lb])
     }

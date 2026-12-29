@@ -169,6 +169,11 @@ public struct ItemContent: Codable, Hashable, Sendable {
     /// link/video: `true` when the title was typed by the user or an agent (`editItem` with a title), not fetched:
     /// "Actualizar vista previa" (`LinkPreviewMode.refresh`) then keeps it. Absent otherwise; cleared with the title.
     public var titleEdited: Bool?
+    /// note: how it is drawn (`ElementLook`); absent = the plain card. Kept as text so that a look added by a later
+    /// version survives an edit made here.
+    public var look: String?
+    /// note: icon drawn above the text of a shape (`ElementIcon`).
+    public var icon: String?
 
     public init(text: String? = nil, url: String? = nil, title: String? = nil, summary: String? = nil,
                 imageURL: String? = nil, siteName: String? = nil, assetId: String? = nil,
@@ -277,6 +282,7 @@ public struct Item: Codable, Identifiable, Hashable, Sendable {
         switch kind {
         case .note:
             let text = content.text ?? ""
+            if let look { return look.estimatedHeight(text: text, width: w, icon: content.icon != nil) }
             let charsPerLine = max(10, (w - 24) / 7.2)
             let lines = MarkdownText.lines(text)
                 .reduce(0.0) { $0 + max(1, ceil(Double($1.count) / charsPerLine)) }

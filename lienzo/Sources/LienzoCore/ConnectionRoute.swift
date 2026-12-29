@@ -179,9 +179,10 @@ public struct ConnectionRoute: Hashable, Sendable {
     private static let cornerSteps = 8
 
     /// Route between two card frames. `points` are the stored bend points (relative to the midpoint between both
-    /// centers, board units). Nil when nothing sensible can be drawn: overlapping cards without bend points.
+    /// centers, board units). `fromLook`, `toLook`: looks of the cards; arrows touch the outline of a shape, not its box. Nil when nothing sensible can be drawn: overlapping cards without bend points.
     public static func between(_ from: Rect, _ to: Rect, shape: ConnectionShape, points: [Point]? = nil,
-                               gap: Double = ConnectionRoute.gap, scale: Double = 1) -> ConnectionRoute? {
+                               gap: Double = ConnectionRoute.gap, scale: Double = 1,
+                               fromLook: ElementLook? = nil, toLook: ElementLook? = nil) -> ConnectionRoute? {
         let mid = middle(from, to)
         let vertices: [Point]
         if shape == .straight {
@@ -189,15 +190,15 @@ public struct ConnectionRoute: Hashable, Sendable {
         } else if let points, !points.isEmpty {
             vertices = points.map { Point(x: mid.x + $0.x * scale, y: mid.y + $0.y * scale) }
         } else if shape == .curved {
-            vertices = arcVertices(from, to, gap: gap)
+            vertices = arcVertices(from, to, gap: gap, fromLook, toLook)
         } else {
             vertices = stepVertices(from, to, scale: scale)
         }
         guard let first = vertices.first, let last = vertices.last else {
-            guard let s = straightSegment(from, to, gap: gap) else { return nil }
+            guard let s = straightSegment(from, to, gap: gap, fromLook, toLook) else { return nil }
             return ConnectionRoute(shape: shape, from: from, to: to, scale: scale, vertices: [], pieces: [[s.start, s.end]])
         }
-        let nodes = [attach(shape, from, first, gap: gap)] + vertices + [attach(shape, to, last, gap: gap)]
+        let nodes = [attach(shape, from, first, gap: gap, fromLook)] + vertices + [attach(shape, to, last, gap: gap, toLook)]
         let pieces = shape == .curved ? curvePieces(nodes) : elbowPieces(nodes, radius: cornerRadius * scale)
         return ConnectionRoute(shape: shape, from: from, to: to, scale: scale, vertices: vertices, pieces: pieces)
     }
@@ -295,7 +296,7 @@ public struct ConnectionRoute: Hashable, Sendable {
     private static func isOutside(_ p: Point, _ r: Rect) -> Bool { p.x < r.x || p.x > r.maxX || p.y < r.y || p.y > r.maxY }
 
     /// Where the ray from the center of `r` toward `target` leaves it, pushed `gap` further.
-    private static func borderPoint(_ r: Rect, toward target: Point, gap: Double) -> Point {
+    private static func borderPoint(_ r: Rect, toward target: Point, gap: Double, _ look: ElementLook?) -> Point {
         let c = center(r)
         let dx = target.x - c.x, dy = target.y - c.y
         let l = (dx * dx + dy * dy).squareRoot()
@@ -303,36 +304,55 @@ public struct ConnectionRoute: Hashable, Sendable {
         let tx: Double = dx == 0 ? .infinity : r.w / 2 / abs(dx)
         let ty: Double = dy == 0 ? .infinity : r.h / 2 / abs(dy)
         let t = min(tx, ty)
-        return Point(x: c.x + dx * t + dx / l * gap, y: c.y + dy * t + dy / l * gap)
+        let border = outlinePoint(look, r, from: Point(x: c.x + dx * t, y: c.y + dy * t), to: c)
+        return Point(x: border.x + dx / l * gap, y: border.y + dy / l * gap)
+    }
+
+    /// Where the segment from the border of `r` to `inner` enters the outline of `look`; `outer` when `inner` is outside.
+    private static func outlinePoint(_ look: ElementLook?, _ r: Rect, from outer: Point, to inner: Point) -> Point {
+        guard let look, look.hasOwnBorder else { return outer }
+        let c = center(r)
+        func inside(_ p: Point) -> Bool { look.contains(x: p.x - c.x, y: p.y - c.y, width: r.w, height: r.h) }
+        guard inside(inner) else { return outer }
+        var out = 0.0, into = 1.0
+        for _ in 0..<30 {
+            let m = (out + into) / 2
+            if inside(lerp(outer, inner, m)) { into = m } else { out = m }
+        }
+        return lerp(outer, inner, into)
     }
 
     /// End of the arrow at `r` when its first bend is `p`. An elbow leaves the side facing the bend at a right angle.
-    private static func attach(_ shape: ConnectionShape, _ r: Rect, _ p: Point, gap: Double) -> Point {
+    private static func attach(_ shape: ConnectionShape, _ r: Rect, _ p: Point, gap: Double, _ look: ElementLook?) -> Point {
         if shape == .elbow {
+            let c = center(r)
             if p.x >= r.x, p.x <= r.maxX {
-                if p.y < r.y { return Point(x: p.x, y: r.y - gap) }
-                if p.y > r.maxY { return Point(x: p.x, y: r.maxY + gap) }
+                if p.y < r.y { return Point(x: p.x, y: outlinePoint(look, r, from: Point(x: p.x, y: r.y), to: Point(x: p.x, y: c.y)).y - gap) }
+                if p.y > r.maxY { return Point(x: p.x, y: outlinePoint(look, r, from: Point(x: p.x, y: r.maxY), to: Point(x: p.x, y: c.y)).y + gap) }
             } else if p.y >= r.y, p.y <= r.maxY {
-                return Point(x: p.x < r.x ? r.x - gap : r.maxX + gap, y: p.y)
+                let left = p.x < r.x
+                let side = outlinePoint(look, r, from: Point(x: left ? r.x : r.maxX, y: p.y), to: Point(x: c.x, y: p.y)).x
+                return Point(x: left ? side - gap : side + gap, y: p.y)
             }
         }
-        return borderPoint(r, toward: p, gap: gap)
+        return borderPoint(r, toward: p, gap: gap, look)
     }
 
     /// Segment between the borders along the line joining the centers; nil when the cards overlap.
-    private static func straightSegment(_ from: Rect, _ to: Rect, gap: Double) -> (start: Point, end: Point)? {
+    private static func straightSegment(_ from: Rect, _ to: Rect, gap: Double, _ fromLook: ElementLook? = nil,
+                                        _ toLook: ElementLook? = nil) -> (start: Point, end: Point)? {
         let a = center(from), b = center(to)
         guard dist(a, b) > 1 else { return nil }
-        let start = borderPoint(from, toward: b, gap: gap)
-        let end = borderPoint(to, toward: a, gap: gap)
+        let start = borderPoint(from, toward: b, gap: gap, fromLook)
+        let end = borderPoint(to, toward: a, gap: gap, toLook)
         // When the frames overlap the border points cross.
         guard (end.x - start.x) * (b.x - a.x) + (end.y - start.y) * (b.y - a.y) > 2 else { return nil }
         return (start, end)
     }
 
     /// Automatic bend of a curve (C): halfway, to the left of the arrow's direction (above, left to right).
-    private static func arcVertices(_ from: Rect, _ to: Rect, gap: Double) -> [Point] {
-        guard let (s, e) = straightSegment(from, to, gap: gap) else { return [] }
+    private static func arcVertices(_ from: Rect, _ to: Rect, gap: Double, _ fromLook: ElementLook?, _ toLook: ElementLook?) -> [Point] {
+        guard let (s, e) = straightSegment(from, to, gap: gap, fromLook, toLook) else { return [] }
         let m = lerp(s, e, 0.5)
         return [Point(x: m.x + (e.y - s.y) * 0.25, y: m.y - (e.x - s.x) * 0.25)]
     }

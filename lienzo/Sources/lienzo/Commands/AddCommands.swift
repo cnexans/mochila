@@ -11,13 +11,16 @@ struct AddCommand: ParsableCommand {
     struct Note: ParsableCommand {
         static let configuration = CommandConfiguration(
             commandName: "note",
-            abstract: "Add a markdown note. First line = title. '[[Board]]' / '[[Board#Card]]' create wiki links.")
+            abstract: "Add a markdown note. First line = title. '[[Board]]' / '[[Board#Card]]' create wiki links.",
+            discussion: "Elements (--element): \(ElementPreset.ids.joined(separator: ", ")).")
 
         @Argument(help: "Board reference.") var board: String
         @Argument(help: "Markdown text ('-' reads stdin).") var text: String
         @Option(name: .customLong("in"), help: ArgumentHelp("Put the card inside this column.", valueName: "column"))
         var column: String?
-        @Option(help: "Width in px (default 220).") var w: Double?
+        @Option(help: "Draw it as a sticky note, free text, a shape or a system piece (queue, database…; list below).")
+        var element: String?
+        @Option(help: "Width in px (default 220, or the element's own).") var w: Double?
         @OptionGroup var placement: PlacementOptions
         @OptionGroup var common: CommonOptions
         @OptionGroup var output: FormatOptions
@@ -26,7 +29,7 @@ struct AddCommand: ParsableCommand {
             let ctx = CLIContext(common, output)
             let body = text == "-" ? String(decoding: try Parse.readInput("-"), as: UTF8.self)
                 .trimmingCharacters(in: .newlines) : text
-            ctx.emit(try ctx.service().addNote(board: board, text: body, input: try placement.cardInput(column: column, w: w)))
+            ctx.emit(try ctx.service().addNote(board: board, text: body, element: element, input: try placement.cardInput(column: column, w: w)))
         }
     }
 
