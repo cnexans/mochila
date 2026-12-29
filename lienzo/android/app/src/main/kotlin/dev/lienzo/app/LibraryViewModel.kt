@@ -18,6 +18,7 @@ import dev.lienzo.core.ConnectionPatch
 import dev.lienzo.core.ConnectionPoint
 import dev.lienzo.core.ConnectionShape
 import dev.lienzo.core.DeepLink
+import dev.lienzo.core.ElementPreset
 import dev.lienzo.core.Item
 import dev.lienzo.core.ItemColor
 import dev.lienzo.core.ItemKind
@@ -31,6 +32,7 @@ import dev.lienzo.core.LinkPreviewMode
 import dev.lienzo.core.LinkPreviewOutcome
 import dev.lienzo.core.LinkPreviewer
 import dev.lienzo.core.MoveTarget
+import dev.lienzo.core.NewItem
 import dev.lienzo.core.Placement
 import dev.lienzo.core.PlacementDirection
 import dev.lienzo.core.SearchHit
@@ -41,6 +43,7 @@ import dev.lienzo.core.Writer
 import dev.lienzo.core.acceptBatch
 import dev.lienzo.core.activity
 import dev.lienzo.core.addColumn
+import dev.lienzo.core.addItem
 import dev.lienzo.core.addRef
 import dev.lienzo.core.batches
 import dev.lienzo.core.boardInfo
@@ -55,6 +58,7 @@ import dev.lienzo.core.duplicateItems
 import dev.lienzo.core.editItem
 import dev.lienzo.core.exportArchive
 import dev.lienzo.core.importArchive
+import dev.lienzo.core.look
 import dev.lienzo.core.readArchive
 import dev.lienzo.core.writeArchive
 import dev.lienzo.core.moveItems
@@ -328,7 +332,7 @@ class LibraryViewModel @JvmOverloads constructor(
 
     /** Card title with Spanish fallbacks (the core's are English). */
     private fun title(s: LienzoStore, i: Item): String = when (i.kind) {
-        ItemKind.NOTE -> i.intrinsicTitle ?: "Nota sin título"
+        ItemKind.NOTE -> i.intrinsicTitle ?: if (i.look != null) typeName(i) else "Nota sin título"
         ItemKind.IMAGE -> i.content.title?.takeIf { it.isNotEmpty() } ?: i.content.assetId?.let { s.asset(it)?.originalName } ?: "Imagen"
         ItemKind.COLUMN -> i.intrinsicTitle ?: "Columna"
         ItemKind.LINK -> LinkDisplay.title(i.content, "Enlace")
@@ -491,6 +495,18 @@ class LibraryViewModel @JvmOverloads constructor(
             ContentImport.addNote(w, b, text, ContentImport.freeSpot(w.store, b, cx, cy, ItemKind.NOTE.defaultWidth, 60.0))
         }) { then?.invoke(it) }
     }
+
+    /** A sticky note, a shape or any other element centred at world point (`cx`, `cy`) without overlapping other cards. */
+    fun addElementNear(preset: ElementPreset, cx: Double, cy: Double, then: ((Item) -> Unit)? = null) {
+        val b = board() ?: return
+        val spec = NewItem.element(preset, preset.initialText)
+        val h = Item(boardId = b, kind = ItemKind.NOTE, w = preset.width, content = spec.content).estimatedHeight
+        write("nuevo elemento", body = { w ->
+            w.addItem(b, spec.copy(placement = ContentImport.freeSpot(w.store, b, cx, cy, preset.width, h)))
+        }) { then?.invoke(it) }
+    }
+
+    fun convert(id: String, preset: ElementPreset) = write("convertir", body = { it.editItem(id, ItemPatch(element = preset)) })
 
     /**
      * Link or video card near (`cx`, `cy`), on the canvas at once as the core's placeholder (URL, site = host; YouTube
@@ -688,8 +704,12 @@ class LibraryViewModel @JvmOverloads constructor(
 
     fun editNote(id: String, text: String) = write("editar nota", body = { it.editItem(id, ItemPatch(text = text)) })
 
-    /** Commits an inline edit: an empty new note is removed instead of kept blank. */
-    fun finishNoteEdit(id: String, original: String, text: String) {
+    /** Commits an inline edit: an empty new note is removed instead of kept blank, unless [keepsEmpty] (sticky notes and shapes). */
+    fun finishNoteEdit(id: String, original: String, text: String, keepsEmpty: Boolean = false) {
+        if (keepsEmpty) {
+            if (text != original) editNote(id, text)
+            return
+        }
         if (text == original) {
             if (text.isBlank()) write("eliminar nota vacía", body = { it.delete(listOf(id)) })
             return

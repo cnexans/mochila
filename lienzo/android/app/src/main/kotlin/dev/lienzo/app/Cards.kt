@@ -61,14 +61,17 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.SubcomposeAsyncImage
 import coil.compose.SubcomposeAsyncImageContent
+import dev.lienzo.core.ElementLook
 import dev.lienzo.core.Item
 import dev.lienzo.core.ItemKind
+import dev.lienzo.core.look
 import java.io.File
 
 /** Text style of card bodies (14/20 as in the mockup). */
@@ -121,26 +124,35 @@ fun markdownText(src: String, onWikiLink: (String) -> Unit, onUrl: (String) -> U
 
 /** A note's markdown: headings, checklists (tap to toggle), lists, quotes, code. */
 @Composable
-fun NoteMarkdown(item: Item, callbacks: CardCallbacks, modifier: Modifier = Modifier) {
+fun NoteMarkdown(
+    item: Item, callbacks: CardCallbacks, modifier: Modifier = Modifier,
+    /** Text of the body; headings and code keep their proportion to it. */
+    base: TextStyle = CardText,
+    /** Shown when the note has no text. */
+    placeholder: String = "Nota vacía",
+) {
     val text = item.content.text ?: ""
     val blocks = remember(text) { MarkdownBlocks.parse(text) }
     val colors = LocalLienzoColors.current
     val onSurface = MaterialTheme.colorScheme.onSurface
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    val ratio = base.fontSize.value / CardText.fontSize.value
+    // Text follows the alignment of the style over the whole width.
+    val wide = if (base.textAlign == TextAlign.Center) Modifier.fillMaxWidth() else Modifier
     Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        if (blocks.isEmpty()) {
-            Text("Nota vacía", style = CardText, color = muted, fontStyle = FontStyle.Italic)
+        if (blocks.isEmpty() && placeholder.isNotEmpty()) {
+            Text(placeholder, style = base, color = muted, fontStyle = FontStyle.Italic)
         }
         for (b in blocks) {
             when (b) {
                 is MarkdownBlocks.Block.Heading -> Text(
                     markdownText(b.text, callbacks.onWikiLink, callbacks.onUrl, colors.reference),
-                    style = CardText.copy(
-                        fontSize = when (b.level) { 1 -> 18.sp; 2 -> 16.sp; else -> 15.sp },
-                        lineHeight = when (b.level) { 1 -> 24.sp; 2 -> 22.sp; else -> 20.sp },
+                    style = base.copy(
+                        fontSize = (when (b.level) { 1 -> 18.sp; 2 -> 16.sp; else -> 15.sp }) * ratio,
+                        lineHeight = (when (b.level) { 1 -> 24.sp; 2 -> 22.sp; else -> 20.sp }) * ratio,
                         fontWeight = FontWeight.SemiBold,
                     ),
-                    color = onSurface,
+                    color = onSurface, modifier = wide,
                 )
                 is MarkdownBlocks.Block.Task -> Row(Modifier.padding(start = (b.indent * 14).dp), verticalAlignment = Alignment.Top) {
                     Icon(
@@ -154,28 +166,28 @@ fun NoteMarkdown(item: Item, callbacks: CardCallbacks, modifier: Modifier = Modi
                     Spacer(Modifier.width(6.dp))
                     Text(
                         markdownText(b.text, callbacks.onWikiLink, callbacks.onUrl, colors.reference),
-                        style = CardText.copy(textDecoration = if (b.checked) TextDecoration.LineThrough else null),
+                        style = base.copy(textDecoration = if (b.checked) TextDecoration.LineThrough else null),
                         color = if (b.checked) muted else onSurface,
                     )
                 }
                 is MarkdownBlocks.Block.Bullet -> Row(Modifier.padding(start = (b.indent * 14).dp)) {
-                    Text("•", style = CardText, color = muted, modifier = Modifier.width(14.dp))
-                    Text(markdownText(b.text, callbacks.onWikiLink, callbacks.onUrl, colors.reference), style = CardText, color = onSurface)
+                    Text("•", style = base, color = muted, modifier = Modifier.width(14.dp))
+                    Text(markdownText(b.text, callbacks.onWikiLink, callbacks.onUrl, colors.reference), style = base, color = onSurface)
                 }
                 is MarkdownBlocks.Block.Numbered -> Row(Modifier.padding(start = (b.indent * 14).dp)) {
-                    Text("${b.number}.", style = CardText, color = muted, modifier = Modifier.padding(end = 4.dp))
-                    Text(markdownText(b.text, callbacks.onWikiLink, callbacks.onUrl, colors.reference), style = CardText, color = onSurface)
+                    Text("${b.number}.", style = base, color = muted, modifier = Modifier.padding(end = 4.dp))
+                    Text(markdownText(b.text, callbacks.onWikiLink, callbacks.onUrl, colors.reference), style = base, color = onSurface)
                 }
                 is MarkdownBlocks.Block.Quote -> Row {
                     Box(Modifier.width(3.dp).height(20.dp).background(colors.cardBorder))
                     Spacer(Modifier.width(8.dp))
-                    Text(markdownText(b.text, callbacks.onWikiLink, callbacks.onUrl, colors.reference), style = CardText, color = muted, fontStyle = FontStyle.Italic)
+                    Text(markdownText(b.text, callbacks.onWikiLink, callbacks.onUrl, colors.reference), style = base, color = muted, fontStyle = FontStyle.Italic)
                 }
                 is MarkdownBlocks.Block.Paragraph -> Text(
-                    markdownText(b.text, callbacks.onWikiLink, callbacks.onUrl, colors.reference), style = CardText, color = onSurface,
+                    markdownText(b.text, callbacks.onWikiLink, callbacks.onUrl, colors.reference), style = base, color = onSurface, modifier = wide,
                 )
                 is MarkdownBlocks.Block.Code -> Text(
-                    b.text, style = CardText.copy(fontFamily = FontFamily.Monospace, fontSize = 12.sp, lineHeight = 17.sp), color = onSurface,
+                    b.text, style = base.copy(fontFamily = FontFamily.Monospace, fontSize = 12.sp, lineHeight = 17.sp, textAlign = TextAlign.Start), color = onSurface,
                     modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(6.dp)).background(Color(0x14808080)).padding(6.dp),
                 )
                 is MarkdownBlocks.Block.Rule -> HorizontalDivider(Modifier.padding(vertical = 4.dp), color = colors.cardBorder)
@@ -405,7 +417,7 @@ fun BoardCardContent(
                 for (row in preview.chunked(2)) {
                     Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         for (p in row) {
-                            Box(Modifier.weight(1f).fillMaxSize().clip(RoundedCornerShape(4.dp)).background(colors.tint(p.color)).border(0.5.dp, colors.cardBorder, RoundedCornerShape(4.dp)).padding(horizontal = 4.dp)) {
+                            Box(Modifier.weight(1f).fillMaxSize().clip(RoundedCornerShape(4.dp)).background(if (p.look == ElementLook.STICKY) colors.sticky(p.color) else colors.tint(p.color)).border(0.5.dp, colors.cardBorder, RoundedCornerShape(4.dp)).padding(horizontal = 4.dp)) {
                                 Text(p.intrinsicTitle ?: "", style = TextStyle(fontSize = 8.sp, lineHeight = 10.sp), maxLines = 2, overflow = TextOverflow.Ellipsis, color = muted)
                             }
                         }

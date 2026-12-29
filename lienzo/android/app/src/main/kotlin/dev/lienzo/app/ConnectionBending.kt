@@ -36,6 +36,7 @@ import dev.lienzo.core.ConnectionPoint
 import dev.lienzo.core.ConnectionPreset
 import dev.lienzo.core.ConnectionRoute
 import dev.lienzo.core.ConnectionShape
+import dev.lienzo.core.ElementLook
 import dev.lienzo.core.Rect
 
 /**
@@ -72,15 +73,15 @@ data class BendState(
  * Route of [c] between two card frames (board units), with the bend in progress. Null when the connection has no
  * shape (the app's default curve, [ConnectionCurve], is drawn instead) or nothing can be drawn between the cards.
  */
-fun routeOf(c: Connection, a: Rect, b: Rect, bend: BendState?): ConnectionRoute? {
+fun routeOf(c: Connection, a: Rect, b: Rect, bend: BendState?, fromLook: ElementLook? = null, toLook: ElementLook? = null): ConnectionRoute? {
     val live = bend?.takeIf { it.appliesTo(c) }
     val shape = (if (live != null) live.shape else c.shape) ?: return null
-    return ConnectionRoute.between(a, b, shape, if (live != null) live.points else c.points)
+    return ConnectionRoute.between(a, b, shape, if (live != null) live.points else c.points, fromLook = fromLook, toLook = toLook)
 }
 
 /** Where the handles of [c] go: its route, or a straight one for a connection without a shape. */
-fun handleRouteOf(c: Connection, a: Rect, b: Rect): ConnectionRoute? =
-    ConnectionRoute.between(a, b, c.shape ?: ConnectionShape.STRAIGHT, c.points)
+fun handleRouteOf(c: Connection, a: Rect, b: Rect, fromLook: ElementLook? = null, toLook: ElementLook? = null): ConnectionRoute? =
+    ConnectionRoute.between(a, b, c.shape ?: ConnectionShape.STRAIGHT, c.points, fromLook = fromLook, toLook = toLook)
 
 /**
  * One draggable point of the connection being bent, in the board layer: a ring on a bend point (double tap removes

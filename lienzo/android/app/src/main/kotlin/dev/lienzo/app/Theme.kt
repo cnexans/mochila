@@ -35,6 +35,16 @@ data class LienzoColors(
         ItemColor.PURPLE -> if (dark) Color(0xFF33284B) else Color(0xFFECE4FF)
     }
 
+    /** Sticky notes have a palette of their own, more vivid; yellow unless a color was chosen. */
+    fun sticky(color: ItemColor?): Color = when (color) {
+        null, ItemColor.YELLOW -> if (dark) Color(0xFF6B5A14) else Color(0xFFFFE88A)
+        ItemColor.GREEN -> if (dark) Color(0xFF245C36) else Color(0xFFB7EBC0)
+        ItemColor.BLUE -> if (dark) Color(0xFF1F4A80) else Color(0xFFB5D8FF)
+        ItemColor.RED -> if (dark) Color(0xFF7A332E) else Color(0xFFFFB8B0)
+        ItemColor.PURPLE -> if (dark) Color(0xFF4B3A80) else Color(0xFFD9C6FF)
+        ItemColor.WHITE -> if (dark) Color(0xFF3A3A3E) else Color(0xFFFFFFFF)
+    }
+
     /** Swatch / connection stroke for a named color. */
     fun accent(color: ItemColor?): Color = when (color) {
         null -> if (dark) Color(0xFF55555A) else Color(0xFFC9C5BD)

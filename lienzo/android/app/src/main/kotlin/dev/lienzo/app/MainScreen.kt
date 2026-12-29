@@ -37,6 +37,7 @@ import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.outlined.AccountTree
+import androidx.compose.material.icons.outlined.Category
 import androidx.compose.material.icons.outlined.ContentPaste
 import androidx.compose.material.icons.outlined.Dashboard
 import androidx.compose.material.icons.outlined.Delete
@@ -139,6 +140,9 @@ class AppHost(
 /** Dialogs and sheets of the main screen (one at a time). */
 private sealed class Overlay {
     object NewCard : Overlay()
+
+    /** «Elementos»: a new one, or the look of `convert`. */
+    data class Elements(val convert: Item? = null) : Overlay()
     object NewRootBoard : Overlay()
     data class NewChildBoard(val parentId: String, val onCanvas: Boolean) : Overlay()
     data class RenameBoard(val entry: BoardListEntry) : Overlay()
@@ -212,6 +216,7 @@ fun LienzoApp(state: LibraryState, vm: LibraryViewModel, host: AppHost) {
             onOpenExternal = host.openYouTube,
             onViewImage = { overlay = Overlay.ViewImage(it) },
             onEditTitle = { overlay = Overlay.EditTitle(it) },
+            onConvert = { overlay = Overlay.Elements(it) },
             onConnectionTap = { overlay = Overlay.EditConnection(it) },
             onWikiLink = { target ->
                 scope.launch {
@@ -281,6 +286,7 @@ fun LienzoApp(state: LibraryState, vm: LibraryViewModel, host: AppHost) {
                 val (cx, cy) = center()
                 when (kind) {
                     NewCardKind.NOTE -> vm.addNoteNear("", cx, cy) { item -> controller?.selectedId = item.id; controller?.editingId = item.id }
+                    NewCardKind.ELEMENT -> overlay = Overlay.Elements()
                     NewCardKind.LINK -> overlay = Overlay.NewLink
                     NewCardKind.IMAGE -> host.pickImages(cx, cy)
                     NewCardKind.COLUMN -> overlay = Overlay.NewColumn
@@ -295,6 +301,12 @@ fun LienzoApp(state: LibraryState, vm: LibraryViewModel, host: AppHost) {
                 }
             },
         )
+        is Overlay.Elements -> ElementSheet(if (o.convert == null) "Elementos" else "Convertir en", onDismiss = { overlay = null }) { preset ->
+            overlay = null
+            val (cx, cy) = center()
+            if (o.convert != null) vm.convert(o.convert.id, preset)
+            else vm.addElementNear(preset, cx, cy) { item -> controller?.selectedId = item.id; controller?.editingId = item.id }
+        }
         Overlay.NewRootBoard -> TextPromptDialog("Nuevo tablero", "Título", confirm = "Crear", validate = UserErrors::isValidBoardTitle,
             problem = UserErrors::boardTitleProblem, onDismiss = { overlay = null }) {
             overlay = null
@@ -657,6 +669,7 @@ private fun MenuEntry(text: String, icon: ImageVector, tag: String, destructive:
 /** Kinds offered by "Nueva tarjeta". */
 enum class NewCardKind(val label: String, val icon: ImageVector, val tag: String) {
     NOTE("Nota", Icons.AutoMirrored.Outlined.StickyNote2, "note"),
+    ELEMENT("Elementos", Icons.Outlined.Category, "elements"),
     LINK("Enlace o video", Icons.Outlined.Link, "link"),
     IMAGE("Imagen", Icons.Outlined.Image, "image"),
     COLUMN("Columna", Icons.Outlined.ViewColumn, "column"),

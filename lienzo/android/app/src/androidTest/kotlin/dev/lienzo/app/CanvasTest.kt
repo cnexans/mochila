@@ -370,6 +370,25 @@ class CanvasTest {
     }
 
     @Test
+    fun elementsSheetAddsAQueueThatCanBecomeASticky() {
+        compose.onNodeWithTag("fab.newCard").performClick()
+        compose.onNodeWithTag("newCard.elements").performClick()
+        compose.onNodeWithTag("elements.search").performTextInput("cola")
+        waitFor("elements.queue")
+        compose.onNodeWithTag("elements.queue").performClick()
+        val queue = eventually(what = "queue") { s -> s.items(board.id).firstOrNull { it.content.look == "queue" } }
+        assertEquals(ItemKind.NOTE, queue.kind)
+        assertEquals("Cola", queue.content.text)
+        waitFor("note.done")
+        compose.onNodeWithTag("note.done").performClick()
+        longPressMenu(queue.id, "menu.convert")
+        waitFor("elements.sticky")
+        compose.onNodeWithTag("elements.sticky").performClick()
+        val sticky = eventually(what = "sticky") { s -> s.item(queue.id)?.takeIf { it.content.look == "sticky" } }
+        assertEquals("Cola", sticky.content.text)
+    }
+
+    @Test
     fun newCardSheetAddsAVideoFromAYouTubeUrl() {
         compose.onNodeWithTag("fab.newCard").performClick()
         compose.onNodeWithTag("newCard.link").performClick()

@@ -31,6 +31,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.material.icons.outlined.Category
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.FilterNone
@@ -88,6 +89,7 @@ import androidx.compose.ui.semantics.SemanticsPropertyKey
 import androidx.compose.ui.semantics.SemanticsPropertyReceiver
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
@@ -100,12 +102,14 @@ import dev.lienzo.core.BoardListEntry
 import dev.lienzo.core.Connection
 import dev.lienzo.core.ConnectionPoint
 import dev.lienzo.core.ConnectionStyle
+import dev.lienzo.core.ElementLook
 import dev.lienzo.core.Geometry
 import dev.lienzo.core.Item
 import dev.lienzo.core.ItemColor
 import dev.lienzo.core.ItemKind
 import dev.lienzo.core.Placement
 import dev.lienzo.core.Rect
+import dev.lienzo.core.look
 import dev.mochila.sync.Sha256Hex
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -114,6 +118,7 @@ import kotlin.math.roundToInt
 
 private const val MIN_CARD_WIDTH = 80f
 private const val MAX_CARD_WIDTH = 2400f
+private const val MIN_CARD_HEIGHT = 36f
 
 /** Canvas camera, exposed to UI tests (pinch zoom / pan assertions). */
 val CanvasViewportKey = SemanticsPropertyKey<Viewport>("CanvasViewport")
@@ -169,13 +174,16 @@ class CanvasUi(
     val onOpenExternal: (Item) -> Unit,
     val onViewImage: (Item) -> Unit,
     val onEditTitle: (Item) -> Unit,
+    /** «Convertir en…» on a note: choose the element it becomes. */
+    val onConvert: (Item) -> Unit,
     val onConnectionTap: (Connection) -> Unit,
     val onWikiLink: (String) -> Unit,
     val onCopy: (label: String, text: String) -> Unit,
 )
 
 private data class DragState(val startVersion: Int, val offset: Offset, val active: Boolean)
-private data class ResizeState(val startVersion: Int, val width: Float, val active: Boolean)
+/** [height]: only for notes with a look (their minimum height); [startHeight]: when the drag began. */
+private data class ResizeState(val startVersion: Int, val width: Float, val active: Boolean, val height: Float? = null, val startHeight: Float = height ?: 0f)
 private data class CardMenuState(val itemId: String, val at: Offset)
 
 /**
@@ -220,6 +228,9 @@ fun BoardCanvas(
 
     fun heightOf(item: Item): Double = sizes[item.id]?.let { it.height / density.toDouble() } ?: item.estimatedHeight
     fun widthOf(item: Item): Double = resizes[item.id]?.takeIf { it.active || it.startVersion == item.version }?.width?.toDouble() ?: item.w
+    fun lookOf(id: String): ElementLook? = currentView.itemsById[id]?.look
+    /** Stored or being dragged; the card grows past it when its text does not fit. Null: automatic. */
+    fun minHeightOf(item: Item): Double? = resizes[item.id]?.takeIf { it.active || it.startVersion == item.version }?.height?.toDouble() ?: item.h
     fun offsetOf(item: Item): Offset = drags[item.id]?.takeIf { it.active || it.startVersion == item.version }?.offset ?: Offset.Zero
 
     fun frame(item: Item, v: BoardView = currentView): Rect? {
@@ -392,23 +403,28 @@ fun BoardCanvas(
         )
     }
 
-    /** Bottom-right handle of the selected card: drag to change its width (images keep their aspect ratio). */
+    /** Bottom-right handle of the selected card: drag to change its width (images keep their aspect ratio; shapes and sticky notes change both). */
     @Composable
     fun ResizeHandle(item: Item, modifier: Modifier) {
         val current by rememberUpdatedState(item)
         Box(
             modifier.size(28.dp).pointerInput(item.id) {
                 detectDragGestures(
-                    onDragStart = { resizes[current.id] = ResizeState(current.version, current.w.toFloat(), true) },
+                    onDragStart = { 
+                        val height = if (current.look.keepsEmpty) heightOf(current).toFloat() else null
+                        resizes[current.id] = ResizeState(current.version, current.w.toFloat(), true, height)
+                    },
                     onDragCancel = { resizes.remove(current.id) },
                     onDragEnd = {
                         val r = resizes[current.id] ?: return@detectDragGestures
                         resizes[current.id] = r.copy(active = false)
                         val w = r.width.toDouble()
-                        if (kotlin.math.abs(w - current.w) < 0.5) {
+                        // Only a height that was dragged is stored: otherwise it stays automatic.
+                        val height = r.height?.takeIf { kotlin.math.abs(it - r.startHeight) >= 4f }?.toDouble()
+                        if (kotlin.math.abs(w - current.w) < 0.5 && height == null) {
                             resizes.remove(current.id)
                         } else {
-                            val h = current.h?.takeIf { current.kind == ItemKind.IMAGE && current.w > 0 }?.let { it * w / current.w }
+                            val h = current.h?.takeIf { current.kind == ItemKind.IMAGE && current.w > 0 }?.let { it * w / current.w } ?: height
                             vm.resize(current.id, w, h)
                             scheduleCleanup(current.id)
                         }
@@ -416,7 +432,10 @@ fun BoardCanvas(
                     onDrag = { change, amount ->
                         change.consume()
                         val r = resizes[current.id] ?: return@detectDragGestures
-                        resizes[current.id] = r.copy(width = (r.width + amount.x / density).coerceIn(MIN_CARD_WIDTH, MAX_CARD_WIDTH))
+                        resizes[current.id] = r.copy(
+                            width = (r.width + amount.x / density).coerceIn(MIN_CARD_WIDTH, MAX_CARD_WIDTH),
+                            height = r.height?.let { (it + amount.y / density).coerceIn(MIN_CARD_HEIGHT, MAX_CARD_WIDTH) },
+                        )
                     },
                 )
             }.testTag("card.${item.id}.resizeHandle"),
@@ -449,7 +468,8 @@ fun BoardCanvas(
                 other.kind != ItemKind.COLUMN && frame(other)?.let { r -> frame(item)?.let { contains(it, r.x + r.w / 2, r.y + r.h / 2) } } == true
             } == true
         }
-        val shape = RoundedCornerShape(if (item.kind == ItemKind.COLUMN) 14.dp else 12.dp)
+        val look = item.look
+        val shape = if (look != null) remember(look) { ElementShape(look) } else RoundedCornerShape(if (item.kind == ItemKind.COLUMN) 14.dp else 12.dp)
         val title = view.titles[item.id] ?: ""
         val outline: Pair<Color, Float>? = when {
             flashing -> colors.selection to 3f
@@ -460,7 +480,7 @@ fun BoardCanvas(
             hovered -> colors.selection.copy(alpha = 0.45f) to 1.5f
             else -> null
         }
-        val fixedHeight = item.h?.takeIf { column == null && item.kind in setOf(ItemKind.NOTE, ItemKind.LINK, ItemKind.REF, ItemKind.BOARD) }
+        val fixedHeight = item.h?.takeIf { column == null && look == null && item.kind in setOf(ItemKind.NOTE, ItemKind.LINK, ItemKind.REF, ItemKind.BOARD) }
 
         var gestures: Modifier = Modifier
         if (!editing && !ghost) {
@@ -514,7 +534,10 @@ fun BoardCanvas(
                     .then(if (item.kind == ItemKind.COLUMN) Modifier.heightIn(min = (item.h ?: 120.0).dp) else Modifier)
                     .drawWithContent {
                         drawContent()
-                        if (outline != null) {
+                        if (look != null) drawElementLines(look, item.color?.let { colors.accent(it) } ?: colors.connection)
+                        if (outline != null && look != null) {
+                            drawElementHighlight(look, outline.first, outline.second * density, 3f * density, if (isSource) PathEffect.dashPathEffect(floatArrayOf(8f * density, 5f * density)) else null)
+                        } else if (outline != null) {
                             val inset = 3f * density
                             drawRoundRect(
                                 color = outline.first, topLeft = Offset(-inset, -inset),
@@ -524,16 +547,23 @@ fun BoardCanvas(
                             )
                         }
                     }
-                    .shadow(if (dragging || ghost) 10.dp else if (item.kind == ItemKind.COLUMN) 0.dp else 1.5.dp, shape)
+                    .shadow(if (look == ElementLook.TEXT) 0.dp else if (dragging || ghost) 10.dp else if (item.kind == ItemKind.COLUMN) 0.dp else 1.5.dp, shape)
                     .clip(shape)
-                    .background(if (item.kind == ItemKind.COLUMN) (if (item.color == null) colors.column else colors.tint(item.color)) else colors.tint(item.color))
+                    .background(
+                        when {
+                            look == ElementLook.TEXT -> Color.Transparent
+                            look == ElementLook.STICKY -> colors.sticky(item.color)
+                            item.kind == ItemKind.COLUMN && item.color == null -> colors.column
+                            else -> colors.tint(item.color)
+                        },
+                    )
                     .then(if (ghost) Modifier else Modifier.onSizeChanged { sizes[item.id] = it })
-                    .semantics { contentDescription = "${kindName(item.kind)}: $title" }
+                    .semantics { contentDescription = "${typeName(item)}: $title" }
                     .testTag(if (ghost) "card.${item.id}.ghost" else "card.${item.id}")
                     .then(gestures),
             ) {
                 Column {
-                    if (mark != null && column == null) {
+                    if (mark != null && column == null && look == null) {
                         Text(
                             "${Formatting.actor(mark.actor)} · " + if (mark.batchId.isEmpty()) Formatting.relative(mark.importedAt) else "importado (.lienzo)",
                             fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = colors.agentText, maxLines = 1, overflow = TextOverflow.Ellipsis,
@@ -541,11 +571,11 @@ fun BoardCanvas(
                         )
                     }
                     when (item.kind) {
-                        ItemKind.NOTE -> if (editing) {
+                        ItemKind.NOTE -> NoteBody(look, item, if (column == null) minHeightOf(item) else null) { body, style -> if (editing) {
                             NoteEditor(
                                 itemId = item.id, initial = item.content.text ?: "", boards = boards, currentBoardId = boardId,
                                 onDone = { text ->
-                                    vm.finishNoteEdit(item.id, current.content.text ?: "", text)
+                                    vm.finishNoteEdit(item.id, current.content.text ?: "", text, keepsEmpty = look.keepsEmpty)
                                     if (controller.editingId == item.id) controller.editingId = null
                                 },
                                 onSaveDraft = { text -> vm.saveNoteDraft(item.id, current.content.text ?: "", text) },
@@ -554,11 +584,12 @@ fun BoardCanvas(
                                     vm.addChildBoard(title, cx, cy)
                                     done(title)
                                 },
-                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                                modifier = body, style = style,
+                                placeholder = if (look?.isShape == true) "Escribe…" else "Escribe… ([[ enlaza un tablero)",
                             )
                         } else {
-                            NoteMarkdown(item, callbacks, Modifier.padding(horizontal = 14.dp, vertical = 12.dp))
-                        }
+                            NoteMarkdown(item, callbacks, body, style, if (look == null) "Nota vacía" else if (look == ElementLook.TEXT) "Texto" else "")
+                        } }
                         ItemKind.LINK -> LinkCardContent(item, title, view.assetFiles::get, item.id in loadingPreviews)
                         ItemKind.VIDEO -> VideoCardContent(item, title, callbacks, view.assetFiles::get, item.id in loadingPreviews)
                         ItemKind.IMAGE -> ImageCardContent(item, item.content.assetId?.let { view.assetFiles[it] })
@@ -583,6 +614,14 @@ fun BoardCanvas(
                     }
                 }
                 if (item.kind == ItemKind.REF) DashedBorder(colors.reference, 12f, Modifier.matchParentSize())
+            }
+            // An element has no header line: the agent's name goes above it.
+            if (mark != null && look != null && column == null && !editing) {
+                Text(
+                    "${Formatting.actor(mark.actor)} · " + if (mark.batchId.isEmpty()) Formatting.relative(mark.importedAt) else "importado (.lienzo)",
+                    fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = colors.agentText, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.align(Alignment.TopStart).offset(y = (-22).dp).testTag("card.${item.id}.agentBadge"),
+                )
             }
             if (editing) {
                 EditingChip(onDone = { focusManager.clearFocus() }, modifier = Modifier.align(Alignment.TopEnd).offset(y = (-30).dp))
@@ -665,8 +704,8 @@ fun BoardCanvas(
             for (c in currentView.connections) {
                 val a = currentView.itemsById[c.fromId]?.let { frame(it) } ?: continue
                 val b = currentView.itemsById[c.toId]?.let { frame(it) } ?: continue
-                val route = routeOf(c, a, b, bend)
-                val g = ConnectionCurve.between(a, b)
+                val route = routeOf(c, a, b, bend, lookOf(c.fromId), lookOf(c.toId))
+                val g = ConnectionCurve.between(a, b, lookOf(c.fromId), lookOf(c.toId))
                 fun sx(v: Float) = v * k + vp.offsetX
                 fun sy(v: Float) = v * k + vp.offsetY
                 val color = if (c.id == controller.bendingId) colors.selection else c.color?.let { colors.accent(it) } ?: colors.connection
@@ -718,7 +757,8 @@ fun BoardCanvas(
                 val a = view.itemsById[c.fromId]?.let { frame(it) }
                 val b = view.itemsById[c.toId]?.let { frame(it) }
                 if (a != null && b != null) {
-                    val (mx, my) = routeOf(c, a, b, bend)?.midpoint?.let { it.x.toFloat() to it.y.toFloat() } ?: ConnectionCurve.between(a, b).point(0.5f)
+                    val (mx, my) = routeOf(c, a, b, bend, lookOf(c.fromId), lookOf(c.toId))?.midpoint?.let { it.x.toFloat() to it.y.toFloat() }
+                        ?: ConnectionCurve.between(a, b, lookOf(c.fromId), lookOf(c.toId)).point(0.5f)
                     ConnectionHandle(c, Modifier.offset { IntOffset((mx * density).roundToInt(), (my * density).roundToInt()) }.centered()) {
                         ui.onConnectionTap(c)
                     }
@@ -739,7 +779,8 @@ fun BoardCanvas(
                 val b = view.itemsById[c.toId]?.let { frame(it) }
                 val live = bend?.takeIf { it.appliesTo(c) }
                 // While dragging, the handles of the starting route stay (one of them owns the gesture).
-                val route = if (a == null || b == null) null else if (live?.active == true) live.route else routeOf(c, a, b, live) ?: handleRouteOf(c, a, b)
+                val route = if (a == null || b == null) null else if (live?.active == true) live.route
+                    else routeOf(c, a, b, live, lookOf(c.fromId), lookOf(c.toId)) ?: handleRouteOf(c, a, b, lookOf(c.fromId), lookOf(c.toId))
                 val zoom = controller.viewport.scale
                 for (h in route?.handles(minLength = 44.0 / zoom, avoidsLabel = true).orEmpty()) key("bend.${c.id}.${h.kind}.${h.index}") {
                     BendHandle(
@@ -785,6 +826,16 @@ fun BoardCanvas(
                 }
             }
         }
+    }
+}
+
+/** Lays out the text of a note: plain, or inside the outline of its [look] with its icon. */
+@Composable
+private fun NoteBody(look: ElementLook?, item: Item, minHeight: Double?, content: @Composable (Modifier, TextStyle) -> Unit) {
+    if (look == null) return content(Modifier.padding(horizontal = 14.dp, vertical = 12.dp), CardText)
+    val colors = LocalLienzoColors.current
+    ElementBody(look, item.content.icon, item.color?.let { colors.accent(it) } ?: MaterialTheme.colorScheme.onSurfaceVariant, minHeight) {
+        content(Modifier, look.textStyle)
     }
 }
 
@@ -920,12 +971,18 @@ private fun CardMenu(
                 modifier = Modifier.testTag("menu.edit"),
             )
         }
+        if (item.kind == ItemKind.NOTE) {
+            DropdownMenuItem(
+                text = { Text("Convertir en…") }, leadingIcon = { Icon(Icons.Outlined.Category, null) },
+                onClick = { onDismiss(); ui.onConvert(item) }, modifier = Modifier.testTag("menu.convert"),
+            )
+        }
         // Color swatches (agent convention: yellow idea, green decision, red risk, purple question).
         Row(Modifier.padding(horizontal = 12.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             for (c in listOf<ItemColor?>(null) + ItemColor.entries) {
                 val selected = item.color == c
                 Box(
-                    Modifier.size(28.dp).clip(CircleShape).background(if (c == null) colors.card else colors.tint(c))
+                    Modifier.size(28.dp).clip(CircleShape).background(if (item.look == ElementLook.STICKY) colors.sticky(c) else if (c == null) colors.card else colors.tint(c))
                         .drawWithContent {
                             drawContent()
                             drawCircle(if (selected) colors.selection else colors.accent(c), radius = size.minDimension / 2 - density, style = Stroke((if (selected) 2.5f else 1.5f) * density))

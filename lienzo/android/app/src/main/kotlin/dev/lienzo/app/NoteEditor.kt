@@ -37,6 +37,7 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
@@ -68,6 +69,8 @@ fun NoteEditor(
     /** Creates a sub-board of the current board for the autocomplete's "Crear sub-tablero"; returns the link target. */
     onCreateSubBoard: (String, (String?) -> Unit) -> Unit,
     modifier: Modifier = Modifier,
+    style: TextStyle = CardText,
+    placeholder: String = "Escribe… ([[ enlaza un tablero)",
 ) {
     var value by rememberSaveable(itemId, stateSaver = TextFieldValue.Saver) {
         mutableStateOf(TextFieldValue(initial, TextRange(initial.length)))
@@ -106,7 +109,7 @@ fun NoteEditor(
         BasicTextField(
             value = value,
             onValueChange = { value = it },
-            textStyle = CardText.copy(color = MaterialTheme.colorScheme.onSurface),
+            textStyle = style.copy(color = MaterialTheme.colorScheme.onSurface),
             cursorBrush = SolidColor(colors.selection),
             modifier = Modifier.fillMaxWidth().focusRequester(focus)
                 .onFocusChanged { f ->
@@ -119,7 +122,7 @@ fun NoteEditor(
                 .testTag("note.editor"),
             decorationBox = { inner ->
                 if (value.text.isEmpty()) {
-                    Text("Escribe… ([[ enlaza un tablero)", style = CardText, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(placeholder, Modifier.fillMaxWidth(), style = style, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 inner()
             },
