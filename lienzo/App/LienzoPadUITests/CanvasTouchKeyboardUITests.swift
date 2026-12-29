@@ -98,7 +98,8 @@ final class CanvasTouchKeyboardUITests: PadUITestCase {
         XCTAssertTrue(noteEditor.waitForExistence(timeout: uiTimeout))
         noteEditor.typeText("Falta reintentar")
         tapEmptyCanvas()
-        XCTAssertTrue(waitUntil { items().contains { $0.look == .sticky && $0.content.text == "Falta reintentar" } })
+        XCTAssertTrue(waitUntil { items().contains { $0.look == .sticky && $0.content.text == "Falta reintentar" } },
+                      "saved: \(items().map { "\($0.content.look ?? "-"): \($0.content.text ?? "")" }), editing: \(noteEditor.exists)")
         let first = try XCTUnwrap(items().first { $0.look == .sticky })
         card(first.id).tap()
         let add = element(AccessibilityID.cardAddSticky(first.id))

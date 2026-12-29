@@ -49,6 +49,8 @@ struct NoteTextEditor: UIViewRepresentable {
         textView.smartInsertDeleteType = .no
         textView.autocapitalizationType = .sentences
         textView.textContainer.lineFragmentPadding = 0
+        // Once: setting it again while typing moves the caret to the start.
+        if centered { textView.textAlignment = .center }
         textView.text = text
         textView.accessibilityIdentifier = AccessibilityID.noteEditor
         textView.accessibilityLabel = "Editor de nota"
@@ -83,7 +85,6 @@ struct NoteTextEditor: UIViewRepresentable {
     private func apply(to textView: UITextView) {
         let font = UIFont.systemFont(ofSize: fontSize)
         if textView.font != font { textView.font = font }
-        if textView.textAlignment != (centered ? .center : .natural) { textView.textAlignment = centered ? .center : .natural }
         let insets = UIEdgeInsets(top: inset, left: inset, bottom: inset, right: inset)
         if textView.textContainerInset != insets { textView.textContainerInset = insets }
         let report = onHeightChange

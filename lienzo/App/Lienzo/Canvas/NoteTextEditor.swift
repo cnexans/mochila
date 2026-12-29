@@ -40,6 +40,8 @@ struct NoteTextEditor: NSViewRepresentable {
         textView.isAutomaticSpellingCorrectionEnabled = false
         textView.isContinuousSpellCheckingEnabled = true
         textView.textContainer?.lineFragmentPadding = 0
+        // Once: setting it again while typing moves the caret to the start.
+        if centered { textView.alignment = .center }
         textView.string = text
         textView.setAccessibilityIdentifier(AccessibilityID.noteEditor)
         textView.setAccessibilityLabel("Editor de nota")
@@ -82,7 +84,6 @@ struct NoteTextEditor: NSViewRepresentable {
             textView.font = font
             textView.typingAttributes[.font] = font
         }
-        if textView.alignment != (centered ? .center : .natural) { textView.alignment = centered ? .center : .natural }
         let size = NSSize(width: inset, height: inset)
         if textView.textContainerInset != size { textView.textContainerInset = size }
         DispatchQueue.main.async { [weak textView] in
