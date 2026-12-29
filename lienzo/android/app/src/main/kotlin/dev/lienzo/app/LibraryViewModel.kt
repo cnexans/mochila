@@ -506,6 +506,13 @@ class LibraryViewModel @JvmOverloads constructor(
         }) { then?.invoke(it) }
     }
 
+    /** Another sticky note below [item], in the same color and size. */
+    fun addStickyBelow(item: Item, then: ((Item) -> Unit)? = null) {
+        val b = board() ?: return
+        val spec = NewItem.element(ElementPreset.required("sticky"), "", item.color, Placement.Near(item.id, PlacementDirection.BELOW))
+        write("nuevo elemento", body = { it.addItem(b, spec.copy(w = item.w, h = item.h)) }) { then?.invoke(it) }
+    }
+
     fun convert(id: String, preset: ElementPreset) = write("convertir", body = { it.editItem(id, ItemPatch(element = preset)) })
 
     /**

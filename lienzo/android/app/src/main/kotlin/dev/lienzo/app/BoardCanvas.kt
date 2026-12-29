@@ -29,6 +29,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Category
@@ -635,6 +636,20 @@ fun BoardCanvas(
             }
             if (selected && !editing && column == null && !controller.connecting) {
                 ResizeHandle(item, Modifier.align(Alignment.BottomEnd).offset(10.dp, 10.dp))
+                if (look == ElementLook.STICKY) {
+                    Box(
+                        Modifier.align(Alignment.BottomCenter).offset(y = 44.dp).size(40.dp).clip(CircleShape)
+                            .clickable(onClickLabel = "Añadir otra nota adhesiva debajo", role = androidx.compose.ui.semantics.Role.Button) {
+                                vm.addStickyBelow(current) { new -> controller.selectedId = new.id; controller.editingId = new.id }
+                            }
+                            .testTag("card.${item.id}.addSticky"),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Box(Modifier.size(24.dp).clip(CircleShape).background(colors.selection), contentAlignment = Alignment.Center) {
+                            Icon(Icons.Default.Add, contentDescription = "Añadir otra nota adhesiva debajo", tint = Color.White, modifier = Modifier.size(16.dp))
+                        }
+                    }
+                }
             }
         }
     }

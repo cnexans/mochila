@@ -22,6 +22,11 @@ import androidx.compose.ui.test.swipe
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.lifecycle.Lifecycle
 import dev.lienzo.core.Board
+import dev.lienzo.core.delete
+import dev.lienzo.core.addItem
+import dev.lienzo.core.NewItem
+import dev.lienzo.core.ElementPreset
+import dev.lienzo.core.Actor
 import dev.lienzo.core.Geometry
 import dev.lienzo.core.MoveTarget
 import dev.lienzo.core.ItemColor
@@ -367,6 +372,23 @@ class CanvasTest {
         val w0 = item(b)!!.w
         compose.onNodeWithTag("card.$b.resizeHandle").performTouchInput { swipe(center, center + Offset(200f, 0f), 500) }
         eventually(what = "wider") { s -> s.item(b)?.takeIf { it.w > w0 + 20 } }
+    }
+
+    @Test
+    fun thePlusOfAStickyAddsAnotherBelow() {
+        val sticky = lib.store.write(Actor.USER, "sticky") { w ->
+            w.addItem(board.id, NewItem.element(ElementPreset.required("sticky"), "Uno", ItemColor.BLUE, Placement.At(0.0, 160.0)).copy(w = 200.0, h = 150.0)).also { w.delete(listOf(tasks, ref)) }
+        }.value
+        waitFor("card.${sticky.id}")
+        card(sticky.id).performClick()
+        waitFor("card.${sticky.id}.addSticky")
+        compose.onNodeWithTag("card.${sticky.id}.addSticky").performClick()
+        typeInEditor("Dos", "Dos")
+        compose.onNodeWithTag("note.done").performClick()
+        val new = eventually(what = "second sticky") { s -> s.items(board.id).firstOrNull { it.content.look == "sticky" && it.content.text == "Dos" } }
+        assertEquals(listOf(200.0, 150.0, sticky.x), listOf(new.w, new.h, new.x))
+        assertEquals(ItemColor.BLUE, new.color)
+        assertTrue(new.y > sticky.y)
     }
 
     @Test
