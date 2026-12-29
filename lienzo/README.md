@@ -14,6 +14,7 @@ entre dispositivos** hasta la etapa 2. Los tableros viajan de un dispositivo a o
 | macOS 14+ | Lienzo.app + CLI `lienzo` + servidor MCP `lienzo mcp` + skill de Claude Code | `App/Lienzo`, `Sources/`, `skill/` |
 | iPadOS 17+ | LienzoPad + extensión para compartir "Guardar en Lienzo" (sin CLI ni MCP) | `App/LienzoPad`, `App/LienzoShare` |
 | Android 14+ (API 34) | Lienzo para móviles y tablets, probado para el Galaxy S26 Ultra con S Pen (sin CLI ni MCP) | `android/` |
+| Web (navegador) | Lienzo sin servidor: la biblioteca vive en el navegador; abre y descarga archivos `.lienzo` (sin CLI, MCP ni sincronización) | `web/` |
 
 La interfaz está en español en las tres apps; el código, los comandos de la CLI y la documentación técnica
 están en inglés.
@@ -31,7 +32,8 @@ están en inglés.
 | `App/LienzoPad/`, `App/LienzoShare/` | App de iPad y su extensión "Guardar en Lienzo" |
 | `App/*Tests/`, `App/*UITests/` | Tests de lógica y XCUITests de macOS y de iPad |
 | `android/` | Proyecto Gradle: `:core` (port en Kotlin de LienzoCore) y `:app` (Jetpack Compose, Material 3) |
-| `conformance/` | Corpus compartido que los núcleos Swift y Kotlin deben reproducir igual |
+| `web/` | App web estática (Vite + Preact): `src/core` (port en TypeScript de LienzoCore sobre SQLite WASM) y `src/app`; ver `web/README.md` |
+| `conformance/` | Corpus compartido que los núcleos Swift, Kotlin y TypeScript deben reproducir igual |
 | `skill/lienzo/` | Skill de Claude Code (`SKILL.md` + planes de ejemplo) |
 | `scripts/`, `mk/` | Scripts de durabilidad y rendimiento; targets de make de iPad (`mk/ipad.mk`) y Android (`mk/android.mk`) |
 | `docs/` | Especificación y notas técnicas (ver "Documentación") |
