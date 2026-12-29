@@ -89,13 +89,29 @@ into wrong group paths (`App/lecturas/shared/…`).
 - `LecturasCommands`: ⌘, Ajustes, ⌘O Cargar, ⇧⌘W back to the library, ⌘Z/⇧⌘Z (text field first, then the sheet when it
   was the last input, else the book), ⌘F search, ⌘G/⇧⌘G next/previous hit, Lector menu (⌘L go to page, ⌘D bookmark,
   ⌥⌘I Índice, ⇧⌘N Notas, ⌘1–⌘4 tools — disabled while the calco is up —, «Enviar página actual»), zoom ⌘+ ⌘− ⌘0,
-  ⌥⌘1/⌥⌘2 Focus / Cuadrícula.
+  ⌥⌘1/⌥⌘2/⌥⌘3/⌥⌘4 Focus / Cuadrícula / Categorías / Estante.
 - Accessibility: identifiers (`AXID`) on every control the tests use; identifiers on containers go with
   `.accessibilityElement(children: .contain)` so they do not override their children's. Spanish labels everywhere
   (voseo).
 - No network: no entitlement or ATS key; EPUBs render in a non-persistent `WKWebView` with JavaScript off for content,
   a `WKContentRuleList` blocking http(s)/ftp/ws, and a `lecturas-epub:` scheme handler that serves only sanitized
   manifest items (and the bundled fonts) with a CSP; everything else is a 404 (CA9, CA15).
+
+## Estante
+
+- `LibraryModel` owns what stands on the shelf: `shelfSections` («Leyendo», then one per document type),
+  `shelfRows(width:)` (the core's `ShelfLayout.rows` per section, cached until the books, the filters, the sort or the
+  width change), `shelfCard` (the book whose card is open) and the arrow-key walk (`shelfMove`, over the rows as
+  drawn last). `ViewMode.shelf` is saved in `library.viewMode` like Focus and Cuadrícula; the model's `browseMode`
+  is the view restored when the topics gallery closes.
+- `ShelfView` only draws: every book is placed at the `x`, `y`, `width` and `height` the core gave, in points. The
+  title of an upright spine is a row laid out along the spine's height and rotated 90°. Spine text has a fixed size
+  (it does not follow Dynamic Type; the card does).
+- `ShelfCardOverlay` is an overlay of `LibraryScreen`, not a sheet, so the shelf stays visible under the dim. On the
+  Mac the card takes no clicks for one double-click interval after it opens: the second click of a double click lands
+  on the dim and resumes reading (the card may cover the book that was clicked).
+- Keys: `MacKeyRouter.handleLibrary` (arrows, Space, Escape; Enter and ⌘I are the library's own) and
+  `LecturasPadApp.handle` on iPad with a hardware keyboard.
 
 ## Tests
 

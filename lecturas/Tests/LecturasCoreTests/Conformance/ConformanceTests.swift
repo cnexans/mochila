@@ -94,6 +94,18 @@ final class ConformanceTests: XCTestCase {
                 return CoverLayout.make(title: field("title")?.stringValue ?? "", author: field("author")?.stringValue ?? "",
                                         showAuthor: field("showAuthor")?.boolValue ?? true, colorId: field("color")?.stringValue,
                                         variant: variant).json
+            case "shelf.spine":
+                return ShelfLayout.spine(title: field("title")?.stringValue ?? "", pageCount: field("pages")?.intValue ?? 0,
+                                         coverColor: field("color")?.stringValue ?? "", scale: field("scale")?.doubleValue ?? 1).json
+            case "shelf.rows":
+                let books = (field("books")?.arrayValue ?? []).enumerated().map { i, b in
+                    ShelfLayout.Book(id: b.objectValue?["id"]?.stringValue ?? "b\(i)", title: b.objectValue?["title"]?.stringValue ?? "",
+                                     pageCount: b.objectValue?["pages"]?.intValue ?? 0, coverColor: b.objectValue?["color"]?.stringValue ?? "")
+                }
+                let width = field("width")?.doubleValue ?? 0
+                let metrics: ShelfLayout.Metrics = field("metrics")?.stringValue == "compact" ? .compact
+                    : field("metrics")?.stringValue == "regular" ? .regular : .forWidth(width)
+                return .array(ShelfLayout.rows(books, width: width, metrics: metrics, featured: field("featured")?.boolValue ?? false).map(\.json))
             default: return .object(["error": .string("unknown function \(fn)")])
             }
         } catch { return err(error) }

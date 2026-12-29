@@ -33,6 +33,14 @@ enum AXID {
     static let focusNext = "focus.next"
     static let focusCounter = "focus.counter"
     static func gridItem(_ id: String) -> String { "grid.\(id)" }
+    static let shelf = "shelf"
+    static func shelfItem(_ id: String) -> String { "shelf.\(id)" }
+    static let shelfCard = "shelf.card"
+    static let shelfCardTitle = "shelf.card.title"
+    static let shelfCardRead = "shelf.card.read"
+    static let shelfCardFicha = "shelf.card.ficha"
+    static let shelfCardMore = "shelf.card.more"
+    static let shelfCardClose = "shelf.card.close"
     static let emptyLibrary = "library.empty"
     static let noMatches = "library.noMatches"
     static let searchResults = "search.results"

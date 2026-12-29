@@ -48,7 +48,18 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.concurrent.atomic.AtomicBoolean
 
-enum class LibraryView { FOCUS, GRID, TOPICS }
+enum class LibraryView(val saved: String) {
+    FOCUS("focus"), GRID("grid"), SHELF("shelf"), TOPICS("topics");
+
+    companion object {
+        /** The view remembered on this device: Focus, Cuadrícula or Estante (the gallery is never restored). */
+        fun restored(saved: String?): LibraryView = when (saved) {
+            GRID.saved -> GRID
+            SHELF.saved -> SHELF
+            else -> FOCUS
+        }
+    }
+}
 
 /** What the library screen shows (docs/SPEC.md «Library UI»). */
 data class LibraryState(
@@ -92,7 +103,7 @@ class LibraryModel(app: Application) : AndroidViewModel(app) {
         LibraryState(
             sort = BookSort.of(prefs.getString("sort", "") ?: "") ?: BookSort.DEFAULT,
             reverse = prefs.getBoolean("reverse", false),
-            view = if (prefs.getString("view", "focus") == "grid") LibraryView.GRID else LibraryView.FOCUS,
+            view = LibraryView.restored(prefs.getString("view", null)),
             focusedId = prefs.getString("focused", null),
             filter = savedFilter(prefs),
         ),
@@ -249,7 +260,7 @@ class LibraryModel(app: Application) : AndroidViewModel(app) {
             return
         }
         gallery.value = false
-        prefs.edit().putString("view", if (v == LibraryView.GRID) "grid" else "focus").apply()
+        prefs.edit().putString("view", v.saved).apply()
         _state.value = _state.value.copy(view = v)
     }
 

@@ -90,6 +90,9 @@ struct LecturasCommands: Commands {
             Button("Categorías") { app?.libraryModel.setViewMode(.topics) }
                 .keyboardShortcut("3", modifiers: [.command, .option])
                 .disabled(reader != nil)
+            Button("Estante") { app?.libraryModel.setViewMode(.shelf) }
+                .keyboardShortcut("4", modifiers: [.command, .option])
+                .disabled(reader != nil)
             Divider()
         }
     }

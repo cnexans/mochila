@@ -11,7 +11,7 @@ import SwiftUI
 /// indexer's (background text indexing, `IndexingService`), all WAL, so the UI never waits on background writes.
 @MainActor
 final class LibraryModel: ObservableObject {
-    enum ViewMode: String, CaseIterable { case focus, grid, topics }
+    enum ViewMode: String, CaseIterable { case focus, grid, shelf, topics }
 
     struct Banner: Identifiable {
         let id = UUID()
@@ -47,14 +47,15 @@ final class LibraryModel: ObservableObject {
     @Published private(set) var continueReading: [Book] = []
     @Published var viewMode: ViewMode {
         didSet {
-            if viewMode == .focus || viewMode == .grid {
-                shelfMode = viewMode
+            if viewMode != .topics {
+                browseMode = viewMode
                 defaults.set(viewMode.rawValue, forKey: "library.viewMode")
             }
+            if viewMode != .shelf { shelfCard = nil }
         }
     }
-    /// Focus or grid to restore when leaving the topics shelf.
-    private var shelfMode: ViewMode = .focus
+    /// Focus, Cuadrícula or Estante: the view to restore when leaving the topics gallery.
+    private var browseMode: ViewMode = .focus
     @Published var selectedCategories: Set<String> = [] { didSet { applyFilters() } }
     @Published var selectedLengths: Set<LengthBucket> = [] { didSet { applyFilters() } }
     var galleryType: CategoryChip? { viewMode == .topics ? filteredType : nil }
@@ -71,7 +72,8 @@ final class LibraryModel: ObservableObject {
         switch viewMode {
         case .focus: setViewMode(.grid)
         case .grid: openGallery()
-        case .topics: setViewMode(.focus)
+        case .topics: setViewMode(.shelf)
+        case .shelf: setViewMode(.focus)
         }
     }
 
@@ -109,7 +111,7 @@ final class LibraryModel: ObservableObject {
         query = ""
         selectedCategories = type.ids
         selectedSubjects = names
-        viewMode = shelfMode == .grid ? .grid : .focus
+        viewMode = browseMode
     }
 
     @Published var selectedSubjects: Set<String> = [] { didSet { applyFilters() } }
@@ -167,8 +169,8 @@ final class LibraryModel: ObservableObject {
         reverse = defaults.bool(forKey: "library.reverse")
         focusedId = defaults.string(forKey: "library.focused")
         let saved = ViewMode(rawValue: defaults.string(forKey: "library.viewMode") ?? "") ?? .focus
-        let mode: ViewMode = saved == .grid ? .grid : .focus
-        shelfMode = mode
+        let mode: ViewMode = saved == .topics ? .focus : saved
+        browseMode = mode
         viewMode = mode
         reload()
     }
@@ -287,6 +289,8 @@ final class LibraryModel: ObservableObject {
     private func applyFilters() {
         let f = filter
         books = sort.sorted(allBooks.filter(f.matches), reverse: reverse)
+        shelfCache = nil
+        if let id = shelfCard, !books.contains(where: { $0.id == id }) { shelfCard = nil }
         if focusedId == nil || !books.contains(where: { $0.id == focusedId }) { focusedId = books.first?.id }
         gridSelection = gridSelection.filter { id in books.contains { $0.id == id } }
     }
@@ -378,6 +382,108 @@ final class LibraryModel: ObservableObject {
 
     func focusNext() { focus(index: focusIndex + 1) }
     func focusPrevious() { focus(index: focusIndex - 1) }
+
+    // MARK: Estante (docs/SPEC.md «Library UI» Estante)
+
+    /// One section of the shelf: «Leyendo», or a document type.
+    struct ShelfSection: Identifiable, Equatable {
+        let id: String
+        let title: String
+        let books: [Book]
+        /// «Leyendo»: one more cover face out, with its progress bar.
+        let featured: Bool
+    }
+
+    /// One book on a row, with where the core placed it.
+    struct ShelfEntry: Identifiable, Equatable {
+        let item: ShelfLayout.Item
+        let book: Book
+        var id: String { book.id }
+    }
+
+    /// One row of the shelf and the board under it. `label` is set on a section's first row («LIBROS · 26»).
+    struct ShelfRow: Identifiable, Equatable {
+        let id: String
+        let label: String?
+        let featured: Bool
+        let entries: [ShelfEntry]
+    }
+
+    /// The book whose card is open over the shelf.
+    @Published var shelfCard: String?
+    private var shelfCache: (width: CGFloat, rows: [ShelfRow])?
+
+    /// «Leyendo» (the «Seguir leyendo» books that pass the filters), then one section per document type in the order
+    /// of the chips, each without the books already in «Leyendo» and in the current sort.
+    var shelfSections: [ShelfSection] {
+        let visible = Set(books.map(\.id))
+        let reading = continueReading.filter { visible.contains($0.id) }
+        var placed = Set(reading.map(\.id))
+        var out: [ShelfSection] = []
+        if !reading.isEmpty { out.append(ShelfSection(id: "leyendo", title: "Leyendo", books: reading, featured: true)) }
+        for chip in categoryChips {
+            let list = books.filter { chip.ids.contains($0.category.id) && !placed.contains($0.id) }
+            guard !list.isEmpty else { continue }
+            placed.formUnion(list.map(\.id))
+            out.append(ShelfSection(id: chip.id, title: chip.name, books: list, featured: false))
+        }
+        // A category outside every chip still gets a shelf.
+        let rest = books.filter { !placed.contains($0.id) }
+        if !rest.isEmpty { out.append(ShelfSection(id: "otros", title: "Otros", books: rest, featured: false)) }
+        return out
+    }
+
+    /// The shelf arranged for a bookcase whose rows are `width` points wide (`ShelfLayout.rows`). Cached until the
+    /// books, the filters, the sort or the width change.
+    func shelfRows(width: CGFloat) -> [ShelfRow] {
+        if let c = shelfCache, c.width == width { return c.rows }
+        let metrics = ShelfLayout.Metrics.forWidth(Double(width))
+        var rows: [ShelfRow] = []
+        for section in shelfSections {
+            let byId = Dictionary(section.books.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+            let input = section.books.map { ShelfLayout.Book(id: $0.id, title: $0.title, pageCount: $0.pageCount, coverColor: $0.coverColor) }
+            let laid = ShelfLayout.rows(input, width: Double(width), metrics: metrics, featured: section.featured)
+            for (i, row) in laid.enumerated() {
+                let entries = row.items.compactMap { item in byId[item.bookId].map { ShelfEntry(item: item, book: $0) } }
+                rows.append(ShelfRow(id: "\(section.id).\(i)",
+                                     label: i == 0 ? "\(section.title.uppercased()) · \(Format.number(section.books.count))" : nil,
+                                     featured: section.featured, entries: entries))
+            }
+        }
+        shelfCache = (width, rows)
+        return rows
+    }
+
+    /// The rows as drawn last (book ids, left to right), for the arrow keys.
+    var shelfOrder: [[String]] { shelfCache?.rows.map { $0.entries.map(\.id) } ?? [] }
+
+    /// The book `dx` places along the shelf in reading order, or `dy` rows up or down (the book at the same place in
+    /// that row, or its last one), from `id`; the first book when `id` is not on the shelf. Never leaves the shelf.
+    static func shelfNeighbour(rows: [[String]], from id: String?, dx: Int, dy: Int) -> String? {
+        let rows = rows.filter { !$0.isEmpty }
+        guard !rows.isEmpty else { return nil }
+        guard let id, let r = rows.firstIndex(where: { $0.contains(id) }), let c = rows[r].firstIndex(of: id) else { return rows[0][0] }
+        if dy != 0 {
+            let target = rows[min(max(r + dy, 0), rows.count - 1)]
+            return target[min(c, target.count - 1)]
+        }
+        let flat = rows.flatMap { $0 }
+        let i = rows[..<r].reduce(0) { $0 + $1.count } + c
+        return flat[min(max(i + dx, 0), flat.count - 1)]
+    }
+
+    /// ←/→ (`dx`) and ↑/↓ (`dy`) on the shelf: moves the selection, and the open card with it.
+    func shelfMove(dx: Int = 0, dy: Int = 0) {
+        guard let id = Self.shelfNeighbour(rows: shelfOrder, from: focusedId, dx: dx, dy: dy) else { return }
+        focusedId = id
+        if shelfCard != nil { shelfCard = id }
+    }
+
+    /// A tap on a book of the shelf: selects it and opens its card.
+    func openShelfCard(_ id: String) {
+        focusedId = id
+        shelfCard = id
+    }
 
     // MARK: Search
 
@@ -709,6 +815,7 @@ final class LibraryModel: ObservableObject {
             return
         }
         gridSelection.subtract(ids)
+        if let id = shelfCard, ids.contains(id) { shelfCard = nil }
         if ficha.map({ ids.contains($0.bookIds[$0.index]) }) == true { ficha = nil }
         reload()
         let text = ids.count == 1 ? "Libro eliminado" : "\(ids.count) libros eliminados"

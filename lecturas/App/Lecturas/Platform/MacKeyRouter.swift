@@ -78,6 +78,20 @@ final class MacKeyRouter {
     private func handleLibrary(_ e: NSEvent, _ model: LibraryModel, window: NSWindow, mods: NSEvent.ModifierFlags) -> NSEvent? {
         guard model.trimmedQuery.isEmpty, !model.books.isEmpty else { return e }
         let grid = model.viewMode == .grid
+        if model.viewMode == .shelf, mods.isEmpty {
+            // Estante: the arrows walk the shelf, Space opens or closes the selected book's card, Escape closes it.
+            switch Int(e.keyCode) {
+            case 123: model.shelfMove(dx: -1); return nil // ←
+            case 124: model.shelfMove(dx: 1); return nil // →
+            case 126: model.shelfMove(dy: -1); return nil // ↑
+            case 125: model.shelfMove(dy: 1); return nil // ↓
+            case 49: // Space
+                if model.shelfCard != nil { model.shelfCard = nil } else if let id = model.focusedBook?.id { model.openShelfCard(id) }
+                return nil
+            case 53 where model.shelfCard != nil: model.shelfCard = nil; return nil // Esc
+            default: break
+            }
+        }
         switch Int(e.keyCode) {
         case 123 where mods.isEmpty: FocusCarousel.step(model, by: -1); return nil // ←
         case 124 where mods.isEmpty: FocusCarousel.step(model, by: 1); return nil // →

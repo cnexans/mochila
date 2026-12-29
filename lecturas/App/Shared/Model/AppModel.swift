@@ -90,6 +90,7 @@ final class AppModel: ObservableObject {
     func openReader(_ bookId: String, at locator: Locator? = nil, search: String? = nil) {
         guard let book = libraryModel.book(bookId) else { return }
         libraryModel.ficha = nil
+        libraryModel.shelfCard = nil
         services.resignTextFocus()
         guard book.format == .epub else {
             present(book, at: locator, search: search, prepared: nil)

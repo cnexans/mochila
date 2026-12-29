@@ -211,6 +211,14 @@ final class PadLibraryUITests: PadUITestCase {
         XCTAssertFalse(app.staticTexts["Categorías de libros"].exists)
         XCTAssertFalse(app.buttons["Seleccionar"].exists)
         tap(AXID.viewToggle)
+        // Estante: a tap on the book opens its card; the card's button resumes reading.
+        XCTAssertTrue(element(AXID.shelfItem(book.id)).waitForExistence(timeout: uiTimeout))
+        XCTAssertFalse(element(AXID.continueRow).exists)
+        tap(AXID.shelfItem(book.id))
+        XCTAssertTrue(element(AXID.shelfCardRead).waitForExistence(timeout: uiTimeout))
+        tap(AXID.shelfCardClose)
+        XCTAssertTrue(waitUntil { !self.element(AXID.shelfCard).exists })
+        tap(AXID.viewToggle)
         XCTAssertTrue(element(AXID.carousel).waitForExistence(timeout: uiTimeout))
     }
 

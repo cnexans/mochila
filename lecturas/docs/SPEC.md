@@ -450,9 +450,9 @@ ZWJ-joined scalars (no platform segmentation).
 ## Library UI
 
 Per mockups Main, Search, Android. Header (56 pt bar): logo + «Lecturas» + «n libros»; segmented «Focus» /
-«Cuadrícula» (remembered); search field «Buscar títulos, autores y dentro de los libros» with «⌘F» hint (Android: a
-search icon); «+ Cargar» (accent); «Ajustes». Android compact: title + search + view toggle + «⋯», «Cargar» as a
-58 dp FAB (mockup Android).
+«Cuadrícula» / «Estante» (remembered); search field «Buscar títulos, autores y dentro de los libros» with «⌘F» hint
+(Android: a search icon); «+ Cargar» (accent); «Ajustes». Android compact: title + search + view toggle + «⋯»,
+«Cargar» as a 58 dp FAB (mockup Android).
 
 - **«Seguir leyendo»** row (hidden when empty): books opened in the last 60 days and not finished (fraction < 0.98),
   newest `opened_at` first; as many cards as fit (iPad landscape 3, Mac by width, Android compact 1): cover (40 × 56),
@@ -485,6 +485,39 @@ search icon); «+ Cargar» (accent); «Ajustes». Android compact: title + searc
 - **Cuadrícula**: covers 104 pt wide (2:3), title (2 lines, semibold 12.5), meta line («Física · 1 012 p.»); arrow
   keys move the selection, a tap, Enter or ⌘↓ resumes reading, long press or right click offers Ficha; same chips, plus (windows ≥ 1000 pt)
   the filter sidebar of the Search mockup (Categoría with counts, Largo, Etiquetas).
+- **Estante** (decision, 2026-12-26; mockups Estante, EstanteTarjeta, EstanteAndroid, EstanteLomos): the library as a
+  bookcase. A PDF or an EPUB has no spine, so the core generates one and arranges every shelf (`ShelfLayout`, pinned by
+  `pure/shelf.json`); platforms only draw it, in whole points (dp on Android).
+  - **Sections**: «Leyendo» first (the «Seguir leyendo» books that pass the filters; the «Seguir leyendo» row is
+    hidden in this view), then one section per document type with books, in the order of the type chips, each with the
+    books that pass the filters, in the current sort, minus those already in «Leyendo». A section fills as many rows as
+    it needs; under each row a board carries the section's name and count («LIBROS · 26») on the section's first row.
+  - **Spine** (`ShelfLayout.spine`): background `cover_color` (not a color → Topo `#7A6C5D`); ink `#2A2418` when the
+    integer luma (299 R + 587 G + 114 B) ÷ 1000 is ≥ 150, else white; thickness = clamp(16 + 0.045 × pages, 22, 60);
+    with h = FNV-1a of the cover title key (the hash of the automatic cover color): height = 160 + 12 × ((h >> 8) mod 3)
+    and band = (h >> 12) mod 3 (0 none, 1 a light band at both ends, 2 a dark band at the top). The title runs down the
+    spine (STIX Two Text 13, 11.5 under 28 pt), one line, cut with «…»; from 30 pt of thickness the first author's
+    surname goes at the foot (Inter 8.5, upper case).
+  - **Row** (`ShelfLayout.rows(books, width, metrics, featured)`): metrics regular (scale 1, face-out covers 122 wide)
+    from 600 pt of width, else compact (scale 0.86, covers 104 wide; every size above × scale, rounded half up);
+    padding 16 × scale at both ends. In order, a row takes: its **face-out covers** (the first books left; 3 when the
+    room between the paddings is ≥ 900, 2 from 520, 1 from 300, else none; one more in «Leyendo» while they take at
+    most 66 % of the room), right-aligned 12 apart; a **pile** of three lying flat (rows with ≥ 700 of room and nine or
+    more books left, when the hash of the next title is even; widths 176, 162 and 148 × scale, heights clamp(14 +
+    0.022 × pages, 22, 34) × scale); then the **upright spines** that fit, 2 apart, the last one leaning 7° when the row
+    has four or more. Every book appears exactly once. Face-out covers draw the book's cover (its image or the generated
+    one); in «Leyendo» with a 4 pt progress bar along the foot.
+  - **Card**: a tap or click on a book (Space on Mac) opens its card over the dimmed shelf (iPad and Mac: centred,
+    620 pt wide at most; Android and windows under 600 pt: a bottom sheet): the cover, title, author, «Libro · Leído
+    32 %» (the type as the ficha names it), the progress bar with «p. 132 de 412 · hace 2 h», and the buttons «Seguir en p. 132» (the Focus button's
+    texts), «Ficha» and «⋯» (Eliminar…). Escape, the ✕, Back on Android or a tap outside closes it. Enter or a double
+    click on a book resumes reading without the card; ⌘I opens the ficha; ←/→ move the selection along the shelf in
+    reading order and ↑/↓ by row (with the card open, the card follows). A long press or a right click on Mac and
+    iPad opens the book's menu (Leer, Ficha, Eliminar…); a long press on Android opens the ficha, as in Cuadrícula.
+  - Choosing the view: the header's view button goes Focus → Cuadrícula → Categorías → Estante → Focus (the view
+    menu on Mac: «Estante», ⌥⌘4); Android has a fourth view button in the top bar.
+  - Accessibility: every book is a button named like a grid item; the boards and the wood are decoration; Reduce
+    Motion: the card appears without the scale animation. The view is remembered like Focus and Cuadrícula.
 - **Search** (⌘F or the magnifier; mockup Search): one field searching at the same time **metadata** (title, author,
   tags, publisher, ISBN) and **full text**. Results replace the carousel/grid while the field holds text: section «Por
   título, autor y etiquetas · n libros» (covers with the matching field shown and the match marked), then «Dentro de

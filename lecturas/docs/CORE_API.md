@@ -43,6 +43,11 @@ Errors are `LibretaError` (codes `not_found`, `invalid`, `io`, `database`, `conf
   (generated tables), `CoverClusters`, `CoverLayout.make(title:author:showAuthor:colorId:variant:)` + `.json`
   (variants `full` / `compact`, D10, L3; long words break at `SpanishHyphenation.breaks(_ clusters:)`, short titles
   try 150/135 or 165/148 first, CR3), `CoverImages.jpeg/meanColor`.
+- Estante: `ShelfLayout.spine(title:pageCount:coverColor:scale:)` (thickness, height, band, background, ink,
+  `showsAuthor`), `ShelfLayout.Metrics` (`.regular`, `.compact`, `.forWidth`, `padding`, `faceHeight`, `rowHeight`) and
+  `ShelfLayout.rows(_:width:metrics:featured:)` → rows of `Item` (`placement` standing / leaning / stacked / faceOut,
+  `x`, `y`, `width`, `height`, colors), each with `.json`; `background(_:)`, `ink(on:)`, `leanDegrees`
+  (Kotlin: `ShelfLayout` with the same members).
 
 ## Text and search (`Search/`)
 

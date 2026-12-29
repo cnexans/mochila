@@ -27,6 +27,10 @@ make test    # pruebas del núcleo y de la CLI
 ```
 
 Las versiones se publican como releases de código fuente con la etiqueta `<app>-v<versión>`.
+Al publicar un release de un commit de `main`, el workflow [Release build](.github/workflows/release.yml) compila esa
+app y adjunta al release el APK de Android, la app de Mac y la CLI. La etiqueta debe coincidir con la versión que
+llevan los proyectos de Android y de Xcode de la app; si no, el workflow se detiene antes de compilar. Sin los secretos
+de firma de Android el APK se adjunta sin firmar, y la app de Mac va firmada ad hoc, sin notarizar.
 
 ## Instalar en un iPad o Android
 
