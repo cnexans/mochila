@@ -834,7 +834,7 @@ fun BoardCanvas(
 private fun NoteBody(look: ElementLook?, item: Item, minHeight: Double?, content: @Composable (Modifier, TextStyle) -> Unit) {
     if (look == null) return content(Modifier.padding(horizontal = 14.dp, vertical = 12.dp), CardText)
     val colors = LocalLienzoColors.current
-    ElementBody(look, item.content.icon, item.color?.let { colors.accent(it) } ?: MaterialTheme.colorScheme.onSurfaceVariant, minHeight) {
+    ElementBody(look, item.content.icon, MaterialTheme.colorScheme.onSurface, minHeight) {
         content(Modifier, look.textStyle)
     }
 }

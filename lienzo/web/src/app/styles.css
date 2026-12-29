@@ -152,7 +152,7 @@ button { cursor: pointer; }
 .element.shape .element-text { padding: 12px; text-align: center; }
 .element.shape .note-body, .element.shape .note-textarea { font-weight: 500; text-align: center; }
 .element.shape .md-li { text-align: left; }
-.element-icon { display: block; margin: 0 auto 8px; color: var(--element-accent); }
+.element-icon { display: block; margin: 0 auto 8px; }
 .card.element.color-white { --element-fill: var(--fill-white); --element-accent: var(--accent-white); --sticky: var(--sticky-white); }
 .card.element.color-yellow { --element-fill: var(--fill-yellow); --element-accent: var(--accent-yellow); --sticky: var(--sticky-yellow); }
 .card.element.color-green { --element-fill: var(--fill-green); --element-accent: var(--accent-green); --sticky: var(--sticky-green); }

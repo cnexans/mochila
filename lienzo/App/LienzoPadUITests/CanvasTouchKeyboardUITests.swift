@@ -70,6 +70,46 @@ final class CanvasTouchKeyboardUITests: PadUITestCase {
         XCTAssertTrue(waitUntil { zoom.label != zoomBefore }, "pinch did not zoom (\(zoomBefore))")
     }
 
+    /// «Elementos»: insert a system piece and rename it, then a sticky note and another one below with «+».
+    func test_CA13_elementsPanel() throws {
+        func shoot(_ name: String) throws {
+            guard let dir = ProcessInfo.processInfo.environment["LIENZO_SHOTS"], !dir.isEmpty else { return }
+            try XCUIScreen.main.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: dir).appendingPathComponent("\(name).png"))
+        }
+        let board = try makeBoard("Sistema")
+        launch()
+        waitForCurrentBoard(board.id)
+        tapToolbar(AccessibilityID.toolbarElements)
+        let queue = element(AccessibilityID.element("queue"))
+        XCTAssertTrue(queue.waitForExistence(timeout: uiTimeout))
+        try shoot("panel")
+        queue.tap()
+        XCTAssertTrue(noteEditor.waitForExistence(timeout: uiTimeout))
+        noteEditor.typeText("Pedidos")
+        try shoot("editor")
+        tapEmptyCanvas()
+        func items() -> [Item] { (try? self.store.items(in: board.id)) ?? [] }
+        XCTAssertTrue(waitUntil { items().contains { $0.look == .queue && $0.content.text == "Pedidos" } }, "typing must replace the name")
+
+        tapToolbar(AccessibilityID.toolbarElements)
+        let sticky = element(AccessibilityID.element("sticky"))
+        XCTAssertTrue(sticky.waitForExistence(timeout: uiTimeout))
+        sticky.tap()
+        XCTAssertTrue(noteEditor.waitForExistence(timeout: uiTimeout))
+        noteEditor.typeText("Falta reintentar")
+        tapEmptyCanvas()
+        XCTAssertTrue(waitUntil { items().contains { $0.look == .sticky && $0.content.text == "Falta reintentar" } })
+        let first = try XCTUnwrap(items().first { $0.look == .sticky })
+        card(first.id).tap()
+        let add = element(AccessibilityID.cardAddSticky(first.id))
+        XCTAssertTrue(add.waitForExistence(timeout: uiTimeout))
+        try shoot("selected")
+        add.tap()
+        XCTAssertTrue(waitUntil { items().filter { $0.look == .sticky }.count == 2 }, "«+» must add another sticky note")
+        tapEmptyCanvas()
+        try shoot("board")
+    }
+
     /// Two fingers over cards only zoom or pan: whichever card is under each finger stays where it was.
     func test_CA13_twoFingersOverCardsNeverMoveThem() throws {
         let board = try makeBoard("Mapa")
