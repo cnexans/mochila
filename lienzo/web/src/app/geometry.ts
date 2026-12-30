@@ -1,7 +1,7 @@
 // Canvas geometry shared by the web app: rectangles, the viewport transform, card layout and connection arrows.
 // Same rules as the native apps (App/Shared/Canvas/CanvasLayout.swift, Viewport.swift, ConnectionGeometry.swift).
 import type { Item } from '../core/models'
-import { ElementLook, itemLook } from '../core/elements'
+import { ElementLook, itemFontScale, itemLook } from '../core/elements'
 import { estimatedHeight } from '../core/models'
 
 export interface Point { x: number; y: number }
@@ -181,7 +181,7 @@ export class CanvasLayout {
     if (fixed != null) return fixed
     const look = itemLook(item)
     // The stored height of an element is a minimum: it grows with its text, which is never cut.
-    if (look && measured != null) return Math.max(item.h ?? ElementLook.minHeight(look, width), Math.ceil(measured))
+    if (look && measured != null) return Math.max(item.h ?? ElementLook.minHeight(look, width, itemFontScale(item)), Math.ceil(measured))
     if (measured != null && measured > 0) return measured
     return estimatedHeight({ ...item, w: width })
   }

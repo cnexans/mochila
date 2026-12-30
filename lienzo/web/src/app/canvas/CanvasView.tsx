@@ -2,7 +2,7 @@
 // arrows on a <canvas>, marquee, drop indicator, pending cards, zoom control and minimap.
 import { memo } from 'preact/compat'
 import { useEffect, useLayoutEffect, useRef } from 'preact/hooks'
-import { ElementLook, ElementPreset, itemLook } from '../../core'
+import { ElementLook, ElementPreset, TextScale, itemFontScale, itemLook } from '../../core'
 import type { Item } from '../../core'
 import { useApp } from '../context'
 import { CardMetrics, R, VP } from '../geometry'
@@ -120,6 +120,12 @@ const CardShell = memo(function CardShell({ id }: { id: string }) {
     left: `${frame.x}px`, top: `${frame.y}px`, width: `${frame.width}px`,
   }
   if (!auto || look) style.height = `${frame.height}px`
+  // Free text at its own size (`TextScale`), or the one it is being scaled to.
+  if (look === 'text') {
+    const resize = app.resize.value
+    const scale = resize?.id === id && resize.mode === 'scale' ? TextScale.factor(resize.fontSize) : itemFontScale(item)
+    if (scale !== 1) style['--text-scale'] = String(scale)
+  }
   return (
     <div ref={ref} class={classes.join(' ')} style={style} data-card={id} data-kind={item.kind} data-testid={`card.${id}`}
       data-selected={selected ? 'true' : undefined} role="group" aria-label={ariaLabel(app, item)}>
@@ -137,7 +143,9 @@ const CardShell = memo(function CardShell({ id }: { id: string }) {
         <button type="button" class="sticky-add" data-interactive data-testid={`card.${id}.addSticky`} title="Añadir otra nota adhesiva debajo" aria-label="Añadir otra nota adhesiva debajo"
           style={{ transform: `scale(${1 / app.viewport.value.scale})` }} onClick={() => app.createElement(ElementPreset.required('sticky'), item)}><IconPlus size={14} /></button>
       ) : null}
-      {showResize ? <div class={`resize-handle${look && look !== 'text' ? ' corner' : ''}`} data-handle="resize" data-testid={`card.${id}.resize`} role="separator" aria-label="Cambiar tamaño" /> : null}
+      {showResize ? <div class={`resize-handle${look ? ' corner' : ''}`} data-handle="resize" data-testid={`card.${id}.resize`} role="separator"
+        aria-label={look === 'text' ? 'Cambiar tamaño del texto' : 'Cambiar tamaño'} /> : null}
+      {showResize && look === 'text' ? <div class="wrap-handle" data-handle="wrap" data-testid={`card.${id}.wrap`} role="separator" aria-label="Cambiar ancho del texto" /> : null}
       {showConnect ? <div class="connect-dot" data-handle="connect" data-testid={`card.${id}.connect`} role="button" aria-label="Conectar" title="Arrastra hasta otra tarjeta para conectar" /> : null}
     </div>
   )
