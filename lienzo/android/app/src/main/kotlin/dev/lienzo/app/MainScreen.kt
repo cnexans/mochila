@@ -38,6 +38,7 @@ import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.outlined.AccountTree
 import androidx.compose.material.icons.outlined.Category
+import androidx.compose.material.icons.outlined.CreateNewFolder
 import androidx.compose.material.icons.outlined.ContentPaste
 import androidx.compose.material.icons.outlined.Dashboard
 import androidx.compose.material.icons.outlined.Delete
@@ -109,7 +110,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import dev.lienzo.core.BoardDestination
 import dev.lienzo.core.BoardListEntry
+import dev.lienzo.core.FolderListEntry
 import dev.lienzo.core.Connection
 import dev.lienzo.core.ConnectionRoute
 import dev.lienzo.core.Item
@@ -147,6 +150,15 @@ private sealed class Overlay {
     data class NewChildBoard(val parentId: String, val onCanvas: Boolean) : Overlay()
     data class RenameBoard(val entry: BoardListEntry) : Overlay()
     data class DeleteBoard(val boardId: String, val title: String) : Overlay()
+
+    /** «Nueva carpeta» at the root (`parent` null) or inside a folder. */
+    data class NewFolder(val parent: FolderListEntry?) : Overlay()
+    data class NewBoardInFolder(val folder: FolderListEntry) : Overlay()
+    data class RenameFolder(val folder: FolderListEntry) : Overlay()
+    data class DeleteFolder(val folder: FolderListEntry, val contents: FolderContents, val synced: Boolean) : Overlay()
+
+    /** «Mover a…» of a board or a folder. */
+    data class MoveTo(val subject: MoveSubject) : Overlay()
     object NewLink : Overlay()
     object NewColumn : Overlay()
     object NewRef : Overlay()
@@ -206,6 +218,16 @@ fun LienzoApp(state: LibraryState, vm: LibraryViewModel, host: AppHost) {
         onRename = { overlay = Overlay.RenameBoard(it) },
         onExport = { host.shareExport(it.board.id) },
         onDelete = { overlay = Overlay.DeleteBoard(it.board.id, it.board.title) },
+        onMoveBoard = { overlay = Overlay.MoveTo(MoveSubject.Board(it.board.id, it.board.title)) },
+        onNewFolder = { overlay = Overlay.NewFolder(it) },
+        onNewBoardInFolder = { overlay = Overlay.NewBoardInFolder(it) },
+        onRenameFolder = { overlay = Overlay.RenameFolder(it) },
+        onMoveFolder = { overlay = Overlay.MoveTo(MoveSubject.Folder(it.folder.id, it.folder.title)) },
+        onDeleteFolder = { f ->
+            val rows = LibraryTree.rows(state.boards, state.folders)
+            val synced = LibraryTree.boardIds(rows, f.folder.id).any { dev.lienzo.app.sync.SyncServices.isSynced(it) }
+            overlay = Overlay.DeleteFolder(f, LibraryTree.contents(rows, f.folder.id), synced)
+        },
     )
 
     // Canvas callbacks open this screen's dialogs.
@@ -248,7 +270,7 @@ fun LienzoApp(state: LibraryState, vm: LibraryViewModel, host: AppHost) {
                 Rail(tab) { tab = it }
                 if (tab == Tab.CANVAS) {
                     Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, modifier = Modifier.width(300.dp).fillMaxHeight()) {
-                        TreePanel(state, treeActions, host, onNewRoot = { overlay = Overlay.NewRootBoard })
+                        TreePanel(state, treeActions, host, onNewRoot = { overlay = Overlay.NewRootBoard }, onNewFolder = { overlay = Overlay.NewFolder(null) })
                     }
                 }
                 Box(Modifier.weight(1f)) { content() }
@@ -259,7 +281,10 @@ fun LienzoApp(state: LibraryState, vm: LibraryViewModel, host: AppHost) {
                 gesturesEnabled = drawer.isOpen,
                 drawerContent = {
                     ModalDrawerSheet(modifier = Modifier.width(320.dp).testTag("drawer")) {
-                        TreePanel(state, treeActions, host, onNewRoot = { overlay = Overlay.NewRootBoard; scope.launch { drawer.close() } })
+                        TreePanel(
+                            state, treeActions, host, onNewRoot = { overlay = Overlay.NewRootBoard; scope.launch { drawer.close() } },
+                            onNewFolder = { overlay = Overlay.NewFolder(null) },
+                        )
                     }
                 },
             ) {
@@ -337,6 +362,56 @@ fun LienzoApp(state: LibraryState, vm: LibraryViewModel, host: AppHost) {
         ) {
             overlay = null
             vm.deleteBoard(o.boardId)
+        }
+        is Overlay.NewFolder -> TextPromptDialog(
+            if (o.parent == null) "Nueva carpeta" else "Nueva carpeta en «${o.parent.folder.title}»", "Título", confirm = "Crear",
+            validate = UserErrors::isValidBoardTitle, problem = UserErrors::boardTitleProblem, onDismiss = { overlay = null },
+        ) {
+            overlay = null
+            vm.createFolder(it, o.parent?.folder?.id)
+        }
+        is Overlay.NewBoardInFolder -> TextPromptDialog(
+            "Nuevo tablero en «${o.folder.folder.title}»", "Título", confirm = "Crear",
+            validate = UserErrors::isValidBoardTitle, problem = UserErrors::boardTitleProblem, onDismiss = { overlay = null },
+        ) {
+            overlay = null
+            vm.createBoard(it, folderId = o.folder.folder.id, open = false)
+        }
+        is Overlay.RenameFolder -> TextPromptDialog(
+            "Renombrar carpeta", "Título", initial = o.folder.folder.title, confirm = "Guardar",
+            validate = UserErrors::isValidBoardTitle, problem = UserErrors::boardTitleProblem, onDismiss = { overlay = null },
+        ) {
+            overlay = null
+            vm.renameFolder(o.folder.folder.id, it)
+        }
+        is Overlay.DeleteFolder -> ConfirmDialog(
+            "¿Eliminar la carpeta «${o.folder.folder.title}»?",
+            Formatting.folderDeletion(o.contents) + ". Puedes deshacerlo desde Actividad." +
+                if (o.synced) "\n\n" + dev.lienzo.app.sync.SyncStateText.subtreeSyncNote() else "",
+            "Eliminar",
+            onDismiss = { overlay = null },
+        ) {
+            overlay = null
+            vm.deleteFolder(o.folder.folder.id)
+        }
+        is Overlay.MoveTo -> {
+            val destinations = remember(state.boards, state.folders, o.subject) {
+                LibraryTree.destinations(LibraryTree.rows(state.boards, state.folders), o.subject)
+            }
+            MoveToDialog(o.subject, destinations, onDismiss = { overlay = null }) { d ->
+                overlay = null
+                when (val subject = o.subject) {
+                    is MoveSubject.Board -> vm.moveBoard(
+                        subject.id, subject.title,
+                        when (d.kind) {
+                            MoveDestination.Kind.ROOT -> BoardDestination.Root
+                            MoveDestination.Kind.FOLDER -> BoardDestination.InFolder(d.id!!)
+                            MoveDestination.Kind.BOARD -> BoardDestination.InBoard(d.id!!)
+                        },
+                    )
+                    is MoveSubject.Folder -> vm.moveFolder(subject.id, subject.title, d.id.takeIf { d.kind == MoveDestination.Kind.FOLDER })
+                }
+            }
         }
         Overlay.NewLink -> TextPromptDialog(
             "Nuevo enlace", "URL (un enlace de YouTube crea un video)", confirm = "Añadir", keyboardType = KeyboardType.Uri,
@@ -429,14 +504,15 @@ private val Tab.tag get() = when (this) { Tab.CANVAS -> "canvas"; Tab.BOARDS -> 
 private val Tab.icon: ImageVector get() = when (this) { Tab.CANVAS -> Icons.AutoMirrored.Outlined.ViewQuilt; Tab.BOARDS -> Icons.Outlined.AccountTree; Tab.ACTIVITY -> Icons.Outlined.History; Tab.DEVICES -> Icons.Outlined.Devices }
 
 @Composable
-private fun TreePanel(state: LibraryState, actions: BoardTreeActions, host: AppHost, onNewRoot: () -> Unit) {
+private fun TreePanel(state: LibraryState, actions: BoardTreeActions, host: AppHost, onNewRoot: () -> Unit, onNewFolder: () -> Unit) {
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().padding(start = 24.dp, end = 8.dp, top = 20.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("Tableros", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
             IconButton(onClick = host.importArchive, modifier = Modifier.testTag("tree.import")) { Icon(Icons.Outlined.FileOpen, "Importar .lienzo") }
+            IconButton(onClick = onNewFolder, modifier = Modifier.testTag("tree.newFolder")) { Icon(Icons.Outlined.CreateNewFolder, "Nueva carpeta") }
             IconButton(onClick = onNewRoot, modifier = Modifier.testTag("tree.newBoard")) { Icon(Icons.Outlined.LibraryAdd, "Nuevo tablero") }
         }
-        BoardTree(state.boards, state.board?.board?.id, actions, Modifier.weight(1f))
+        BoardTree(state.boards, state.folders, state.board?.board?.id, actions, Modifier.weight(1f))
     }
 }
 
@@ -498,8 +574,13 @@ private fun MainScaffold(
                     IconButton(onClick = onSearch, modifier = Modifier.testTag("topbar.search")) { Icon(Icons.Filled.Search, "Buscar") }
                     when (tab) {
                         Tab.CANVAS -> if (view != null && controller != null) OverflowMenu(state, vm, host, controller, onOverlay)
-                        Tab.BOARDS -> IconButton(onClick = { onOverlay(Overlay.NewRootBoard) }, modifier = Modifier.testTag("boards.newBoard")) {
-                            Icon(Icons.Outlined.LibraryAdd, "Nuevo tablero")
+                        Tab.BOARDS -> {
+                            IconButton(onClick = { onOverlay(Overlay.NewFolder(null)) }, modifier = Modifier.testTag("boards.newFolder")) {
+                                Icon(Icons.Outlined.CreateNewFolder, "Nueva carpeta")
+                            }
+                            IconButton(onClick = { onOverlay(Overlay.NewRootBoard) }, modifier = Modifier.testTag("boards.newBoard")) {
+                                Icon(Icons.Outlined.LibraryAdd, "Nuevo tablero")
+                            }
                         }
                         Tab.ACTIVITY, Tab.DEVICES -> Unit
                     }
@@ -543,7 +624,8 @@ private fun MainScaffold(
                     SyncServices.service(), syncRoute, { syncRoute = it },
                     scanner = { onText, onCancel -> QrScanner(onText, onCancel) }, decodeQr = SyncServices::decodeQr,
                 )
-                state.boards.isEmpty() && tab != Tab.ACTIVITY -> EmptyLibrary(onNewBoard = { onOverlay(Overlay.NewRootBoard) }, onImport = host.importArchive)
+                // A library with folders but no board still shows its tree in «Tableros».
+                state.boards.isEmpty() && tab != Tab.ACTIVITY && (tab != Tab.BOARDS || state.folders.isEmpty()) -> EmptyLibrary(onNewBoard = { onOverlay(Overlay.NewRootBoard) }, onImport = host.importArchive)
                 tab == Tab.CANVAS && view != null && controller != null -> {
                     BoardCanvas(
                         view = view, controller = controller, boards = state.boards, vm = vm, focus = state.focus,
@@ -571,7 +653,7 @@ private fun MainScaffold(
                         leadingIcon = { Icon(Icons.Filled.Search, null) }, shape = RoundedCornerShape(28.dp),
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).testTag("boards.filter"),
                     )
-                    BoardTree(state.boards, view?.board?.id, treeActions, Modifier.weight(1f), filter = boardFilter, contentPadding = PaddingValues(bottom = 24.dp))
+                    BoardTree(state.boards, state.folders, view?.board?.id, treeActions, Modifier.weight(1f), filter = boardFilter, contentPadding = PaddingValues(bottom = 24.dp))
                 }
                 tab == Tab.ACTIVITY -> ActivityScreen(state.activity, view?.board?.id, vm, onOpenChange = onOpenBoard)
             }
