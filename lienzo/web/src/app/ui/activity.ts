@@ -8,7 +8,7 @@ import type {
   Batch, BatchActivity, BoardPermission, Change, ExportFormat, ItemKind, JsonValue, LienzoStore,
 } from '../../core'
 
-export type ActivityIcon = ItemKind | 'connection' | 'more'
+export type ActivityIcon = ItemKind | 'connection' | 'folder' | 'more'
 
 /** One readable line of a batch in the activity panel ("Añadió nota «Idea»"). */
 export interface ActivityLine {
@@ -165,10 +165,11 @@ export function activitySummary(counts: ReadonlyMap<string, number> | Readonly<R
   if (n('item.create') > 0) parts.push('+' + count(n('item.create'), 'tarjeta', 'tarjetas'))
   if (n('connection.create') > 0) parts.push('+' + count(n('connection.create'), 'conexión', 'conexiones'))
   if (n('board.create') > 0) parts.push('+' + count(n('board.create'), 'tablero', 'tableros'))
+  if (n('folder.create') > 0) parts.push('+' + count(n('folder.create'), 'carpeta', 'carpetas'))
   if (n('item.update') > 0) parts.push(count(n('item.update'), 'tarjeta editada', 'tarjetas editadas'))
-  const updatesOther = n('connection.update') + n('board.update')
+  const updatesOther = n('connection.update') + n('board.update') + n('folder.update')
   if (updatesOther > 0) parts.push(count(updatesOther, 'cambio', 'cambios'))
-  const deleted = n('item.delete') + n('connection.delete') + n('board.delete')
+  const deleted = n('item.delete') + n('connection.delete') + n('board.delete') + n('folder.delete')
   if (deleted > 0) parts.push(count(deleted, 'eliminado', 'eliminados'))
   return parts.join(' · ')
 }
@@ -230,9 +231,20 @@ export function activityLine(change: Change, index: number, store: LienzoStore):
       else if (!sameField(change.before, change.after, 'permission')) {
         const permission = boardPermissionFrom(text(change.after, 'permission')) ?? 'free'
         line = `Permisos de «${title}»: ${permissionTitle(permission)}`
-      } else if (!sameField(change.before, change.after, 'parentId')) line = `Movió el tablero «${title}»`
-      else line = `Editó el tablero «${title}»`
+      } else if (!sameField(change.before, change.after, 'parentId') || !sameField(change.before, change.after, 'folderId')) {
+        line = `Movió el tablero «${title}»`
+      } else line = `Editó el tablero «${title}»`
       return { id: index, icon: 'board', text: line, itemId: null, boardId: change.entityId }
+    }
+    case 'folder': {
+      const title = text(row, 'title') ?? 'carpeta'
+      let line: string
+      if (change.op === 'create') line = `Creó la carpeta «${title}»`
+      else if (change.op === 'delete') line = `Eliminó la carpeta «${title}»`
+      else if (!sameField(change.before, change.after, 'title')) line = `Renombró la carpeta «${text(change.before, 'title') ?? ''}» a «${title}»`
+      else if (!sameField(change.before, change.after, 'parentId')) line = `Movió la carpeta «${title}»`
+      else line = `Editó la carpeta «${title}»`
+      return { id: index, icon: 'folder', text: line, itemId: null, boardId: null }
     }
   }
 }

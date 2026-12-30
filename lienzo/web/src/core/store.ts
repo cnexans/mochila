@@ -11,11 +11,11 @@ import type { JsonObject, JsonValue } from './json'
 import { parseJson } from './json'
 import { MarkdownText } from './markdownText'
 import type {
-  Asset, Batch, Board, BoardSnapshot, Change, Connection, ConnectionPoint, EntityType, Item, ItemContent, ItemKind, Link,
+  Asset, Batch, Board, BoardSnapshot, Change, Connection, ConnectionPoint, EntityType, Folder, Item, ItemContent, ItemKind, Link,
 } from './models'
 import {
   DeepLink, batchStatusFrom, boardPermissionFrom, boardToJson, changeOpFrom, connectionPointsFromJson, connectionShapeFrom, connectionStyleFrom, contentFromJson,
-  entityTypeFrom, intrinsicTitle, itemColorFrom, itemKindDefaultWidth, itemKindFrom, linkKindFrom,
+  entityTypeFrom, folderToJson, intrinsicTitle, itemColorFrom, itemKindDefaultWidth, itemKindFrom, linkKindFrom,
 } from './models'
 import { Schema } from './schema'
 import { LienzoClock, isFoundationAlphanumeric, titleKey, trimSwiftWhitespace, trimSwiftWhitespaceAndNewlines } from './swiftText'
@@ -48,6 +48,23 @@ export interface BoardListEntry {
 
 export function boardListEntryToJson(e: BoardListEntry): JsonObject {
   return { board: boardToJson(e.board), path: e.path, depth: e.depth, itemCount: e.itemCount, childCount: e.childCount }
+}
+
+/** One row of `LienzoStore.folderList()` (tree order: parents first, siblings by title). */
+export interface FolderListEntry {
+  folder: Folder
+  /** Folder path, e.g. `/Investigación/Papers` (folder titles; a namespace of its own, not a board path). */
+  path: string
+  /** 0 for folders at the library root. */
+  depth: number
+  /** Live folders directly inside. */
+  folderCount: number
+  /** Live boards directly inside. */
+  boardCount: number
+}
+
+export function folderListEntryToJson(e: FolderListEntry): JsonObject {
+  return { folder: folderToJson(e.folder), path: e.path, depth: e.depth, folderCount: e.folderCount, boardCount: e.boardCount }
 }
 
 /** A resolved reference. */
@@ -126,7 +143,8 @@ export function searchHitToJson(h: SearchHit): JsonObject {
   return o
 }
 
-export const BOARD_COLUMNS = 'id, title, parent_id, permission, created_at, updated_at, updated_by, version, deleted'
+export const BOARD_COLUMNS = 'id, title, parent_id, permission, created_at, updated_at, updated_by, version, deleted, folder_id'
+export const FOLDER_COLUMNS = 'id, title, parent_id, created_at, updated_at, updated_by, version, deleted'
 export const ITEM_COLUMNS =
   'id, board_id, kind, x, y, w, h, z, color, parent_item_id, sort_index, content, created_at, updated_at, updated_by, version, deleted'
 export const CONNECTION_COLUMNS =
@@ -135,7 +153,15 @@ export const CONNECTION_COLUMNS =
 export function boardFromRow(r: SqlRow): Board {
   return {
     id: r.string('id') ?? '', title: r.string('title') ?? '', parentId: r.string('parent_id'),
-    permission: boardPermissionFrom(r.string('permission')) ?? 'free',
+    permission: boardPermissionFrom(r.string('permission')) ?? 'free', folderId: r.string('folder_id'),
+    createdAt: r.date('created_at'), updatedAt: r.date('updated_at'), updatedBy: r.string('updated_by') ?? '',
+    version: r.int('version') ?? 1, deleted: r.bool('deleted'),
+  }
+}
+
+export function folderFromRow(r: SqlRow): Folder {
+  return {
+    id: r.string('id') ?? '', title: r.string('title') ?? '', parentId: r.string('parent_id'),
     createdAt: r.date('created_at'), updatedAt: r.date('updated_at'), updatedBy: r.string('updated_by') ?? '',
     version: r.int('version') ?? 1, deleted: r.bool('deleted'),
   }
@@ -467,6 +493,187 @@ export class LienzoStore {
     }
     visit(null, 0, '')
     return result
+  }
+
+  // MARK: - Folders (schema v4, reads; port of `Folders.swift`)
+
+  /** Folder by exact id (null if missing; deleted folders only when `includeDeleted`). */
+  folder(id: string, includeDeleted = false): Folder | null {
+    const row = this.db.queryOne(`SELECT ${FOLDER_COLUMNS} FROM folders WHERE id = ?` + (includeDeleted ? '' : ' AND deleted = 0'), id)
+    return row ? folderFromRow(row) : null
+  }
+
+  /** Folder by id or throws `not_found`. */
+  requireFolder(id: string): Folder {
+    const f = this.folder(id)
+    if (!f) throw LienzoError.notFound('folder', id)
+    return f
+  }
+
+  /** All live folders ordered by title. */
+  folders(): Folder[] {
+    return this.db
+      .query(`SELECT ${FOLDER_COLUMNS} FROM folders WHERE deleted = 0 ORDER BY title COLLATE NOCASE, created_at`)
+      .map(folderFromRow)
+  }
+
+  /** Live folders directly inside `folderId` (null = the library root; a folder whose parent is gone counts as a root), by title. */
+  childFolders(folderId: string | null): Folder[] {
+    const all = this.folders()
+    const live = new Set(all.map((f) => f.id))
+    return all.filter((f) => (f.parentId != null && live.has(f.parentId) ? f.parentId === folderId : folderId == null))
+  }
+
+  /** Ids of all live folders inside `folderId` (children, grandchildren, …), breadth first. */
+  folderDescendantIds(folderId: string): string[] {
+    const result: string[] = []
+    const queue = [folderId]
+    const seen = new Set<string>([folderId])
+    for (let head = 0; head < queue.length; head++) {
+      const id = queue[head]
+      for (const row of this.db.query('SELECT id FROM folders WHERE parent_id = ? AND deleted = 0 ORDER BY title COLLATE NOCASE, created_at', id)) {
+        const c = row.string('id')
+        if (c == null || seen.has(c)) continue
+        seen.add(c)
+        result.push(c)
+        queue.push(c)
+      }
+    }
+    return result
+  }
+
+  /** Folders from the root down to the folder's parent (deleted ones included; cycles cut). */
+  folderAncestors(folderId: string): Folder[] {
+    const chain: Folder[] = []
+    const seen = new Set<string>([folderId])
+    let current = this.folder(folderId, true)?.parentId ?? null
+    while (current != null && !seen.has(current)) {
+      seen.add(current)
+      const f = this.folder(current, true)
+      if (!f) break
+      chain.unshift(f)
+      current = f.parentId
+    }
+    return chain
+  }
+
+  /** Folder path like `/Investigación/Papers` ("/" when unknown). */
+  folderPath(folderId: string): string {
+    const f = this.folder(folderId, true)
+    if (!f) return '/'
+    return '/' + [...this.folderAncestors(folderId).map((a) => a.title), f.title].join('/')
+  }
+
+  /**
+   * The folder a board is shown in: its `folderId` when it has no parent board and that folder is live; else null
+   * (the root, or inside its parent board).
+   */
+  folderOfBoard(board: Board): string | null {
+    if (board.parentId != null || board.folderId == null || !this.folder(board.folderId)) return null
+    return board.folderId
+  }
+
+  /** Live top-level boards directly inside `folderId` (null = the library root, including boards whose folder is gone), by title. */
+  boardsInFolder(folderId: string | null): Board[] {
+    const live = new Set(this.folders().map((f) => f.id))
+    return this.rootBoards().filter((b) => (b.folderId != null && live.has(b.folderId) ? b.folderId === folderId : folderId == null))
+  }
+
+  /** All live folders in tree order (parents before children, siblings by title) with counts. */
+  folderList(): FolderListEntry[] {
+    const all = this.folders()
+    const live = new Set(all.map((f) => f.id))
+    const byParent = new Map<string | null, Folder[]>()
+    for (const f of all) {
+      const key = f.parentId != null && live.has(f.parentId) ? f.parentId : null
+      const list = byParent.get(key)
+      if (list) list.push(f)
+      else byParent.set(key, [f])
+    }
+    const boardCounts = new Map<string, number>()
+    for (const b of this.rootBoards()) {
+      if (b.folderId != null && live.has(b.folderId)) boardCounts.set(b.folderId, (boardCounts.get(b.folderId) ?? 0) + 1)
+    }
+    const result: FolderListEntry[] = []
+    const visited = new Set<string>()
+    const visit = (parent: string | null, depth: number, prefix: string) => {
+      for (const f of byParent.get(parent) ?? []) {
+        if (visited.has(f.id)) continue
+        visited.add(f.id)
+        const path = prefix + '/' + f.title
+        result.push({
+          folder: f, path, depth, folderCount: byParent.get(f.id)?.length ?? 0, boardCount: boardCounts.get(f.id) ?? 0,
+        })
+        visit(f.id, depth + 1, path)
+      }
+    }
+    visit(null, 0, '')
+    return result
+  }
+
+  /**
+   * Resolves a folder: exact id, folder path (`/A/B`, titles case-insensitive), unique id prefix (≥ 4 chars) or
+   * unique title. `/` is the root, not a folder (`invalid`; see `resolveFolderParent`). Folders never match `resolve`.
+   */
+  resolveFolder(ref: string): Folder {
+    const s = trimSwiftWhitespace(ref)
+    if (s.length === 0) throw LienzoError.invalid('empty folder reference')
+    if (s === '/') throw LienzoError.invalid("'/' is not a folder", 'use a folder path such as /Title')
+    if (s.startsWith('/')) {
+      let parent: string | null = null
+      let found: Folder | null = null
+      for (const part of s.split('/').filter((p) => p.length > 0)) {
+        const key = titleKey(part)
+        const matches: Folder[] = this.childFolders(parent).filter((f) => titleKey(f.title) === key)
+        if (matches.length > 1) {
+          throw new LienzoError(
+            'ambiguous', `folder path '${s}' matches ${matches.length} folders`, 'use the folder id', matches.map((f) => this.folderCandidate(f)),
+          )
+        }
+        const m: Folder | undefined = matches[0]
+        if (!m) throw LienzoError.notFound('folder path', s, 'use `lienzo folders` to see folder paths')
+        found = m
+        parent = m.id
+      }
+      if (!found) throw LienzoError.notFound('folder path', s)
+      return found
+    }
+    const exact = this.folder(s)
+    if (exact) return exact
+    if (IdGenerator.isPrefix(s)) {
+      const matches = this.db
+        .query(`SELECT ${FOLDER_COLUMNS} FROM folders WHERE deleted = 0 AND id LIKE ? ORDER BY id LIMIT 20`, s + '%')
+        .map(folderFromRow)
+      if (matches.length === 1) return matches[0]
+      if (matches.length > 1) {
+        throw new LienzoError(
+          'ambiguous', `id prefix '${s}' matches ${matches.length} folders`, 'use more characters of the id',
+          matches.map((f) => this.folderCandidate(f)),
+        )
+      }
+    }
+    const key = titleKey(s)
+    const titled = this.folders().filter((f) => titleKey(f.title) === key)
+    if (titled.length === 1) return titled[0]
+    if (titled.length > 1) {
+      throw new LienzoError(
+        'ambiguous', `folder title '${s}' matches ${titled.length} folders`, 'use the folder path or id',
+        titled.map((f) => this.folderCandidate(f)),
+      )
+    }
+    throw LienzoError.notFound('folder', s, 'use a folder path (/A/B), an id or id prefix, or a folder title')
+  }
+
+  /** Resolves a folder parent: null, empty or `/` -> null (the root); otherwise a folder. */
+  resolveFolderParent(ref: string | null | undefined): Folder | null {
+    if (ref == null) return null
+    const t = trimSwiftWhitespace(ref)
+    if (t.length === 0 || t === '/') return null
+    return this.resolveFolder(ref)
+  }
+
+  folderCandidate(f: Folder): Candidate {
+    return { id: f.id, entity: 'folder', title: f.title, path: this.folderPath(f.id) }
   }
 
   // MARK: - Items

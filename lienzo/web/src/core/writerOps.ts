@@ -183,17 +183,26 @@ export function sanitizeBoardTitle(raw: string): string {
   return t.length === 0 ? 'Sin título' : t
 }
 
-/** Creates a board (and its card on the parent board). */
+/**
+ * Creates a board (and its card on the parent board). With `folderId` (only without a parent: `invalid` otherwise)
+ * the new top-level board goes in that live folder.
+ */
 export function createBoard(
   w: Writer, title: string, parentId: string | null = null, placement: Placement = AUTO,
-  permission: BoardPermission = 'free', cardColor: ItemColor | null = null,
+  permission: BoardPermission = 'free', cardColor: ItemColor | null = null, folderId: string | null = null,
 ): BoardCreation {
   const t = validateBoardTitle(title)
   if (parentId != null) {
     w.store.requireBoard(parentId)
     w.checkWritable(parentId)
   }
-  const board = w.commitBoard(makeBoard({ title: t, parentId, permission, updatedBy: w.actor }), null)
+  if (folderId != null) {
+    if (parentId != null) {
+      throw LienzoError.invalid('a board inside another board cannot be in a folder', 'give a parent board or a folder, not both')
+    }
+    w.store.requireFolder(folderId)
+  }
+  const board = w.commitBoard(makeBoard({ title: t, parentId, permission, folderId, updatedBy: w.actor }), null)
   const card = parentId != null ? addBoardCard(w, board.id, parentId, placement, cardColor) : null
   return { board, card }
 }
@@ -256,7 +265,8 @@ export function deleteBoard(w: Writer, id: string): DeleteResult {
 }
 
 /**
- * Reparents a board (null = root); its board card moves to the new parent. `[[wiki links]]` that stop resolving
+ * Reparents a board (null = top level: a board that already is keeps its folder; use `moveBoardTo` to choose the
+ * folder or the root); its board card moves to the new parent. `[[wiki links]]` that stop resolving
  * to the board, a descendant (paths change) or its board card are rewritten in the same batch.
  */
 export function moveBoard(w: Writer, id: string, parentId: string | null, placement: Placement = AUTO): Board {
@@ -272,8 +282,14 @@ export function wikiTargetsOfBoardMove(w: Writer, boardId: string): { boards: Se
   return { boards, items }
 }
 
-/** `moveBoard` without the wiki link rewrite (the caller holds the links). */
-export function reparentBoard(w: Writer, id: string, parentId: string | null, placement: Placement = AUTO): Board {
+/**
+ * `moveBoard` without the wiki link rewrite (the caller holds the links). Without a parent the board goes to the top
+ * level: in `folderId` when given (`{ value: null }` = the root, outside any folder); when omitted, a board that is
+ * already top-level keeps its folder and one leaving a board goes to the root.
+ */
+export function reparentBoard(
+  w: Writer, id: string, parentId: string | null, placement: Placement = AUTO, folderId: Some<string | null> | null = null,
+): Board {
   const store = w.store
   const before = store.requireBoard(id)
   if (parentId != null) {
@@ -287,8 +303,13 @@ export function reparentBoard(w: Writer, id: string, parentId: string | null, pl
       )
     }
   }
-  if (before.parentId === parentId) return before
-  const moved = w.commitBoard({ ...before, parentId }, before)
+  const folder: string | null =
+    parentId != null ? null : folderId != null ? folderId.value : before.parentId == null ? before.folderId : null
+  if (before.parentId === parentId) {
+    if (parentId != null || before.folderId === folder) return before
+    return w.commitBoard({ ...before, folderId: folder }, before)
+  }
+  const moved = w.commitBoard({ ...before, parentId, folderId: folder }, before)
   const oldCards = w.cardsLinking(id).filter((c) => c.kind === 'board')
   if (parentId != null) {
     const card = oldCards[0]
@@ -299,12 +320,17 @@ export function reparentBoard(w: Writer, id: string, parentId: string | null, pl
       n.x = pos.x
       n.y = pos.y
       w.commitItem(n, card)
-      for (const extra of oldCards.slice(1)) deleteItem(w, extra, false)
+      w.untrashed(() => {
+        for (const extra of oldCards.slice(1)) deleteItem(w, extra, false)
+      })
     } else {
       addBoardCard(w, id, parentId, placement, null)
     }
   } else {
-    for (const card of oldCards) deleteItem(w, card, false)
+    // The board card leaves with the move: not a deletion to restore from the trash.
+    w.untrashed(() => {
+      for (const card of oldCards) deleteItem(w, card, false)
+    })
   }
   w.reindexChildLink(id)
   return moved

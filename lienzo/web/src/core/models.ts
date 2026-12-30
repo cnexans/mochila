@@ -78,9 +78,10 @@ export function batchStatusFrom(raw: string | null | undefined): BatchStatus | n
   return raw === 'applied' || raw === 'pending' || raw === 'undone' || raw === 'discarded' ? raw : null
 }
 
-export type EntityType = 'board' | 'item' | 'connection'
+/** Entity type recorded in the change log. `folder` (schema v4): a sidebar folder; its changes carry no board id. */
+export type EntityType = 'board' | 'item' | 'connection' | 'folder'
 export function entityTypeFrom(raw: string | null | undefined): EntityType | null {
-  return raw === 'board' || raw === 'item' || raw === 'connection' ? raw : null
+  return raw === 'board' || raw === 'item' || raw === 'connection' || raw === 'folder' ? raw : null
 }
 
 /** Change-log operation; restoring a soft-deleted entity is recorded as `create`. */
@@ -172,6 +173,12 @@ export interface Board {
   title: string
   parentId: string | null
   permission: BoardPermission
+  /**
+   * Folder holding this board in the sidebar (schema v4). Only top-level boards (no `parentId`) are in a folder: the
+   * writer clears it whenever the board gets a parent. A folder that is missing or deleted means the root. Local
+   * organization: never in `.lienzo` archives or sync documents.
+   */
+  folderId: string | null
   createdAt: number
   updatedAt: number
   updatedBy: string
@@ -183,8 +190,33 @@ export function makeBoard(p: Partial<Board> & { title: string }): Board {
   const createdAt = p.createdAt ?? LienzoClock.now()
   return {
     id: p.id ?? IdGenerator.make(), title: p.title, parentId: p.parentId ?? null, permission: p.permission ?? 'free',
-    createdAt, updatedAt: p.updatedAt ?? createdAt, updatedBy: p.updatedBy ?? 'user', version: p.version ?? 1,
-    deleted: p.deleted ?? false,
+    folderId: p.folderId ?? null, createdAt, updatedAt: p.updatedAt ?? createdAt, updatedBy: p.updatedBy ?? 'user',
+    version: p.version ?? 1, deleted: p.deleted ?? false,
+  }
+}
+
+/**
+ * A sidebar folder (schema v4): an organization-only container with no canvas. It holds boards (top-level ones, which
+ * have no board card anywhere) and other folders, at the library root or inside another folder; never inside a
+ * board. Folders are not part of board paths, wiki links, deep links, search or permissions.
+ */
+export interface Folder {
+  id: string
+  title: string
+  /** Parent folder (null = library root). */
+  parentId: string | null
+  createdAt: number
+  updatedAt: number
+  updatedBy: string
+  version: number
+  deleted: boolean
+}
+
+export function makeFolder(p: Partial<Folder> & { title: string }): Folder {
+  const createdAt = p.createdAt ?? LienzoClock.now()
+  return {
+    id: p.id ?? IdGenerator.make(), title: p.title, parentId: p.parentId ?? null, createdAt,
+    updatedAt: p.updatedAt ?? createdAt, updatedBy: p.updatedBy ?? 'user', version: p.version ?? 1, deleted: p.deleted ?? false,
   }
 }
 
@@ -196,6 +228,7 @@ export function boardToJson(b: Board): JsonObject {
   const o: JsonObject = { id: b.id, title: b.title }
   put(o, 'parentId', b.parentId)
   o.permission = b.permission
+  put(o, 'folderId', b.folderId)
   o.createdAt = b.createdAt
   o.updatedAt = b.updatedAt
   o.updatedBy = b.updatedBy
@@ -209,6 +242,25 @@ export function boardFromJson(v: JsonValue): Board {
   if (!permission) throw LienzoError.invalid('bad permission')
   return {
     id: requireTypedStr(v, 'id'), title: requireTypedStr(v, 'title'), parentId: typedStr(v, 'parentId'), permission,
+    folderId: typedStr(v, 'folderId'), createdAt: requireTypedDbl(v, 'createdAt'), updatedAt: requireTypedDbl(v, 'updatedAt'),
+    updatedBy: requireTypedStr(v, 'updatedBy'), version: requireInt(v, 'version'), deleted: requireBool(v, 'deleted'),
+  }
+}
+
+export function folderToJson(f: Folder): JsonObject {
+  const o: JsonObject = { id: f.id, title: f.title }
+  put(o, 'parentId', f.parentId)
+  o.createdAt = f.createdAt
+  o.updatedAt = f.updatedAt
+  o.updatedBy = f.updatedBy
+  o.version = f.version
+  o.deleted = f.deleted
+  return o
+}
+
+export function folderFromJson(v: JsonValue): Folder {
+  return {
+    id: requireTypedStr(v, 'id'), title: requireTypedStr(v, 'title'), parentId: typedStr(v, 'parentId'),
     createdAt: requireTypedDbl(v, 'createdAt'), updatedAt: requireTypedDbl(v, 'updatedAt'),
     updatedBy: requireTypedStr(v, 'updatedBy'), version: requireInt(v, 'version'), deleted: requireBool(v, 'deleted'),
   }

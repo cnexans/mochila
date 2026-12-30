@@ -7,6 +7,11 @@ import {
 } from '../../src/core/batches'
 import { LienzoError, candidateToJson } from '../../src/core/errors'
 import {
+  createFolder, deleteFolder, folderDeletionToJson, moveBoardTo, moveFolder, renameFolder,
+} from '../../src/core/folders'
+import { restoreTrash, trashEntryForEntity, trashList } from '../../src/core/trash'
+import type { TrashEntry } from '../../src/core/trash'
+import {
   archiveImportResultToJson, archiveToJson, decodeArchive, encodeArchiveBytes, exportArchive, importArchive, renderMarkdown,
 } from '../../src/core/exchange'
 import type { LienzoArchive } from '../../src/core/exchange'
@@ -24,14 +29,14 @@ import { markdownImportModeFrom, markdownImportResultToJson } from '../../src/co
 import type { Asset, ConnectionShape, ConnectionStyle, ItemColor } from '../../src/core/models'
 import {
   assetToJson, batchStatusFrom, batchToJson, boardPermissionFrom, boardSnapshotToJson, boardToJson, changeToJson,
-  connectionPointsFromJson, connectionShapeFrom, connectionStyleFrom, connectionToJson, itemColorFrom, itemColorParse, itemToJson, linkToJson, makeBoard, makeConnection,
+  connectionPointsFromJson, connectionShapeFrom, connectionStyleFrom, connectionToJson, folderToJson, itemColorFrom, itemColorParse, itemToJson, linkToJson, makeBoard, makeConnection,
 } from '../../src/core/models'
 import { Plan, applyPlan, planResultToJson } from '../../src/core/plan'
 import { Schema } from '../../src/core/schema'
 import type { ResolvedRef } from '../../src/core/store'
 import {
-  BOARD_COLUMNS, CONNECTION_COLUMNS, ITEM_COLUMNS, LienzoStore, assetFromRow, batchFromRow, boardFromRow, boardListEntryToJson,
-  changeFromRow, connectionFromRow, itemFromRow, linkFromRow, resolvedRefBoardId, resolvedRefId, searchHitToJson,
+  BOARD_COLUMNS, CONNECTION_COLUMNS, FOLDER_COLUMNS, ITEM_COLUMNS, LienzoStore, assetFromRow, batchFromRow, boardFromRow,
+  boardListEntryToJson, changeFromRow, connectionFromRow, folderFromRow, folderListEntryToJson, itemFromRow, linkFromRow, resolvedRefBoardId, resolvedRefId, searchHitToJson,
   wikiLinkIssueToJson,
 } from '../../src/core/store'
 import type { Some, Writer } from '../../src/core/writer'
@@ -71,7 +76,7 @@ export const ConformanceDump = {
       (r): JsonValue => ({ type: r.string('type') ?? '', name: r.string('name') ?? '', table: r.string('tbl_name') ?? '', sql: r.string('sql') }),
     )
     const columns: JsonObject = {}
-    for (const table of ['boards', 'items', 'connections', 'assets', 'batches', 'changes', 'links']) {
+    for (const table of ['boards', 'items', 'connections', 'assets', 'batches', 'changes', 'links', 'folders']) {
       columns[table] = db.query(`PRAGMA table_info(${table})`).map(
         (r): JsonValue => ({
           name: r.string('name') ?? '', type: r.string('type') ?? '', notnull: r.int('notnull') ?? 0, default: r.string('dflt_value'),
@@ -89,7 +94,7 @@ export const ConformanceDump = {
   /** Every row of the library, timestamps stripped. */
   library(store: LienzoStore): JsonObject {
     const db = store.db
-    return {
+    const dump: JsonObject = {
       boards: db.query(`SELECT ${BOARD_COLUMNS} FROM boards ORDER BY rowid`).map((r) => strip(boardToJson(boardFromRow(r)))),
       items: db.query(`SELECT ${ITEM_COLUMNS} FROM items ORDER BY rowid`).map((r) => strip(itemToJson(itemFromRow(r)))),
       connections: db.query(`SELECT ${CONNECTION_COLUMNS} FROM connections ORDER BY rowid`).map((r) => strip(connectionToJson(connectionFromRow(r)))),
@@ -106,6 +111,18 @@ export const ConformanceDump = {
       boardsFts: db.query('SELECT board_id, title FROM boards_fts').map(
         (r): JsonValue => ({ boardId: r.string('board_id') ?? '', title: r.string('title') ?? '' }),
       ),
+    }
+    // Only libraries that ever had a folder list them, so older goldens stay as they were.
+    const folders = db.query(`SELECT ${FOLDER_COLUMNS} FROM folders ORDER BY rowid`).map((r) => strip(folderToJson(folderFromRow(r))))
+    if (folders.length > 0) dump.folders = folders
+    return dump
+  },
+
+  /** A trash entry without its random id and timestamps. */
+  trash(e: TrashEntry): JsonObject {
+    return {
+      entity: e.entity, entityId: e.entityId, boardId: e.boardId, parentId: e.parentId, cardId: e.cardId, title: e.title,
+      batchId: e.batchId, actor: e.actor, restored: e.restoredAt != null,
     }
   },
 }
@@ -270,8 +287,11 @@ export class ScenarioRun {
       }
       case 'createBoard': {
         const parent = store.resolveParent(this.str(s, 'parent'))
+        const folderRef = this.str(s, 'folder')
+        const folder = folderRef == null ? null : store.resolveFolder(folderRef)
         const permission = boardPermissionFrom(this.str(s, 'permission') ?? 'free') ?? 'free'
-        const r = write((w) => createBoard(w, this.req(s, 'title'), parent?.id ?? null, { type: 'auto' }, permission))
+        const r = write((w) =>
+          createBoard(w, this.req(s, 'title'), parent?.id ?? null, { type: 'auto' }, permission, null, folder?.id ?? null))
         const label = this.str(s, 'as')
         if (label != null) {
           stepLabels.set(label, r.board.id)
@@ -295,8 +315,42 @@ export class ScenarioRun {
       }
       case 'moveBoard': {
         const b = store.resolveBoard(this.req(s, 'board'))
+        // `folder` (a folder reference) or `root: true` use `moveBoardTo`; otherwise `parent` as before.
+        const folderRef = this.str(s, 'folder')
+        if (folderRef != null) {
+          const folder = store.resolveFolder(folderRef)
+          return boardToJson(write((w) => moveBoardTo(w, b.id, { type: 'folder', folderId: folder.id })))
+        }
+        if (boolValue(jsonGet(s, 'root')) === true) return boardToJson(write((w) => moveBoardTo(w, b.id, { type: 'root' })))
         const parent = store.resolveParent(this.str(s, 'parent'))
         return boardToJson(write((w) => moveBoard(w, b.id, parent?.id ?? null)))
+      }
+      case 'createFolder': {
+        const parent = store.resolveFolderParent(this.str(s, 'parent'))
+        const f = write((w) => createFolder(w, this.req(s, 'title'), parent?.id ?? null))
+        const label = this.str(s, 'as')
+        if (label != null) stepLabels.set(label, f.id)
+        return folderToJson(f)
+      }
+      case 'renameFolder': {
+        const f = store.resolveFolder(this.req(s, 'folder'))
+        return folderToJson(write((w) => renameFolder(w, f.id, this.req(s, 'title'))))
+      }
+      case 'moveFolder': {
+        const f = store.resolveFolder(this.req(s, 'folder'))
+        const parent = store.resolveFolderParent(this.str(s, 'parent'))
+        return folderToJson(write((w) => moveFolder(w, f.id, parent?.id ?? null)))
+      }
+      case 'deleteFolder': {
+        const f = store.resolveFolder(this.req(s, 'folder'))
+        return folderDeletionToJson(write((w) => deleteFolder(w, f.id)))
+      }
+      case 'trashList': return trashList(store).map(ConformanceDump.trash)
+      case 'restoreTrash': {
+        const id = this.req(s, 'entity')
+        const entry = trashEntryForEntity(store, id)
+        if (!entry) throw LienzoError.notFound('trash entry', id)
+        return ConformanceDump.trash(write((w) => restoreTrash(w, entry.id)))
       }
       case 'edit': {
         const id = this.resolveId(this.req(s, 'item'))
@@ -521,6 +575,8 @@ export class ScenarioRun {
         return store.previewItems(store.resolveBoard(this.req(s, 'board')).id, toInt(this.num(s, 'limit') ?? 10.0)).map(itemToJson)
       case 'children': return store.children(store.resolveBoard(this.req(s, 'board')).id).map(titled)
       case 'rootBoards': return store.rootBoards().map(titled)
+      case 'folderList': return store.folderList().map(folderListEntryToJson)
+      case 'resolveFolder': return folderToJson(store.resolveFolder(this.req(s, 'ref')))
       case 'snapshot': return ConformanceDump.library(store)
       case 'boardSnapshot': return boardSnapshotToJson(store.snapshot(store.resolveBoard(this.req(s, 'board')).id))
       case 'markdown': {
@@ -628,7 +684,7 @@ export class ScenarioRun {
       this.labels.set(label, id)
       if (!this.names.has(id)) this.names.set(id, `@${label}`)
     }
-    const prefixes: Record<string, string> = { board: 'B', item: 'I', connection: 'C' }
+    const prefixes: Record<string, string> = { board: 'B', item: 'I', connection: 'C', folder: 'F' }
     for (const row of this.store.db.query('SELECT seq, entity, entity_id FROM changes WHERE seq > ? ORDER BY seq', this.lastSeq)) {
       this.lastSeq = Math.max(this.lastSeq, row.int('seq') ?? 0)
       const id = row.string('entity_id')

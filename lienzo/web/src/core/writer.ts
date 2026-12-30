@@ -8,13 +8,14 @@ import type { JsonValue } from './json'
 import { encodeJson } from './json'
 import { MarkdownText } from './markdownText'
 import type {
-  Batch, BatchStatus, Board, BoardPermission, ChangeOp, Connection, ConnectionPoint, EntityType, Item, Link,
+  Batch, BatchStatus, Board, BoardPermission, ChangeOp, Connection, ConnectionPoint, EntityType, Folder, Item, Link,
 } from './models'
 import {
-  MAX_CONNECTION_POINTS, boardPermissionStrictness, boardToJson, connectionToJson, contentEquals, contentToJson, copyItem, itemToJson,
+  MAX_CONNECTION_POINTS, boardPermissionStrictness, boardToJson, connectionToJson, contentEquals, contentToJson, copyItem, folderToJson,
+  itemToJson,
 } from './models'
 import type { LienzoStore } from './store'
-import { BOARD_COLUMNS, CONNECTION_COLUMNS, ITEM_COLUMNS, itemFromRow } from './store'
+import { BOARD_COLUMNS, CONNECTION_COLUMNS, FOLDER_COLUMNS, ITEM_COLUMNS, itemFromRow } from './store'
 import { LienzoClock, titleKey } from './swiftText'
 import { recordTrash } from './trash'
 import { position } from './writerOps'
@@ -34,8 +35,14 @@ export function some<T>(value: T): Some<T> {
 /** Structural equality of two boards (every field). */
 export function boardEquals(a: Board, b: Board): boolean {
   return a.id === b.id && a.title === b.title && a.parentId === b.parentId && a.permission === b.permission &&
-    a.createdAt === b.createdAt && a.updatedAt === b.updatedAt && a.updatedBy === b.updatedBy && a.version === b.version &&
-    a.deleted === b.deleted
+    a.folderId === b.folderId && a.createdAt === b.createdAt && a.updatedAt === b.updatedAt && a.updatedBy === b.updatedBy &&
+    a.version === b.version && a.deleted === b.deleted
+}
+
+/** Structural equality of two folders (every field). */
+export function folderEquals(a: Folder, b: Folder): boolean {
+  return a.id === b.id && a.title === b.title && a.parentId === b.parentId && a.createdAt === b.createdAt &&
+    a.updatedAt === b.updatedAt && a.updatedBy === b.updatedBy && a.version === b.version && a.deleted === b.deleted
 }
 
 /** Structural equality of two cards (every field, content included). */
@@ -95,6 +102,11 @@ export class Writer {
   tracksSyncChanges = true
   /** Entities this write soft-deleted, in order: `finish` groups them into trash entries (`recordTrash`). */
   deletedInWrite: Array<[EntityType, string]> = []
+  /**
+   * While > 0, deletions are bookkeeping, not the user's (the board card a board move takes off its old parent):
+   * they never reach the trash.
+   */
+  untrashedDepth = 0
   private pendingByPermission = false
   undoOf: string | null = null
   modifiedOtherRows = false
@@ -193,6 +205,16 @@ export class Writer {
     }
   }
 
+  /** Runs deletions that are bookkeeping of another change (see `untrashedDepth`). */
+  untrashed<T>(body: () => T): T {
+    this.untrashedDepth++
+    try {
+      return body()
+    } finally {
+      this.untrashedDepth--
+    }
+  }
+
   revertingPending<T>(body: () => T): T {
     this.revertingPendingDepth++
     try {
@@ -219,11 +241,15 @@ export class Writer {
     )
     this.changeCount++
     // Undo and discard of pending work revert creations: those are not user deletions and never reach the trash.
-    if (op === 'delete' && this.undoOf == null && this.revertingPendingDepth === 0) this.deletedInWrite.push([entity, id])
+    if (op === 'delete' && this.undoOf == null && this.revertingPendingDepth === 0 && this.untrashedDepth === 0) {
+      this.deletedInWrite.push([entity, id])
+    }
   }
 
   /** Writes a board (`before` = its current row, null for a new one); unchanged boards are returned as they are. */
-  commitBoard(board: Board, before: Board | null): Board {
+  commitBoard(given: Board, before: Board | null): Board {
+    // A board inside another board is never in a folder (`Board.folderId`).
+    const board: Board = given.parentId != null ? { ...given, folderId: null } : given
     if (before) {
       this.checkWritable(before.id)
       this.checkPermissionChange(before, board)
@@ -232,16 +258,22 @@ export class Writer {
     }
     const b: Board = { ...board, version: (before?.version ?? 0) + 1, updatedAt: LienzoClock.now(), updatedBy: this.actor }
     this.db.run(
-      `INSERT INTO boards (${BOARD_COLUMNS}) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)\n` +
+      `INSERT INTO boards (${BOARD_COLUMNS}) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)\n` +
         'ON CONFLICT(id) DO UPDATE SET title = excluded.title, parent_id = excluded.parent_id,\n' +
         '  permission = excluded.permission, created_at = excluded.created_at, updated_at = excluded.updated_at,\n' +
-        '  updated_by = excluded.updated_by, version = excluded.version, deleted = excluded.deleted',
-      b.id, b.title, b.parentId, b.permission, b.createdAt, b.updatedAt, b.updatedBy, b.version, b.deleted,
+        '  updated_by = excluded.updated_by, version = excluded.version, deleted = excluded.deleted,\n' +
+        '  folder_id = excluded.folder_id',
+      b.id, b.title, b.parentId, b.permission, b.createdAt, b.updatedAt, b.updatedBy, b.version, b.deleted, b.folderId,
     )
     this.record('board', b.id, b.id, this.op(before ? before.deleted : null, b.deleted), before ? boardToJson(before) : null, boardToJson(b))
     this.permissionCache.set(b.id, b.permission)
     this.touchedBoards.add(b.id)
-    this.syncDirtyBoards.add(b.id)
+    // The folder is local organization (not in sync documents): a change of folder alone marks nothing dirty.
+    const synced: Board = {
+      ...b, folderId: before ? before.folderId : null, version: before?.version ?? 0, updatedAt: before?.updatedAt ?? b.updatedAt,
+      updatedBy: before?.updatedBy ?? b.updatedBy,
+    }
+    if (!before || !boardEquals(synced, before)) this.syncDirtyBoards.add(b.id)
     if (b.parentId != null) this.touchedBoards.add(b.parentId)
     if (before?.parentId != null) this.touchedBoards.add(before.parentId)
     if (!before || before.title !== b.title || before.deleted !== b.deleted) {
@@ -256,6 +288,27 @@ export class Writer {
       for (const card of this.cardsLinking(b.id)) this.reindexSearch(card)
     }
     return b
+  }
+
+  /**
+   * Writes a folder row (insert or update), bumping version and recording the change (entity `folder`, no board).
+   * `before` must be the current row (null for a new folder). Folders have no permission: any actor may write them.
+   */
+  commitFolder(folder: Folder, before: Folder | null): Folder {
+    if (before) {
+      const cmp: Folder = { ...folder, version: before.version, updatedAt: before.updatedAt, updatedBy: before.updatedBy }
+      if (folderEquals(cmp, before)) return before
+    }
+    const f: Folder = { ...folder, version: (before?.version ?? 0) + 1, updatedAt: LienzoClock.now(), updatedBy: this.actor }
+    this.db.run(
+      `INSERT INTO folders (${FOLDER_COLUMNS}) VALUES (?, ?, ?, ?, ?, ?, ?, ?)\n` +
+        'ON CONFLICT(id) DO UPDATE SET title = excluded.title, parent_id = excluded.parent_id,\n' +
+        '  created_at = excluded.created_at, updated_at = excluded.updated_at, updated_by = excluded.updated_by,\n' +
+        '  version = excluded.version, deleted = excluded.deleted',
+      f.id, f.title, f.parentId, f.createdAt, f.updatedAt, f.updatedBy, f.version, f.deleted,
+    )
+    this.record('folder', f.id, null, this.op(before ? before.deleted : null, f.deleted), before ? folderToJson(before) : null, folderToJson(f))
+    return f
   }
 
   /** Writes a card (`before` = its current row, null for a new one); unchanged cards are returned as they are. */

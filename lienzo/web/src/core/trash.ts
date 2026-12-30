@@ -2,7 +2,7 @@
 import { LienzoError } from './errors'
 import type { SqlRow } from './database'
 import { IdGenerator } from './identifiers'
-import type { Board, Connection, EntityType, Item } from './models'
+import type { Board, Connection, EntityType, Folder, Item } from './models'
 import { copyItem, entityTypeFrom } from './models'
 import type { LienzoStore } from './store'
 import { CONNECTION_COLUMNS, connectionFromRow } from './store'
@@ -10,9 +10,14 @@ import { LienzoClock, graphemePrefix, trimSwiftWhitespace } from './swiftText'
 import type { Writer } from './writer'
 import { addBoardCard } from './writerOps'
 
-export type TrashEntity = 'board' | 'item'
+export type TrashEntity = 'board' | 'item' | 'folder'
 
-/** A recoverable deletion (schema v2 `trash`). */
+/**
+ * A recoverable deletion (schema v2 `trash`): a board with its whole subtree, one card with its connections, or a
+ * folder with the folders and boards inside it, as one delete removed them. `boardId` is the board itself (entity
+ * board), the card's board, or the folder itself (entity folder); `parentId` the parent board of a deleted board, the
+ * column of a deleted card, or the parent folder of a deleted folder, at deletion time.
+ */
 export interface TrashEntry {
   id: string
   entity: TrashEntity
@@ -42,8 +47,12 @@ export function recordTrash(w: Writer): void {
   const boards: Board[] = []
   const items: Item[] = []
   const connections: Connection[] = []
+  const folders: Folder[] = []
   for (const [entity, id] of deleted) {
-    if (entity === 'board') {
+    if (entity === 'folder') {
+      const f = store.folder(id, true)
+      if (f && f.deleted) folders.push(f)
+    } else if (entity === 'board') {
       const b = store.board(id, true)
       if (b && b.deleted) boards.push(b)
     } else if (entity === 'item') {
@@ -67,6 +76,19 @@ export function recordTrash(w: Writer): void {
     }
     return current
   }
+  const deletedFolders = new Set(folders.map((f) => f.id))
+  const topFolder = (id: string): string | null => {
+    if (!deletedFolders.has(id)) return null
+    let current = id
+    const seen = new Set<string>([id])
+    for (;;) {
+      const p = folders.find((f) => f.id === current)?.parentId
+      if (p == null || !deletedFolders.has(p) || seen.has(p)) break
+      seen.add(p)
+      current = p
+    }
+    return current
+  }
   interface Entry {
     id: string
     entity: TrashEntity
@@ -84,8 +106,29 @@ export function recordTrash(w: Writer): void {
     else members.set(tid, [[entity, id]])
   }
   const entryOfRoot = new Map<string, string>()
+  // A folder deleted with its parent folder belongs to the parent's entry; so does a top-level board in it.
+  const entryOfFolder = new Map<string, string>()
+  for (const f of folders) {
+    if (topFolder(f.id) !== f.id) continue
+    const tid = IdGenerator.make()
+    entries.push({ id: tid, entity: 'folder', entityId: f.id, boardId: f.id, parentId: f.parentId, cardId: null, title: f.title })
+    entryOfFolder.set(f.id, tid)
+  }
+  for (const f of folders) {
+    const top = topFolder(f.id)
+    const tid = top != null ? entryOfFolder.get(top) : undefined
+    if (tid != null) addMember(tid, 'folder', f.id)
+  }
   for (const b of boards) {
     if (topBoard(b.id) !== b.id) continue
+    if (b.parentId == null && b.folderId != null) {
+      const top = topFolder(b.folderId)
+      const folderEntry = top != null ? entryOfFolder.get(top) : undefined
+      if (folderEntry != null) {
+        entryOfRoot.set(b.id, folderEntry)
+        continue
+      }
+    }
     const tid = IdGenerator.make()
     const card = items.find((i) => i.kind === 'board' && i.content.linkedBoardId === b.id && i.boardId === b.parentId)
     entries.push({ id: tid, entity: 'board', entityId: b.id, boardId: b.id, parentId: b.parentId, cardId: card?.id ?? null, title: b.title })
@@ -161,7 +204,38 @@ export function restoreTrash(w: Writer, trashId: string): TrashEntry {
     if (e != null && id != null) memberIds.push([e, id])
   }
   w.maintenance(() => {
-    if (entry.entity === 'board') {
+    if (entry.entity === 'folder') {
+      const parentLive = entry.parentId != null && store.folder(entry.parentId) != null
+      const all: Folder[] = []
+      for (const [e, id] of memberIds) {
+        if (e !== 'folder') continue
+        const f = store.folder(id, true)
+        if (f) all.push(f)
+      }
+      for (const f of [...all.filter((x) => x.id === entry.entityId), ...all.filter((x) => x.id !== entry.entityId)]) {
+        if (!f.deleted) continue
+        const n: Folder = { ...f, deleted: false }
+        if (f.id === entry.entityId) n.parentId = parentLive ? entry.parentId : null
+        w.commitFolder(n, f)
+      }
+      const boardRows: Board[] = []
+      for (const [e, id] of memberIds) {
+        if (e !== 'board') continue
+        const b = store.board(id, true)
+        if (b) boardRows.push(b)
+      }
+      // Top-level boards first, then the boards inside them.
+      const boards = [...boardRows.filter((b) => b.parentId == null), ...boardRows.filter((b) => b.parentId != null)]
+      for (const b of boards) {
+        if (!b.deleted) continue
+        const n: Board = { ...b, deleted: false }
+        if (n.parentId != null && !store.board(n.parentId)) n.parentId = null
+        if (n.parentId == null && n.folderId != null && !store.folder(n.folderId)) n.folderId = null
+        w.commitBoard(n, b)
+      }
+      restoreItems(w, memberIds, new Set())
+      for (const b of boards) w.reindexChildLink(b.id)
+    } else if (entry.entity === 'board') {
       const parentLive = entry.parentId != null && store.board(entry.parentId) != null
       const all: Board[] = []
       for (const [e, id] of memberIds) {
@@ -173,7 +247,11 @@ export function restoreTrash(w: Writer, trashId: string): TrashEntry {
       for (const b of boards) {
         if (!b.deleted) continue
         const n: Board = { ...b, deleted: false }
-        if (b.id === entry.entityId) n.parentId = parentLive ? entry.parentId : null
+        if (b.id === entry.entityId) {
+          n.parentId = parentLive ? entry.parentId : null
+          // Back in its folder when that folder is live, else at the root.
+          if (n.parentId == null && n.folderId != null && !store.folder(n.folderId)) n.folderId = null
+        }
         w.commitBoard(n, b)
       }
       restoreItems(w, memberIds, new Set(parentLive || entry.cardId == null ? [] : [entry.cardId]))
@@ -233,11 +311,15 @@ export function purgeTrash(w: Writer, trashId: string): void {
   w.modifiedOtherRows = true
 }
 
+function trashEntityFrom(raw: string | null): TrashEntity {
+  return raw === 'board' || raw === 'folder' ? raw : 'item'
+}
+
 const TRASH_COLUMNS = 'id, entity, entity_id, board_id, parent_id, card_id, title, batch_id, actor, deleted_at, restored_at, purged_at'
 
 function trashEntryFromRow(r: SqlRow): TrashEntry {
   return {
-    id: r.string('id') ?? '', entity: r.string('entity') === 'board' ? 'board' : 'item',
+    id: r.string('id') ?? '', entity: trashEntityFrom(r.string('entity')),
     entityId: r.string('entity_id') ?? '', boardId: r.string('board_id') ?? '', parentId: r.string('parent_id'),
     cardId: r.string('card_id'), title: r.string('title') ?? '', batchId: r.string('batch_id') ?? '',
     actor: r.string('actor') ?? '', deletedAt: r.double('deleted_at') ?? 0, restoredAt: r.double('restored_at'),
@@ -252,7 +334,8 @@ export function trashList(store: LienzoStore): TrashEntry[] {
       `SELECT ${TRASH_COLUMNS} FROM trash t\n` +
         'WHERE restored_at IS NULL AND purged_at IS NULL\n' +
         "  AND ((entity = 'board' AND EXISTS (SELECT 1 FROM boards b WHERE b.id = t.entity_id AND b.deleted = 1))\n" +
-        "    OR (entity = 'item' AND EXISTS (SELECT 1 FROM items i WHERE i.id = t.entity_id AND i.deleted = 1)))\n" +
+        "    OR (entity = 'item' AND EXISTS (SELECT 1 FROM items i WHERE i.id = t.entity_id AND i.deleted = 1))\n" +
+        "    OR (entity = 'folder' AND EXISTS (SELECT 1 FROM folders f WHERE f.id = t.entity_id AND f.deleted = 1)))\n" +
         'ORDER BY deleted_at DESC, rowid DESC',
     )
     .map(trashEntryFromRow)

@@ -11,7 +11,7 @@ import {
   pendingHeaderText, permissionTitle, relativeTime, statusBadge,
 } from './activity'
 import type { ActivityEntry, ActivityIcon, ActivityLine } from './activity'
-import { IconBoard, IconChevron, IconClose, IconDownload, IconExternal, IconLink, IconMore, IconText, IconUndo, KindIcon } from './icons'
+import { IconBoard, IconChevron, IconClose, IconDownload, IconExternal, IconLink, IconFolder, IconMore, IconText, IconUndo, KindIcon } from './icons'
 import { Segmented, readSetting, useInterval, writeSetting } from './modal'
 import { copyBoardLink, requestExport, setBoardPermission } from './panelActions'
 import { IconAlertCircle, IconArrowRight, IconClock, IconCopy, IconPerson, IconSparkles } from './panelIcons'
@@ -258,6 +258,7 @@ function LineIcon({ icon }: { icon: ActivityIcon }) {
   switch (icon) {
     case 'connection': return <IconArrowRight size={12} />
     case 'more': return <IconMore size={12} />
+    case 'folder': return <IconFolder size={12} />
     default: return <KindIcon kind={icon} size={12} />
   }
 }
