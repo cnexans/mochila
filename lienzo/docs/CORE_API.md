@@ -184,7 +184,7 @@ order in column), content, createdAt, updatedAt, updatedBy, version, deleted`.
   `estimatedHeight` / `minHeight(width:fontScale:)`. `TextScale.scaled(width:height:fontSize:toWidth:toHeight:)` is the corner drag of
   the apps: the larger ratio wins, width and size move together (whole units, within `TextScale.minWidth`…`maxWidth` = 40…4000) so
   the text wraps the same. `TextScale.width(_:fontSize:)` is the width of a new text element with a size (the preset width scaled).
-  Pinned by `conformance/pure/elements.json` (`text.*`) and `s22_text_sizes`.
+  Pinned by `conformance/pure/elements.json` (`text.*`) and `s23_text_sizes`.
 - Positions are top-left in board coordinates (y grows downward). Items inside a column keep approximate canvas
   coordinates (column x + 12, stacked y) but are drawn inside the column; `Geometry.frames` excludes them.
 
