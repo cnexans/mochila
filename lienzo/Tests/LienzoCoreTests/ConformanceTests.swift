@@ -520,7 +520,7 @@ enum ConformanceDump {
                      "table": .string(r.string("tbl_name") ?? ""), "sql": r.string("sql").map(JSONValue.string) ?? .null])
         }
         var columns: [String: JSONValue] = [:]
-        for table in ["boards", "items", "connections", "assets", "batches", "changes", "links"] {
+        for table in ["boards", "items", "connections", "assets", "batches", "changes", "links", "folders"] {
             columns[table] = .array(try db.query("PRAGMA table_info(\(table))").map { r in
                 .object(["name": .string(r.string("name") ?? ""), "type": .string(r.string("type") ?? ""),
                          "notnull": .number(Double(r.int("notnull") ?? 0)), "default": r.string("dflt_value").map(JSONValue.string) ?? .null,
@@ -561,9 +561,13 @@ enum ConformanceDump {
         let boardsFts = try db.query("SELECT board_id, title FROM boards_fts").map { r -> JSONValue in
             .object(["boardId": .string(r.string("board_id") ?? ""), "title": .string(r.string("title") ?? "")])
         }
-        return .object(["boards": .array(boards), "items": .array(items), "connections": .array(conns), "assets": .array(assets),
+        var dump: [String: JSONValue] = ["boards": .array(boards), "items": .array(items), "connections": .array(conns), "assets": .array(assets),
                         "batches": .array(batches), "changes": .array(changes), "links": .array(links),
-                        "itemsFts": .array(itemsFts), "boardsFts": .array(boardsFts)])
+                        "itemsFts": .array(itemsFts), "boardsFts": .array(boardsFts)]
+        // Only libraries that ever had a folder list them, so older goldens stay as they were.
+        let folders = try db.query("SELECT \(folderColumns) FROM folders ORDER BY rowid").map { try strip(JSONValue.from(Folder(row: $0))) }
+        if !folders.isEmpty { dump["folders"] = .array(folders) }
+        return .object(dump)
     }
 }
 
@@ -666,6 +670,13 @@ final class ScenarioRun {
 
     func actor(_ s: JSONValue) -> String { s["actor"]?.stringValue ?? Actor.user }
 
+    /// A trash entry without its random id and timestamps.
+    static func trashJSON(_ e: TrashEntry) -> JSONValue {
+        .object(["entity": .string(e.entity.rawValue), "entityId": .string(e.entityId), "boardId": .string(e.boardId),
+                 "parentId": .optString(e.parentId), "cardId": .optString(e.cardId), "title": .string(e.title),
+                 "batchId": .string(e.batchId), "actor": .string(e.actor), "restored": .bool(e.restoredAt != nil)])
+    }
+
     func str(_ s: JSONValue, _ key: String) -> String? {
         guard let v = s[key], !v.isNull else { return nil }
         return v.stringValue
@@ -709,9 +720,10 @@ final class ScenarioRun {
             return try JSONValue.from(r)
         case "createBoard":
             let parent = try store.resolveParent(str(s, "parent"))
+            let folder = try str(s, "folder").map { try store.resolveFolder($0) }
             let permission = BoardPermission(rawValue: str(s, "permission") ?? "free") ?? .free
             let r = try store.write(actor: actor, intent: intent) {
-                try $0.createBoard(title: try req(s, "title"), parentId: parent?.id, permission: permission)
+                try $0.createBoard(title: try req(s, "title"), parentId: parent?.id, folderId: folder?.id, permission: permission)
             }.value
             if let label = str(s, "as") {
                 stepLabels[label] = r.board.id
@@ -730,8 +742,35 @@ final class ScenarioRun {
             return try write { try $0.deleteBoard(b.id) }
         case "moveBoard":
             let b = try store.resolveBoard(try req(s, "board"))
+            // `folder` (a folder reference) or `root: true` use `moveBoard(_:to:)`; otherwise `parent` as before.
+            if let f = str(s, "folder") {
+                let folder = try store.resolveFolder(f)
+                return try write { try $0.moveBoard(b.id, to: .folder(folder.id)) }
+            }
+            if s["root"]?.boolValue == true { return try write { try $0.moveBoard(b.id, to: .root) } }
             let parent = try store.resolveParent(str(s, "parent"))
             return try write { try $0.moveBoard(b.id, toParent: parent?.id) }
+        case "createFolder":
+            let parent = try store.resolveFolderParent(str(s, "parent"))
+            let f = try store.write(actor: actor, intent: intent) { try $0.createFolder(title: try req(s, "title"), parentId: parent?.id) }.value
+            if let label = str(s, "as") { stepLabels[label] = f.id }
+            return try JSONValue.from(f)
+        case "renameFolder":
+            let f = try store.resolveFolder(try req(s, "folder"))
+            return try write { try $0.renameFolder(f.id, title: try req(s, "title")) }
+        case "moveFolder":
+            let f = try store.resolveFolder(try req(s, "folder"))
+            let parent = try store.resolveFolderParent(str(s, "parent"))
+            return try write { try $0.moveFolder(f.id, toParent: parent?.id) }
+        case "deleteFolder":
+            let f = try store.resolveFolder(try req(s, "folder"))
+            return try write { try $0.deleteFolder(f.id) }
+        case "trashList":
+            return .array(try store.trashList().map(Self.trashJSON))
+        case "restoreTrash":
+            let id = try req(s, "entity")
+            guard let entry = try store.trashEntry(forEntity: id) else { throw LienzoError.notFound("trash entry", id) }
+            return Self.trashJSON(try store.write(actor: actor, intent: intent) { try $0.restoreTrash(entry.id) }.value)
         case "edit":
             let id = try resolveId(try req(s, "item"))
             let patch = try itemPatch(s["patch"] ?? .object([:]))
@@ -959,6 +998,10 @@ final class ScenarioRun {
             return .array(try store.children(of: try store.resolveBoard(try req(s, "board")).id).map {
                 .object(["id": .string($0.id), "title": .string($0.title)])
             })
+        case "folderList":
+            return try JSONValue.from(store.folderList())
+        case "resolveFolder":
+            return try JSONValue.from(store.resolveFolder(try req(s, "ref")))
         case "rootBoards":
             return .array(try store.rootBoards().map { .object(["id": .string($0.id), "title": .string($0.title)]) })
         case "snapshot":
@@ -1136,7 +1179,7 @@ final class ScenarioRun {
         for row in try store.db.query("SELECT seq, entity, entity_id FROM changes WHERE seq > ? ORDER BY seq", [lastSeq]) {
             lastSeq = max(lastSeq, row.int("seq") ?? 0)
             guard let id = row.string("entity_id"), names[id] == nil else { continue }
-            let prefix = ["board": "B", "item": "I", "connection": "C"][row.string("entity") ?? ""] ?? "X"
+            let prefix = ["board": "B", "item": "I", "connection": "C", "folder": "F"][row.string("entity") ?? ""] ?? "X"
             name(id, prefix: prefix)
         }
         for row in try store.db.query("SELECT rowid AS r, id FROM batches WHERE rowid > ? ORDER BY rowid", [lastBatchRow]) {

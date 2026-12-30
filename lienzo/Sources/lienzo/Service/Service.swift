@@ -311,7 +311,7 @@ struct LienzoService {
         ]
         let snap = c.after ?? c.before
         switch c.entity {
-        case .board:
+        case .board, .folder:
             o["title"] = .optString(snap?["title"]?.stringValue)
         case .item:
             if let snap, let it = try? snap.decode(Item.self) {

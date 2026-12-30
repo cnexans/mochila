@@ -26,14 +26,22 @@ extension Writer {
         return t.isEmpty ? "Sin título" : t
     }
 
-    /// Creates a board. With a parent, also creates its `board` card in the parent at `placement`.
+    /// Creates a board. With a parent, also creates its `board` card in the parent at `placement`. With `folderId`
+    /// (only without a parent: `invalid` otherwise) the new top-level board goes in that live folder.
     @discardableResult
-    public func createBoard(title: String, parentId: String? = nil, placement: Placement = .auto,
+    public func createBoard(title: String, parentId: String? = nil, folderId: String? = nil, placement: Placement = .auto,
                             permission: BoardPermission = .free, cardColor: ItemColor? = nil) throws -> BoardCreation {
         let t = try Self.validateTitle(title)
         var card: Item?
         if let parentId { _ = try store.requireBoard(parentId); try checkWritable(parentId) }
-        let board = try commit(board: Board(title: t, parentId: parentId, permission: permission, updatedBy: actor), before: nil)
+        if let folderId {
+            guard parentId == nil else {
+                throw LienzoError(.invalid, "a board inside another board cannot be in a folder", hint: "give a parent board or a folder, not both")
+            }
+            _ = try store.requireFolder(folderId)
+        }
+        let board = try commit(board: Board(title: t, parentId: parentId, permission: permission, folderId: folderId,
+                                            updatedBy: actor), before: nil)
         if let parentId {
             card = try addBoardCard(for: board.id, in: parentId, placement: placement, color: cardColor)
         }
@@ -105,7 +113,8 @@ extension Writer {
         return result
     }
 
-    /// Reparents a board (nil = root). Throws `cycle` when `parentId` is the board or one of its
+    /// Reparents a board (nil = top level: a board that already is keeps its folder; use `moveBoard(_:to:)` to choose
+    /// the folder or the root). Throws `cycle` when `parentId` is the board or one of its
     /// descendants. The board card moves from the old parent to the new one (created if missing,
     /// deleted when moving to root). `[[wiki links]]` that stop resolving to the board, a descendant
     /// (paths change) or its board card (`[[Parent#Board]]`) are rewritten in the same batch
@@ -126,9 +135,11 @@ extension Writer {
         return (boards, items)
     }
 
-    /// `moveBoard` without the wiki link rewrite (the caller holds the links).
+    /// `moveBoard` without the wiki link rewrite (the caller holds the links). Without a parent the board goes to the
+    /// top level: in `folderId` when given (`.some(nil)` = the root, outside any folder); when omitted, a board that is
+    /// already top-level keeps its folder and one leaving a board goes to the root.
     @discardableResult
-    func reparentBoard(_ id: String, toParent parentId: String?, placement: Placement = .auto) throws -> Board {
+    func reparentBoard(_ id: String, toParent parentId: String?, folderId: String?? = .none, placement: Placement = .auto) throws -> Board {
         let before = try store.requireBoard(id)
         if let parentId {
             _ = try store.requireBoard(parentId)
@@ -139,9 +150,16 @@ extension Writer {
                                   hint: "choose a parent outside the board's subtree")
             }
         }
-        if before.parentId == parentId { return before }
+        let folder: String? = parentId != nil ? nil : (folderId ?? (before.parentId == nil ? before.folderId : nil))
+        if before.parentId == parentId {
+            guard parentId == nil, before.folderId != folder else { return before }
+            var b = before
+            b.folderId = folder
+            return try commit(board: b, before: before)
+        }
         var b = before
         b.parentId = parentId
+        b.folderId = folder
         let moved = try commit(board: b, before: before)
         let oldCards = try cardsLinking(boardId: id).filter { $0.kind == .board }
         if let parentId {

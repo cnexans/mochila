@@ -144,7 +144,8 @@ public final class LienzoStore: @unchecked Sendable {
 
 // MARK: - Row decoding
 
-let boardColumns = "id, title, parent_id, permission, created_at, updated_at, updated_by, version, deleted"
+let boardColumns = "id, title, parent_id, permission, created_at, updated_at, updated_by, version, deleted, folder_id"
+let folderColumns = "id, title, parent_id, created_at, updated_at, updated_by, version, deleted"
 let itemColumns = "id, board_id, kind, x, y, w, h, z, color, parent_item_id, sort_index, content, created_at, updated_at, updated_by, version, deleted"
 let connectionColumns = "id, board_id, from_id, to_id, label, color, style, shape, points, created_at, updated_at, updated_by, version, deleted"
 
@@ -153,6 +154,16 @@ extension Board {
         self.init(id: row.string("id") ?? "", title: row.string("title") ?? "",
                   parentId: row.string("parent_id"),
                   permission: BoardPermission(rawValue: row.string("permission") ?? "") ?? .free,
+                  folderId: row.string("folder_id"),
+                  createdAt: row.date("created_at"), updatedAt: row.date("updated_at"),
+                  updatedBy: row.string("updated_by") ?? "", version: row.int("version") ?? 1,
+                  deleted: row.bool("deleted"))
+    }
+}
+
+extension Folder {
+    init(row: SQLRow) {
+        self.init(id: row.string("id") ?? "", title: row.string("title") ?? "", parentId: row.string("parent_id"),
                   createdAt: row.date("created_at"), updatedAt: row.date("updated_at"),
                   updatedBy: row.string("updated_by") ?? "", version: row.int("version") ?? 1,
                   deleted: row.bool("deleted"))
