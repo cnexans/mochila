@@ -5,6 +5,10 @@ import XCTest
 /// «Mover a…» sheet, and «Nueva carpeta» from the sidebar with its rename alert.
 final class FolderUITests: PadUITestCase {
     func test_moveBoardIntoFolderWithMoveToSheet() throws {
+        // A long press on a sidebar row leaves the app without an idle signal for about 60 s, and the tap on a menu
+        // item waits as long again (already on main, before folders: a long press then «Renombrar» takes ~125 s).
+        // Until that is fixed this test needs more than the suite's 2-minute allowance.
+        executionTimeAllowance = 300
         let folder = try seed { try $0.createFolder(title: "Lecturas") }
         let parent = try makeBoard("Padre")
         let child = try makeBoard("Hijo", parent: parent.id)
@@ -43,14 +47,16 @@ final class FolderUITests: PadUITestCase {
         }
         XCTAssertTrue(newFolder.waitForExistence(timeout: uiTimeout), "no «Nueva carpeta» button")
         newFolder.tap()
-        let field = app.textFields[AccessibilityID.padSidebarFolderRenameAlertField]
-        XCTAssertTrue(field.waitForExistence(timeout: uiTimeout), "no rename alert for the new folder")
+        XCTAssertTrue(waitUntil { ((try? self.store.folders()) ?? []).count == 1 }, "«Nueva carpeta» created no folder")
+        let alert = app.alerts["Renombrar carpeta"]
+        XCTAssertTrue(alert.waitForExistence(timeout: uiTimeout), "no rename alert for the new folder")
+        let field = alert.textFields.firstMatch
         field.tap()
         // The field starts with «Nueva carpeta»: erase it, then type the name.
         let current = (field.value as? String) ?? ""
         field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: current.count + 2))
         field.typeText("Proyectos")
-        app.alerts.buttons["Renombrar"].tap()
+        alert.buttons["Renombrar"].tap()
         XCTAssertTrue(waitUntil { ((try? self.store.folders()) ?? []).map(\.title) == ["Proyectos"] },
                       "folders: \(((try? store.folders()) ?? []).map(\.title))")
     }
