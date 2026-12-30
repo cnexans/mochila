@@ -54,6 +54,8 @@ final class PadState {
     /// Board being renamed from the sidebar (alert with a text field).
     var renamingBoard: Board?
     var renameDraft = ""
+    /// Folder being renamed from the sidebar (same alert flow as boards).
+    var renamingFolder: Folder?
     /// Modifier keys held on a hardware keyboard (reported by the canvas key view).
     var heldModifiers: UIKeyModifierFlags = []
     /// Bumped when the export file is ready (UI tests read `exportedFileURL`).

@@ -45,12 +45,13 @@ docs/CORE_API.md              public API of LienzoCore (written by the core impl
 ### Tables
 | Table | Columns |
 | --- | --- |
-| boards | id, title, parent_id (nullable; tree, exactly one parent), permission (`free`\|`confirm`\|`readonly`), created_at, updated_at, updated_by, version, deleted |
+| boards | id, title, parent_id (nullable; tree, exactly one parent), permission (`free`\|`confirm`\|`readonly`), folder_id (nullable, schema v4: the folder of a top-level board, see «Folders»), created_at, updated_at, updated_by, version, deleted |
+| folders | id, title, parent_id (nullable: parent folder), created_at, updated_at, updated_by, version, deleted (schema v4, see «Folders») |
 | items | id, board_id, kind, x, y, w, h (nullable = auto height), z, color (nullable), parent_item_id (column membership, nullable), sort_index (order inside a column), content (JSON), created_at, updated_at, updated_by, version, deleted |
 | connections | id, board_id, from_id, to_id, label, color, style, shape (nullable: `straight`\|`curved`\|`elbow`), points (nullable; JSON array of `{x,y}` bend points relative to the midpoint between both card centers), created_at, updated_at, updated_by, version, deleted |
 | assets | id (sha256 hex), mime, size, original_name, width, height, created_at |
 | batches | id, actor, intent, status (`applied`\|`pending`\|`undone`\|`discarded`), created_at |
-| changes | seq INTEGER PK AUTOINCREMENT, batch_id, board_id, entity (`board`\|`item`\|`connection`), entity_id, op (`create`\|`update`\|`delete`), actor, before (JSON row or null), after (JSON row or null), at |
+| changes | seq INTEGER PK AUTOINCREMENT, batch_id, board_id (null for folders), entity (`board`\|`item`\|`connection`\|`folder`), entity_id, op (`create`\|`update`\|`delete`), actor, before (JSON row or null), after (JSON row or null), at |
 | links | source_board_id, source_item_id (nullable), target_board_id, target_item_id (nullable), kind (`child`\|`ref`\|`wiki`\|`connection`) — derived index rebuilt for an item/board on every write |
 | items_fts | FTS5 over item text: note text, titles, urls, summaries (+ board titles via a separate fts or LIKE) |
 
@@ -97,7 +98,76 @@ Colors (named, map to tints in UI): `white yellow green blue red purple` (+ null
 - `neighbors <item|board> --depth N --dir in|out|both`: BFS over all edge kinds, crossing boards (entering a child/ref board yields its items as next hop).
 - `backlinks <board|item>`: all `ref`/`wiki`/`child` (+ connections for items) pointing at target.
 - `path <from> <to>`: shortest path (BFS, undirected by default) across all edge kinds; returns node list with edge kinds.
-- `mv <board> --parent <p>`: reparent; reject cycles (error `cycle`); moving to root with `--parent /`.
+- `mv <board> --parent <p>`: reparent; reject cycles (error `cycle`); moving to root with `--parent /`; `mv <board> --folder <f>` puts it in a folder (see «Folders»).
+
+## Folders (added 2026-12-30, schema v4)
+Carlos asked to organize the sidebar: folders, and moving boards into other boards, into folders or back to the root from
+the apps (until now only the CLI could reparent).
+
+**What a folder is.** A new entity (table `folders`), an organization-only container with **no canvas**: no cards, no
+connections, no permission, no board card, not a target of `ref` cards, wiki links or `lienzo://` deep links, not in search.
+A folder holds boards and other folders. It lives at the library root or inside another folder, never inside a board.
+
+**Where a board lives.** Exactly one of: the root; a folder; a board.
+- A board **in a board** is a sub-board as before: it has `parent_id`, its board card sits on the parent's canvas, it is
+  part of the parent's path. It never has a folder (`folder_id` is cleared whenever a board gets a parent).
+- A board **in a folder** is a top-level board (`parent_id` null) with `folder_id` set. It has **no board card anywhere**,
+  like a root board. Its sub-boards stay inside it (they move with it).
+- A `folder_id` naming a missing or deleted folder means the root.
+
+**Paths and links.** Folders are not part of board paths: `/Lecturas` stays `/Lecturas` whether the board is at the root
+or in `/Investigación/Papers`. Moving a board between the root and folders changes nothing but `folder_id` (no wiki link
+is rewritten, no card moves). Moving a board from a board to a folder is the same as moving it to the root today (its
+board card leaves the old parent, path links are rewritten in the same batch); from a folder into a board is a normal
+reparent (a board card is created on the new parent at auto placement). Folders have their own paths
+(`/Investigación/Papers`, folder titles), used only to address folders.
+
+**Rules.**
+- Titles: as boards (trimmed, non-empty, single line, no `/`; error `invalid`). Duplicates are allowed (addressing reports
+  `ambiguous`).
+- Cycles: a folder cannot go into itself or a folder inside it; a board cannot go into itself or one of its sub-boards.
+  Both are rejected with error `cycle` (exit 6) and a clear message; the apps show «No se puede mover «X» dentro de sí
+  mismo» and change nothing. A board into a folder can never make a cycle.
+- Order: in every container the folders come first, then the boards, each by title (case-insensitive), then creation.
+- Delete: deleting a folder soft-deletes the folder, every folder inside it and every board in them (each exactly as
+  `board rm`: sub-boards, cards, connections), in one batch. The apps ask first («Se eliminarán 2 carpetas, 3 tableros y
+  12 tarjetas»). One undo (⌘Z, «Deshacer lote», `lienzo undo`) brings everything back; so does the Papelera, where the
+  folder is one entry. Restoring a folder whose parent folder is gone puts it at the root; restoring a board whose folder
+  is gone puts it at the root; an undo that would remove a folder that later got boards or folders keeps it (conflict).
+- Agents: folders carry no permission, so any actor may create, rename, move and delete them; the boards inside keep
+  their own permission (an agent deleting a folder that holds a `readonly` board fails with `readonly` and nothing is
+  deleted; on a `confirm` board the batch is pending).
+- Changes: folder rows are recorded in `changes` as entity `folder` with a null `board_id`; the activity panel and
+  `lienzo activity` list them like other changes.
+
+**Sync (Personal sync, 0.2.0).** Folders are local organization in this version: they are not part of board documents,
+creating / renaming / moving folders and moving a board between folders marks nothing dirty, and a board received from a
+peer keeps the folder it has on this device (a new one lands at the root). Deleting a folder deletes its boards, and those
+deletions sync as board deletions. Syncing folders needs a new wire record and protocol review (open decision).
+
+**`.lienzo` files.** Unchanged (format version 1). Archives never carry folders or `folderId`: exporting a board strips
+it, importing ignores one written by hand, and an imported board lands where it did before (root or under a board).
+Exporting a whole folder is not offered (open decision).
+
+**Apps (Mac, iPad, Android, web).** The board tree in the sidebar shows folders (folder icon, disclosure, contents
+indented) with boards. Actions:
+- «Nueva carpeta» (sidebar button/menu, and inside a folder's menu), «Nuevo tablero» inside a folder's menu (the board
+  is created in that folder), «Renombrar», «Eliminar carpeta…» (confirmation with counts), «Mover a…».
+- «Mover a…» on every board and folder (context menu on Mac and web, context menu / long press on iPad, long-press
+  menu on Android): a picker listing «Biblioteca (raíz)», the folders and the boards as a tree; the item itself and
+  what is inside it are disabled, and so are boards for a folder. Choosing one moves it in one undoable step.
+- Drag and drop in the sidebar tree: drop a board or folder on a folder row to put it inside, a board on a board row to
+  make it a sub-board, and on the root area («Biblioteca») to take it to the root. Invalid drops are refused with the
+  cycle message. Dragging a board onto the canvas still creates a `ref` card.
+Accessibility / test ids: `sidebar.folder.<id>`, `sidebar.newFolder`, `sidebar.menu.moveTo`, `moveTo.sheet`,
+`moveTo.destination.root`, `moveTo.destination.<id>` (Android keeps its `boardTree.*` naming for tree rows:
+`boardTree.folder.<id>`, `tree.newFolder`, `boardMenu.moveTo`, `folderMenu.*`; the `moveTo.*` ids are the same).
+
+**CLI / MCP.** `lienzo folders` (tree-ordered list with paths and counts), `folder new "T" [--parent <folder>]`,
+`folder rename <folder> "T"`, `folder mv <folder> --parent <folder|/>`, `folder rm <folder>`; `board new … --folder <f>`;
+`mv <board> --folder <f>` (and `--parent /` for the root, outside any folder); `tree` and `boards` show folders.
+Folder references: id, unique id prefix, folder path `/A/B`, or unique title. MCP: `list_folders`, `create_folder`,
+`rename_folder`, `move_folder`, `delete_folder`; `create_board` and `move_board` accept `folder`.
 
 ## Auto placement
 If x/y not given: `--near <item> --dir right|below` places next to item with 60 px gap avoiding overlap (scan downward/rightward). Otherwise find first free slot scanning a grid from the board's content bounding box (row-major, cell = item size + 40 px gap, row width up to max(1400, bbox width)); empty board -> (0,0). Use `estimatedHeight` for auto-height items. Never overlap existing items (30 px padding).
@@ -113,14 +183,15 @@ Built with swift-argument-parser. Output: JSON when stdout is not a TTY or `--fo
 Global options: `--format json|md|text`, `--actor <name>`, `--intent "<text>"`, `--home <dir>`.
 
 Commands:
-- `boards` — list boards (tree-ordered) with item counts.
-- `board new "Title" [--parent <board>]` (creates child board card in parent at auto position), `board rename <board> "Title"`, `board rm <board>` (soft delete board + its items), `board permission <board> free|confirm|readonly`.
+- `boards` — list boards (tree-ordered) with item counts (each board carries its `folderId`; `folders` lists the folders).
+- `folders`, `folder new "Title" [--parent <folder>]`, `folder rename <folder> "Title"`, `folder mv <folder> --parent <folder|/>`, `folder rm <folder>` (see «Folders»).
+- `board new "Title" [--parent <board> | --folder <folder>]` (creates child board card in parent at auto position), `board rename <board> "Title"`, `board rm <board>` (soft delete board + its items), `board permission <board> free|confirm|readonly`.
 - `show <board> [--format md|json] [--depth N]` — full board read; md = readable outline grouped by columns/connections with ids; depth includes child/ref board summaries.
 - `add note <board> "text" [--at x,y | --near <item> --dir right|below] [--in <column>] [--color c] [--element e] [--w n]`
 - `add link <board> <url> [--title t] [--no-fetch]` (YouTube URL -> video card), `add image <board> <path|url>`, `add board <board> "Title"` (child board), `add column <board> "Title"`.
 - `edit <item> [--text --title --url --element --color --w --h]`, `move <items...> (--to x,y | --by dx,dy | --near <item> [--dir] | --in <column> | --out)`.
 - `connect <from> <to> [--label l] [--color c] [--shape straight|curved|elbow]`, `disconnect <connectionId | from to>`, `rm <ids...>` (items/connections; deleting an item also soft-deletes its connections; deleting a `board` card does NOT delete the child board unless `--with-board`).
-- `link <board> --to <target>[#item]` (creates `ref` card; position options as add), `mv <board> --parent <board|/>`.
+- `link <board> --to <target>[#item]` (creates `ref` card; position options as add), `mv <board> (--parent <board|/> | --folder <folder>)`.
 - Navigation: `tree [path] [--depth N]`, `ls <board>`, `cat <item>`, `neighbors <ref> [--depth N] [--dir in|out|both]`, `backlinks <ref>`, `path <from> <to>`.
 - `layout <board> --mode grid|tree|cluster [--items ids...]`.
 - `apply <board> -f plan.json|-` — ops array executed in ONE transaction & batch. Ops: `add` (kind + fields + placement, `$ref` name), `edit`, `move`, `connect`, `disconnect`, `rm`, `link`, `board_new`. Values `"$name"` resolve to ids created earlier in the plan. Output: `{"batch":..., "refs":{"name":"id"}, "created":[...]}`. Any failure -> rollback, nothing written.
@@ -136,7 +207,7 @@ Commands:
 ## MCP server (`lienzo mcp`)
 JSON-RPC 2.0 over stdio, newline-delimited. Implement: `initialize` (echo client protocolVersion if supported, else `2025-06-18`; serverInfo `{name:"lienzo",version}`; capabilities tools+resources), `notifications/initialized`, `ping`, `tools/list`, `tools/call`, `resources/list` (one per board, uri `lienzo://board/<id>`, mimeType text/markdown), `resources/read`. Tool errors -> result with `isError:true` and the JSON error text.
 Tools (inputSchema JSON Schema each; descriptions written for agents):
-`list_boards, read_board{board, format md|json, depth}, create_board{title,parent}, add_items{board, items:[{kind,text,url,path,title,color,x,y,near,dir,in}], intent}, update_items{items:[{id,text,title,url,color,x,y,w,h,column}], intent}, connect{from,to,label}, disconnect{id|from,to}, delete{ids}, apply_plan{board, plan}, auto_layout{board,mode,items}, search{query,board,kind}, recent_activity{board,since,limit}, undo_batch{batch}, get_tree{path,depth}, list_items{board}, get_item{item}, neighbors{ref,depth,dir}, backlinks{ref}, find_path{from,to}, link_board{board,to}, move_board{board,parent}`.
+`list_boards, read_board{board, format md|json, depth}, create_board{title,parent,folder}, list_folders, create_folder{title,parent}, rename_folder{folder,title}, move_folder{folder,parent}, delete_folder{folder}, add_items{board, items:[{kind,text,url,path,title,color,x,y,near,dir,in}], intent}, update_items{items:[{id,text,title,url,color,x,y,w,h,column}], intent}, connect{from,to,label}, disconnect{id|from,to}, delete{ids}, apply_plan{board, plan}, auto_layout{board,mode,items}, search{query,board,kind}, recent_activity{board,since,limit}, undo_batch{batch}, get_tree{path,depth}, list_items{board}, get_item{item}, neighbors{ref,depth,dir}, backlinks{ref}, find_path{from,to}, link_board{board,to}, move_board{board,parent|folder}`.
 
 ## Skill (`skill/lienzo/SKILL.md`)
 Frontmatter `name: lienzo`, description triggering on boards/mind maps/"organiza estas ideas"/lienzo:// links (Spanish + English). Body: workflow rules (read before write with `show --format md`; always `--intent`; place near related cards, never move user cards unless asked; use `apply` for >3 ops; use `tree`/`neighbors`/`backlinks` to navigate; split big boards into child boards and use `ref` instead of duplicating; color conventions; short titles), command cheat sheet, and three recipes: brainstorm -> map, paper/video -> reference sheet, weekly board retro. `examples/` with sample plan.json files.

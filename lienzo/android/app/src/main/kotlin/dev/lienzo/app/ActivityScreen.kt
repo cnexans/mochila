@@ -189,6 +189,7 @@ private fun ChangeRow(c: Change, onOpen: (String, String?) -> Unit) {
     val noun = when (c.entity) {
         EntityType.BOARD -> "tablero"
         EntityType.CONNECTION -> "conexión"
+        EntityType.FOLDER -> "carpeta"
         EntityType.ITEM -> row?.get("kind")?.stringValue?.let { k -> dev.lienzo.core.ItemKind.from(k)?.let { kindName(it).lowercase() } } ?: "tarjeta"
     }
     val title = changeTitle(row)

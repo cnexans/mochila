@@ -197,7 +197,8 @@ Nothing but `AppModel` / `LibraryModel` writes to the store.
 | connection label: click / double-click / menu | select / edit label / edit, «Forma», «Ordenar flechas del tablero», delete |
 | selected connection | shows its handles and the form bar (recta, curva, con vértices: `ConnectionPreset.choices`; the core keeps the other presets). Dragging a small dot bends that stretch, a ring moves its bend point (saved once, on release; ⎋ cancels); double-click on a ring removes the point. Elbow corners align with their neighbours within 8 pt |
 | «Ordenar flechas» (toolbar, ⌥⌘L, ⌘K; iPad: «Más» menu) | `ConnectionRouter.tidy` bends the arrows that pass behind a card or cross another one, and the automatic ones leaving the same card. Cards do not move; one undo step. It runs when asked, not when a card moves. Mac and iPad only: Android and the web draw the result |
-| sidebar row dragged onto the canvas | `ref` card to that board (drop of `lienzo://` strings) |
+| sidebar row dragged onto the canvas | `ref` card to that board (drop of `lienzo://` strings); a dragged folder (`lienzo-folder:<id>`) is ignored |
+| sidebar board or folder dragged onto a folder row, a board row or the «Tableros» header / bottom bar | moves it there (`AppModel.handleSidebarDrop`: into a folder, a board becomes a sub-board, the root; a folder only goes into a folder or the root). Into itself → toast «No se puede mover «X» dentro de sí mismo» |
 | checklist box in a rendered note | toggles `- [ ]` / `- [x]` on that line |
 | `[[Board]]`, `[[Board#Card]]`, `lienzo://…` in a note | the card's own click opens it (`NoteLinkHits`: link blocks are drawn by `NoteLinkRenderer`, which records the frame of every link run; the card's `SpatialTapGesture` maps the click to the link — the card gestures take clicks before the `Text`'s link handling on macOS; ⇧/⌘-click only selects) and navigates (`LienzoStore.resolveWikiTarget`: a title shared by several boards opens the one nearest the current board — itself, child, sibling, ancestor — like the links index; still ambiguous → toast asking for a path); `http(s)`, `mailto` and `file` links open in their app, any other scheme is refused (`ExternalOpener`) |
 | unlabeled connection midpoint | not hit-testable (clicks reach the card below; the background hit test selects connections within 6 pt) |
@@ -210,7 +211,9 @@ Nothing but `AppModel` / `LibraryModel` writes to the store.
 current board. `SidebarView`: board tree with disclosure (ancestors of the current board auto-expand),
 selection = current board (a single click opens the row's board: rows are draggable, which keeps the
 `List` selection from following clicks on macOS 26), rename on double-click / context menu, new root board, new sub-board, copy
-link, delete with confirmation. Menus live in `LienzoCommands` (Archivo: new note/board/column/link/video/
+link, delete with confirmation, «Mover a…» (`MoveToSheet`). Folders (docs/SPEC.md «Folders») come first in each container:
+a click opens or closes them, double-click renames, the bottom bar has «Nueva carpeta», and their context menu has Nuevo
+tablero, Nueva carpeta, Renombrar, Mover a… and Eliminar carpeta… (confirmation with the counts). Menus live in `LienzoCommands` (Archivo: new note/board/column/link/video/
 images; Edición: undo/redo, duplicate, delete, connect; Ver: zoom; Ir: back/forward/parent).
 "Enlace"/"Video" open `URLPromptSheet` (prefilled from the clipboard); "Añadir" writes the card at once and
 closes the sheet, and its preview loads on the canvas (see "Link previews" below). "Imagen" opens an `NSOpenPanel`,
@@ -286,6 +289,7 @@ window views (`ContentView`, `MainToolbar`, `BreadcrumbView`, `SidebarView`).
 | `Model/AppModel+Cards.swift` | creation (note, column, child board, link/video, images), delete, duplicate, color, copy link/id, checklist toggle, open, inline editing, connection labels |
 | `Model/AppModel+Interactions.swift` | `displayFrame`, clicks, drag-move, column drop, marquee, connect drag, resize, drops, zoom/pan, keyboard actions |
 | `Model/AppModel+Boards.swift` | sidebar board actions (create, rename, delete, copy link) |
+| `Model/AppModel+Folders.swift`, `Model/LibraryTree.swift` | folders and moves (Mac and iPad): `libraryTree` (folders + boards), create / rename / delete folder (+ summary), «Mover a…» rows (`moveDestinations`), `move(_:to:)` with the cycle message, sidebar drops (`SidebarItem` drag text) |
 | `Model/AppModel+Insert.swift` | ⌘V / ⌥⌘V paste, drops (files, images, URLs, `.lienzo`), `.lienzo` import; one batch per gesture, pending ghost cards while image URLs download; video play/close, open externally, reveal image |
 | `Model/AppModel+LinkPreviews.swift` | link previews (CA19): `startLinkPreviews` (fill created link / video cards in their creation batch), `refreshLinkPreview` ("Actualizar vista previa"), `resumePendingLinkPreviews` (`LinkPreviewQueue`) |
 | `Model/AppModel+WikiAutocomplete.swift` | `[[` popover logic: query detection, ranking, "Crear sub-tablero", insertion via `NoteEditorBridge` |
@@ -317,7 +321,7 @@ window views (`ContentView`, `MainToolbar`, `BreadcrumbView`, `SidebarView`).
 | `Cards/RefCardView.swift` | reference card ("↗ REFERENCIA", target, path) |
 | `Cards/ColumnCardView.swift` | column background/header, drop insertion line |
 | `Cards/MediaCardViews.swift` | rich link card (stored preview image / remote fallback, site icon + title without image, PDF first page with a "PDF" badge, loading state, site · domain, title, summary), video card (stored thumbnail, play, "YouTube · channel", "Abrir en YouTube"), image card |
-| `Window/*` | `ContentView` (+ `.inspector`, palette overlay), `BoardDetailView` (+ agent toast), `EmptyLibraryView`, `StatusToast`, `MainToolbar` (+ agent pill, search, info, activity), `BreadcrumbView`, `SidebarView` (+ `BoardTreeNode`, export submenu), `URLPromptSheet`, `InspectorView` (`BoardInfoPanel`, `ActivityPanel`), `AgentViews` (pill, toast), `CommandPaletteView`, `BoardMapView` |
+| `Window/*` | `ContentView` (+ `.inspector`, palette overlay), `BoardDetailView` (+ agent toast), `EmptyLibraryView`, `StatusToast`, `MainToolbar` (+ agent pill, search, info, activity), `BreadcrumbView`, `SidebarView` (+ `LibraryTreeNode` folders and boards, export submenu), `MoveToSheet`, `URLPromptSheet`, `InspectorView` (`BoardInfoPanel`, `ActivityPanel`), `AgentViews` (pill, toast), `CommandPaletteView`, `BoardMapView` |
 | `Support/ImagePipeline.swift` | off-main ImageIO downsampling in size buckets, NSCache, remote images through `RemoteFetch` (no private addresses, 5 MB cap), `PipelineImage`, pure-SwiftUI `Spinner` |
 | `Support/RemoteFetch.swift` | GET under the link previewer's transport rules (redirects by hand, private-address guard, per-request timeout within a total budget, size cap; unreachable origins reported), `UnreachableOriginsTransport`, `LinkPreviewer.treatingAsUnreachable` |
 | `Support/InsertPayload.swift` | pasteboard / `NSItemProvider` → `InsertPayload` (file, image data, URL, text) |
@@ -331,7 +335,9 @@ window views (`ContentView`, `MainToolbar`, `BreadcrumbView`, `SidebarView`).
 Tests (`App/LienzoTests`): `AppModelTests` (create/edit/abandon notes, drag + undo/redo, column in/out,
 connect, marquee/duplicate/color/delete, resize, child board title + navigation, ref focus + flash, deep
 and wiki links, sidebar actions, board-ref drop, live reload from a second store with agent highlight,
-undo conflicts, connection labels), `GeometryTests` (viewport, connection geometry, layout, culling,
+undo conflicts, connection labels), `FolderSidebarTests` (folders and moves: create / rename / delete with its
+summary and undo, `libraryTree` order, «Mover a…» rows, moves into folders, boards and the root, cycle messages,
+sidebar drops, external folder changes), `GeometryTests` (viewport, connection geometry, layout, culling,
 navigation, undo stack, 500-card layout perf), `MarkdownParserTests`, `SnapshotTests` (offscreen
 rendering of the canvas layers incl. a 500-card board; `ImageRenderer` cannot draw AppKit-backed
 controls in the test runner, so snapshots compose only pure-SwiftUI layers — this is also why cards use
@@ -367,6 +373,8 @@ the card; the board's archive imported into a second library and shown with `LIE
 `LienzoUITests/CanvasGesturesUITests` drives the mouse gestures on a zoomed canvas (move, connect from the
 hover dot, resize, marquee, Delete, ⌘Z) and checks the world amounts, which covers the hosted-content
 coordinate conversion (see "CA6 rendering").
+`LienzoUITests/FolderUITests` moves a board into a folder from its context menu («Mover a…» sheet) and by dragging
+its row onto a folder row.
 
 ## Conventions
 
@@ -401,7 +409,8 @@ their title, value = kind, `isSelected` trait when selected.
 | Este tablero | `boardInfo`, `boardInfo.path`, `boardInfo.id`, `boardInfo.copyId`, `boardInfo.child.<boardId>`, `boardInfo.backlink.<index>`, `boardInfo.linksTo.<boardId>` |
 | Actividad | `activity`, `activity.scope` (segmented: "Este tablero" / "Toda la biblioteca"), `activity.permission` (picker), `activity.pendingHeader` ("N lotes esperan tu confirmación"), `activity.batch.<batchId>`, `activity.changes.<batchId>` (disclosure), `activity.undoBatch.<batchId>`, `activity.accept.<batchId>`, `activity.discard.<batchId>`, `activity.importedFrom.<batchId>` |
 | Palette (⌘F/⌘K/⌘O) | `palette`, `palette.field`, `palette.scope` (search only), `palette.result.<index>` |
-| Sidebar | `sidebar`, `sidebar.board.<id>`, `sidebar.newBoard`, `sidebar.renameField`, `sidebar.boardMap`, `sidebar.boardMap.toggle`, `sidebar.boardMap.node.<boardId>` |
+| Sidebar | `sidebar`, `sidebar.board.<id>`, `sidebar.newBoard`, `sidebar.renameField`, `sidebar.boardMap`, `sidebar.boardMap.toggle`, `sidebar.boardMap.node.<boardId>`, `sidebar.folder.<id>`, `sidebar.newFolder`, `sidebar.folderRenameField`, `sidebar.root`, `sidebar.menu.moveTo` |
+| «Mover a…» | `moveTo.sheet`, `moveTo.destination.root`, `moveTo.destination.<folderOrBoardId>`, `moveTo.cancel` |
 | Breadcrumb | `breadcrumb`, `breadcrumb.back`, `breadcrumb.forward`, `breadcrumb.parent`, `breadcrumb.segment.<boardId>` |
 | Other | `sheet.url.field`, `sheet.url.confirm`, `sheet.url.cancel`, `emptyLibrary.createBoard`, `statusMessage`, `export.includeChildren` (checkbox in the export save panel) |
 

@@ -2,11 +2,12 @@ import ArgumentParser
 import Foundation
 import LienzoCore
 
-/// `lienzo trash list|restore`: recoverable deletions (a board with its subtree, or a card with its connections).
+/// `lienzo trash list|restore`: recoverable deletions (a board with its subtree, a card with its connections, or a folder
+/// with the folders and boards inside it).
 struct TrashCommand: ParsableCommand {
     static let configuration = CommandConfiguration(
         commandName: "trash",
-        abstract: "List or restore deleted boards and cards.",
+        abstract: "List or restore deleted boards, cards and folders.",
         subcommands: [TrashListCommand.self, TrashRestoreCommand.self])
 }
 
@@ -21,7 +22,7 @@ enum TrashOutput {
     }
 
     static func line(_ e: TrashEntry) -> String {
-        "\(e.id)  \(e.entity == .board ? "tablero" : "tarjeta")  \(e.title)  (\(e.actor), \(ISO8601DateFormatter().string(from: e.deletedAt)))"
+        "\(e.id)  \(["board": "tablero", "folder": "carpeta"][e.entity.rawValue] ?? "tarjeta")  \(e.title)  (\(e.actor), \(ISO8601DateFormatter().string(from: e.deletedAt)))"
     }
 }
 
@@ -41,8 +42,8 @@ struct TrashListCommand: ParsableCommand {
 struct TrashRestoreCommand: ParsableCommand {
     static let configuration = CommandConfiguration(
         commandName: "restore",
-        abstract: "Restore a trash entry (or the latest entry of a deleted board or card id). A board returns under its old parent when that parent still exists, else at the root.")
-    @Argument(help: "Trash entry id, or a deleted board or card id.") var id: String
+        abstract: "Restore a trash entry (or the latest entry of a deleted board, card or folder id). A board or folder returns under its old parent (or into its folder) when that still exists, else at the root.")
+    @Argument(help: "Trash entry id, or a deleted board, card or folder id.") var id: String
     @OptionGroup var common: CommonOptions
     @OptionGroup var output: FormatOptions
 

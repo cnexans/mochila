@@ -14,6 +14,8 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -25,6 +27,8 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.outlined.Dashboard
+import androidx.compose.material.icons.outlined.Folder
+import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -48,6 +52,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
@@ -300,6 +305,48 @@ fun RefPickerDialog(
                 }
                 Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.End) {
                     TextButton(onClick = onDismiss) { Text("Cancelar") }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * «Mover a…» (docs/SPEC.md «Folders»): «Biblioteca (raíz)», the folders and the boards as an indented tree. The item
+ * itself and what is inside it are disabled, and so are boards when moving a folder ([LibraryTree.destinations]).
+ */
+@Composable
+fun MoveToDialog(subject: MoveSubject, destinations: List<MoveDestination>, onDismiss: () -> Unit, onPick: (MoveDestination) -> Unit) {
+    Dialog(onDismissRequest = onDismiss) {
+        Surface(shape = RoundedCornerShape(24.dp), tonalElevation = 6.dp, modifier = Modifier.fillMaxWidth().heightIn(max = 560.dp).testTag("moveTo.sheet")) {
+            Column(Modifier.padding(vertical = 16.dp)) {
+                Text(
+                    "Mover «${subject.title}» a…", style = MaterialTheme.typography.titleLarge, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(horizontal = 24.dp),
+                )
+                HorizontalDivider(Modifier.padding(top = 12.dp))
+                LazyColumn(Modifier.weight(1f, fill = false)) {
+                    items(destinations, key = { "${it.kind}:${it.id}" }) { d ->
+                        val icon = when (d.kind) {
+                            MoveDestination.Kind.ROOT -> Icons.Outlined.Home
+                            MoveDestination.Kind.FOLDER -> Icons.Outlined.Folder
+                            MoveDestination.Kind.BOARD -> Icons.Outlined.Dashboard
+                        }
+                        Row(
+                            Modifier.fillMaxWidth().clickable(enabled = d.enabled) { onPick(d) }
+                                .alpha(if (d.enabled) 1f else 0.38f)
+                                .padding(start = (24 + d.depth * 16).dp, end = 24.dp, top = 12.dp, bottom = 12.dp)
+                                .testTag(if (d.id == null) "moveTo.destination.root" else "moveTo.destination.${d.id}"),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Icon(icon, null, modifier = Modifier.size(20.dp))
+                            Spacer(Modifier.width(12.dp))
+                            Text(d.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                }
+                Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.End) {
+                    TextButton(onClick = onDismiss, modifier = Modifier.testTag("moveTo.cancel")) { Text("Cancelar") }
                 }
             }
         }

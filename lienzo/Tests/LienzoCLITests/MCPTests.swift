@@ -83,6 +83,7 @@ final class MCPTests: CLITestCase {
         "list_boards", "read_board", "create_board", "add_items", "update_items", "connect", "disconnect", "delete",
         "apply_plan", "auto_layout", "search", "recent_activity", "undo_batch", "get_tree", "list_items", "get_item",
         "neighbors", "backlinks", "find_path", "link_board", "move_board", "refresh_link",
+        "list_folders", "create_folder", "rename_folder", "move_folder", "delete_folder",
     ]
 
     func test_mcpSession_initializeListAndCallTools() throws {

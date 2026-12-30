@@ -1,17 +1,18 @@
 import Foundation
 
-/// A recoverable deletion (schema v2 `trash`): a board with its whole subtree, or one card with its connections, as
-/// one delete removed them. Rows stay soft-deleted; the entry remembers where the root was so it can go back.
+/// A recoverable deletion (schema v2 `trash`): a board with its whole subtree, one card with its connections, or a
+/// folder with the folders and boards inside it, as one delete removed them. Rows stay soft-deleted; the entry
+/// remembers where the root was so it can go back.
 public struct TrashEntry: Codable, Hashable, Sendable {
-    public enum Entity: String, Codable, Sendable { case board, item }
+    public enum Entity: String, Codable, Sendable { case board, item, folder }
 
     public var id: String
     public var entity: Entity
-    /// The deleted board, or the deleted card.
+    /// The deleted board, card or folder.
     public var entityId: String
-    /// The board itself (entity board) or the card's board.
+    /// The board itself (entity board), the card's board, or the folder itself (entity folder).
     public var boardId: String
-    /// Parent board of a deleted board, or column of a deleted card, at deletion time.
+    /// Parent board of a deleted board, column of a deleted card, or parent folder of a deleted folder, at deletion time.
     public var parentId: String?
     /// The `board` card that showed the deleted board in its parent.
     public var cardId: String?
@@ -30,9 +31,10 @@ extension Writer {
     func recordTrash() throws {
         guard !deletedInWrite.isEmpty else { return }
         defer { deletedInWrite.removeAll() }
-        var boards: [Board] = [], items: [Item] = [], connections: [Connection] = []
+        var boards: [Board] = [], items: [Item] = [], connections: [Connection] = [], folders: [Folder] = []
         for (entity, id) in deletedInWrite {
             switch entity {
+            case .folder: if let f = try store.folder(id, includeDeleted: true), f.deleted { folders.append(f) }
             case .board: if let b = try store.board(id, includeDeleted: true), b.deleted { boards.append(b) }
             case .item: if let i = try store.item(id, includeDeleted: true), i.deleted { items.append(i) }
             case .connection:
@@ -49,10 +51,30 @@ extension Writer {
             while let p = boards.first(where: { $0.id == current })?.parentId, deletedBoards.contains(p), seen.insert(p).inserted { current = p }
             return current
         }
+        let deletedFolders = Set(folders.map(\.id))
+        func topFolder(_ id: String) -> String? {
+            guard deletedFolders.contains(id) else { return nil }
+            var current = id
+            var seen: Set<String> = [id]
+            while let p = folders.first(where: { $0.id == current })?.parentId, deletedFolders.contains(p), seen.insert(p).inserted { current = p }
+            return current
+        }
         var members: [String: [(EntityType, String)]] = [:]
         var entries: [(id: String, entity: TrashEntry.Entity, entityId: String, boardId: String, parentId: String?, cardId: String?, title: String)] = []
         var entryOfRoot: [String: String] = [:]
+        // A folder deleted with its parent folder belongs to the parent's entry; so does a top-level board in it.
+        var entryOfFolder: [String: String] = [:]
+        for f in folders where topFolder(f.id) == f.id {
+            let tid = IDGenerator.make()
+            entries.append((tid, .folder, f.id, f.id, f.parentId, nil, f.title))
+            entryOfFolder[f.id] = tid
+        }
+        for f in folders { if let top = topFolder(f.id), let tid = entryOfFolder[top] { members[tid, default: []].append((.folder, f.id)) } }
         for b in boards where topBoard(b.id) == b.id {
+            if b.parentId == nil, let f = b.folderId, let top = topFolder(f), let tid = entryOfFolder[top] {
+                entryOfRoot[b.id] = tid
+                continue
+            }
             let tid = IDGenerator.make()
             let card = items.first { $0.kind == .board && $0.content.linkedBoardId == b.id && $0.boardId == b.parentId }
             entries.append((tid, .board, b.id, b.id, b.parentId, card?.id, b.title))
@@ -113,6 +135,25 @@ extension Writer {
         }
         try maintenance {
             switch entry.entity {
+            case .folder:
+                let parentLive = try entry.parentId.flatMap { try store.folder($0) } != nil
+                let all = try memberIds.filter { $0.0 == .folder }.compactMap { try store.folder($0.1, includeDeleted: true) }
+                for f in all.filter({ $0.id == entry.entityId }) + all.filter({ $0.id != entry.entityId }) where f.deleted {
+                    var n = f; n.deleted = false
+                    if f.id == entry.entityId { n.parentId = parentLive ? entry.parentId : nil }
+                    try commit(folder: n, before: f)
+                }
+                let boardRows = try memberIds.filter { $0.0 == .board }.compactMap { try store.board($0.1, includeDeleted: true) }
+                // Top-level boards first, then the boards inside them.
+                let boards = boardRows.filter { $0.parentId == nil } + boardRows.filter { $0.parentId != nil }
+                for b in boards where b.deleted {
+                    var n = b; n.deleted = false
+                    if let p = n.parentId, try store.board(p) == nil { n.parentId = nil }
+                    if n.parentId == nil, let f = n.folderId, try store.folder(f) == nil { n.folderId = nil }
+                    try commit(board: n, before: b)
+                }
+                try restoreItems(memberIds, skipping: [])
+                for b in boards { try reindexChildLink(boardId: b.id) }
             case .board:
                 let parentLive = try entry.parentId.flatMap { try store.board($0) } != nil
                 // Boards, shallowest first (a parent before its children).
@@ -120,7 +161,11 @@ extension Writer {
                 let boards = all.filter { $0.id == entry.entityId } + all.filter { $0.id != entry.entityId }
                 for b in boards where b.deleted {
                     var n = b; n.deleted = false
-                    if b.id == entry.entityId { n.parentId = parentLive ? entry.parentId : nil }
+                    if b.id == entry.entityId {
+                        n.parentId = parentLive ? entry.parentId : nil
+                        // Back in its folder when that folder is live, else at the root.
+                        if n.parentId == nil, let f = n.folderId, try store.folder(f) == nil { n.folderId = nil }
+                    }
                     try commit(board: n, before: b)
                 }
                 try restoreItems(memberIds, skipping: parentLive ? [] : Set([entry.cardId].compactMap { $0 }))
@@ -178,7 +223,8 @@ extension LienzoStore {
             SELECT \(Self.trashColumns) FROM trash t
             WHERE restored_at IS NULL AND purged_at IS NULL
               AND ((entity = 'board' AND EXISTS (SELECT 1 FROM boards b WHERE b.id = t.entity_id AND b.deleted = 1))
-                OR (entity = 'item' AND EXISTS (SELECT 1 FROM items i WHERE i.id = t.entity_id AND i.deleted = 1)))
+                OR (entity = 'item' AND EXISTS (SELECT 1 FROM items i WHERE i.id = t.entity_id AND i.deleted = 1))
+                OR (entity = 'folder' AND EXISTS (SELECT 1 FROM folders f WHERE f.id = t.entity_id AND f.deleted = 1)))
             ORDER BY deleted_at DESC, rowid DESC
             """).map(Self.trashEntry(row:))
     }

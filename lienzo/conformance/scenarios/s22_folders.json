@@ -1,0 +1,251 @@
+{
+  "description": "Folders (schema v4, docs/SPEC.md «Folders»): create / rename / nest / resolve, title rules, folder cycles, boards created in a folder, moving boards between the root, folders and boards (board cards and wiki links), moveBoard to parent nil keeping the folder, agents and board permissions inside a folder, deleting a folder with everything inside, undo, trash restore, and archives that never carry a folder.",
+  "seed": {
+    "boards": [
+      {
+        "id": "bbmain2222",
+        "title": "Principal"
+      },
+      {
+        "id": "bbntas2222",
+        "title": "Notas"
+      }
+    ]
+  },
+  "steps": [
+    {
+      "do": "createFolder",
+      "title": "  Investigación  ",
+      "as": "inv"
+    },
+    {
+      "do": "createFolder",
+      "title": "Papers",
+      "parent": "/Investigación",
+      "as": "papers"
+    },
+    {
+      "do": "createFolder",
+      "title": "Archivo",
+      "as": "arch"
+    },
+    {
+      "do": "createFolder",
+      "title": "Papers",
+      "as": "papers2"
+    },
+    {
+      "do": "createFolder",
+      "title": ""
+    },
+    {
+      "do": "createFolder",
+      "title": "con/barra"
+    },
+    {
+      "do": "createFolder",
+      "title": "dos\nlíneas"
+    },
+    {
+      "do": "renameFolder",
+      "folder": "@arch",
+      "title": " "
+    },
+    {
+      "do": "createFolder",
+      "title": "X",
+      "parent": "/Nada"
+    },
+    {
+      "do": "folderList"
+    },
+    {
+      "do": "resolveFolder",
+      "ref": "/investigación/papers"
+    },
+    {
+      "do": "resolveFolder",
+      "ref": "Papers"
+    },
+    {
+      "do": "resolveFolder",
+      "ref": "Archivo"
+    },
+    {
+      "do": "resolveFolder",
+      "ref": "/"
+    },
+    {
+      "do": "renameFolder",
+      "folder": "@papers2",
+      "title": "Sueltos"
+    },
+    {
+      "do": "moveFolder",
+      "folder": "@inv",
+      "parent": "@papers"
+    },
+    {
+      "do": "moveFolder",
+      "folder": "@inv",
+      "parent": "@inv"
+    },
+    {
+      "do": "moveFolder",
+      "folder": "@arch",
+      "parent": "@papers"
+    },
+    {
+      "do": "moveFolder",
+      "folder": "@arch",
+      "parent": "/"
+    },
+    {
+      "do": "createBoard",
+      "title": "Lecturas",
+      "folder": "@papers",
+      "as": "lect"
+    },
+    {
+      "do": "createBoard",
+      "title": "Mal",
+      "parent": "Principal",
+      "folder": "@papers"
+    },
+    {
+      "do": "createBoard",
+      "title": "Hijo",
+      "parent": "Principal",
+      "as": "hijo"
+    },
+    {
+      "do": "createBoard",
+      "title": "Nieto",
+      "parent": "@hijo",
+      "as": "nieto"
+    },
+    {
+      "do": "apply",
+      "board": "Notas",
+      "plan": [
+        {
+          "op": "add",
+          "kind": "note",
+          "text": "ver [[/Principal/Hijo]] y [[Principal#Hijo]]",
+          "x": 0,
+          "y": 0,
+          "$ref": "n1"
+        }
+      ]
+    },
+    {
+      "do": "moveBoard",
+      "board": "@hijo",
+      "folder": "@inv"
+    },
+    {
+      "do": "boardList"
+    },
+    {
+      "do": "folderList"
+    },
+    {
+      "do": "moveBoard",
+      "board": "@hijo",
+      "parent": "/"
+    },
+    {
+      "do": "moveBoard",
+      "board": "@hijo",
+      "parent": "@lect"
+    },
+    {
+      "do": "moveBoard",
+      "board": "@hijo",
+      "folder": "@arch"
+    },
+    {
+      "do": "moveBoard",
+      "board": "@hijo",
+      "root": true
+    },
+    {
+      "do": "moveBoard",
+      "board": "@hijo",
+      "parent": "@nieto"
+    },
+    {
+      "do": "moveBoard",
+      "board": "@lect",
+      "folder": "/Nada"
+    },
+    {
+      "do": "setPermission",
+      "board": "@lect",
+      "permission": "readonly"
+    },
+    {
+      "do": "deleteFolder",
+      "folder": "@papers",
+      "actor": "agent:test"
+    },
+    {
+      "do": "moveBoard",
+      "board": "@lect",
+      "root": true,
+      "actor": "agent:test"
+    },
+    {
+      "do": "renameFolder",
+      "folder": "@papers",
+      "title": "Papers 2",
+      "actor": "agent:test"
+    },
+    {
+      "do": "exportArchive",
+      "board": "@lect",
+      "as": "lectArchive"
+    },
+    {
+      "do": "importArchive",
+      "archive": "lectArchive"
+    },
+    {
+      "do": "deleteFolder",
+      "folder": "@papers",
+      "nameBatch": "delPapers"
+    },
+    {
+      "do": "folderList"
+    },
+    {
+      "do": "trashList"
+    },
+    {
+      "do": "undo",
+      "batch": "@delPapers"
+    },
+    {
+      "do": "folderList"
+    },
+    {
+      "do": "deleteFolder",
+      "folder": "@inv"
+    },
+    {
+      "do": "trashList"
+    },
+    {
+      "do": "restoreTrash",
+      "entity": "@inv"
+    },
+    {
+      "do": "deleteFolder",
+      "folder": "@arch",
+      "nameBatch": "delArch"
+    },
+    {
+      "do": "snapshot"
+    }
+  ]
+}

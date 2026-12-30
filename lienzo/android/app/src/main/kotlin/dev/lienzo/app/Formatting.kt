@@ -46,6 +46,7 @@ object Formatting {
                 EntityType.BOARD -> if (n == 1) "tablero" else "tableros"
                 EntityType.ITEM -> if (n == 1) "tarjeta" else "tarjetas"
                 EntityType.CONNECTION -> if (n == 1) "conexión" else "conexiones"
+                EntityType.FOLDER -> if (n == 1) "carpeta" else "carpetas"
             }
             val feminine = entity != EntityType.BOARD
             val verb = when (op) {
@@ -55,6 +56,21 @@ object Formatting {
             } + if (n == 1) "" else "s"
             "$n $noun $verb"
         }
+    }
+
+    /**
+     * Confirmation of «Eliminar carpeta…»: «Se eliminarán 2 carpetas, 3 tableros y 12 tarjetas» (zero counts left out,
+     * the folder itself always counted).
+     */
+    fun folderDeletion(contents: FolderContents): String {
+        val parts = listOfNotNull(
+            plural(maxOf(1, contents.folders), "carpeta", "carpetas"),
+            contents.boards.takeIf { it > 0 }?.let { plural(it, "tablero", "tableros") },
+            contents.cards.takeIf { it > 0 }?.let { plural(it, "tarjeta", "tarjetas") },
+        )
+        val list = if (parts.size == 1) parts[0] else parts.dropLast(1).joinToString(", ") + " y " + parts.last()
+        val singular = parts.size == 1 && contents.folders <= 1
+        return (if (singular) "Se eliminará " else "Se eliminarán ") + list
     }
 
     /** File name for an exported board: its title without characters file systems reject. */

@@ -250,7 +250,8 @@ export function exportArchive(store: LienzoStore, boardId: string, withChildren 
     for (const id of boardIds) {
       const b = store.board(id)
       if (!b) continue
-      boards.push(b.id === root.id ? { ...b, parentId: null } : b)
+      // Folders are local organization: archives never carry them.
+      boards.push({ ...b, parentId: b.id === root.id ? null : b.parentId, folderId: null })
       for (const i of store.items(id)) {
         const t = i.content.linkedBoardId
         if ((i.kind === 'board' || i.kind === 'ref') && t != null && !included.has(t)) {
@@ -567,6 +568,8 @@ export function importArchive(
     const n: Board = {
       ...b, id: newId(b.id), title: sanitizeBoardTitle(b.title),
       parentId: b.id === archive.root ? parentId : map.get(archiveParent.get(b.id) ?? archive.root) ?? null,
+      // A folder named by a crafted archive means nothing here (folders are local).
+      folderId: null,
       deleted: false, createdAt: createdAt(boardIndex.get(b.id)), version: 0,
     }
     w.commitBoard(n, null)

@@ -21,6 +21,7 @@ enum UserFacingError {
             return invalidMessage(m)
         case .notFound:
             if m.hasPrefix("board") { return "El tablero ya no existe" }
+            if m.hasPrefix("folder") { return "La carpeta ya no existe" }
             if m.hasPrefix("batch") { return "El lote ya no existe" }
             if m.hasPrefix("asset") { return "No se encontró la imagen en la biblioteca" }
             return "El elemento ya no existe"
@@ -29,6 +30,7 @@ enum UserFacingError {
         case .readonly:
             return "Este tablero es de sólo lectura para agentes"
         case .cycle:
+            if m.hasPrefix("cannot move folder") { return "No se puede mover una carpeta dentro de sí misma ni de una de sus carpetas" }
             return "No se puede mover un tablero dentro de sí mismo ni de uno de sus sub-tableros"
         case .io:
             return "No se pudo leer o escribir el archivo"
@@ -45,6 +47,10 @@ enum UserFacingError {
     private static let invalidMessages: [(prefix: String, spanish: String)] = [
         ("board titles cannot contain '/'", "Los títulos de tablero no pueden contener «/»"),
         ("board title cannot be empty", "El título del tablero no puede estar vacío"),
+        ("folder titles cannot contain '/'", "Los nombres de carpeta no pueden contener «/»"),
+        ("folder title cannot be empty", "El nombre de la carpeta no puede estar vacío"),
+        ("folder titles must be a single line", "El nombre de la carpeta debe tener una sola línea"),
+        ("a board inside another board cannot be in a folder", "Un sub-tablero no puede estar en una carpeta"),
         ("board titles must be a single line", "El título del tablero debe tener una sola línea"),
         ("not a YouTube URL", "No es una URL de YouTube"),
         ("invalid URL", "La URL no es válida"),

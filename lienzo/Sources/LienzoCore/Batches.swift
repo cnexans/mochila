@@ -36,9 +36,11 @@ private enum UndoStep {
     case board(current: Board, target: Board?)
     case item(current: Item, target: Item?)
     case connection(current: Connection, target: Connection?)
+    case folder(current: Folder, target: Folder?)
 
     var key: EntityRef {
         switch self {
+        case .folder(let c, _): return EntityRef(entity: .folder, id: c.id)
         case .board(let c, _): return EntityRef(entity: .board, id: c.id)
         case .item(let c, _): return EntityRef(entity: .item, id: c.id)
         case .connection(let c, _): return EntityRef(entity: .connection, id: c.id)
@@ -51,7 +53,14 @@ private enum UndoStep {
         case .board(_, let t): return t == nil || t!.deleted
         case .item(_, let t): return t == nil || t!.deleted
         case .connection(_, let t): return t == nil || t!.deleted
+        case .folder(_, let t): return t == nil || t!.deleted
         }
+    }
+
+    /// Folder id when this step removes a live folder.
+    var removesFolder: String? {
+        guard case .folder(let c, _) = self, !c.deleted, removes else { return nil }
+        return c.id
     }
 
     /// Board id when this step removes a live board.
@@ -72,6 +81,7 @@ private enum UndoStep {
     /// step of the same undo changes.
     var phaseRank: Int {
         switch self {
+        case .folder: return removes ? 4 : -1
         case .board: return removes ? 3 : 0
         case .item(let c, _):
             if removes { return c.kind == .column ? 2 : 1 }
@@ -271,6 +281,13 @@ extension Writer {
                    !UndoState.same(current, try? lastChange.after?.decode(Connection.self)) {
                     conflicts.append(c); continue
                 }
+            case .folder:
+                let current = try store.folder(key.id, includeDeleted: true)
+                step = current.map { .folder(current: $0, target: try? firstChange.before?.decode(Folder.self)) }
+                if let c = conflict(key, expected: expected, currentVersion: current?.version, by: current?.updatedBy),
+                   !UndoState.same(current, try? lastChange.after?.decode(Folder.self)) {
+                    conflicts.append(c); continue
+                }
             }
             if let step { steps.append(step) }
         }
@@ -308,6 +325,31 @@ extension Writer {
                 changed = true
             }
         }
+        // Folders this undo would remove but that hold boards or folders staying in them stay too.
+        var removedFolders = Set(steps.compactMap { $0.removesFolder })
+        var boardFolder: [String: String?] = [:], folderParent: [String: String?] = [:]
+        for step in steps {
+            if case .board(let c, let t?) = step, !t.deleted { boardFolder[c.id] = t.parentId == nil ? t.folderId : nil }
+            if case .folder(let c, let t?) = step, !t.deleted { folderParent[c.id] = t.parentId }
+        }
+        changed = true
+        while changed {
+            changed = false
+            for folderId in removedFolders.sorted() {
+                let liveBoards = try store.boards(inFolder: folderId).map(\.id).filter { id in
+                    let dest: String? = boardFolder.keys.contains(id) ? boardFolder[id]! : folderId
+                    return !removedBoards.contains(id) && dest == folderId
+                }
+                let liveFolders = try store.childFolders(of: folderId).map(\.id).filter { id in
+                    let dest: String? = folderParent.keys.contains(id) ? folderParent[id]! : folderId
+                    return !removedFolders.contains(id) && dest == folderId
+                }
+                guard !liveBoards.isEmpty || !liveFolders.isEmpty else { continue }
+                removedFolders.remove(folderId)
+                kept[folderId] = "the folder holds \(liveBoards.count) board(s) and \(liveFolders.count) folder(s) added after the batch"
+                changed = true
+            }
+        }
 
         // Pass 3: apply, phase by phase (`applyOrder`). Every row is re-read right before it is
         // written: an earlier step of this undo may already have changed it (removing a card removes
@@ -339,6 +381,8 @@ extension Writer {
                             continue
                         }
                     }
+                    // A folder that is gone leaves the board at the root.
+                    if n.parentId == nil, let f = n.folderId, try store.folder(f) == nil { n.folderId = nil }
                     try commit(board: n, before: current)
                 } else if !current.deleted {
                     let liveItems = try store.items(in: current.id)
@@ -378,6 +422,34 @@ extension Writer {
                         try commit(item: now, before: before)
                     }
                 }
+            case .folder(_, let snapshot):
+                guard let current = try store.folder(key.id, includeDeleted: true) else { continue }
+                if let snapshot, !snapshot.deleted {
+                    var n = snapshot
+                    n.version = current.version
+                    if let p = n.parentId {
+                        let inside = try store.folderDescendantIds(of: n.id)
+                        if p == n.id || inside.contains(p) {
+                            conflicts.append(try undoConflict(key, expected: expected, reason: "restoring the parent would create a cycle"))
+                            continue
+                        }
+                        if try store.folder(p) == nil {
+                            conflicts.append(try undoConflict(key, expected: expected, reason: "its parent folder no longer exists"))
+                            continue
+                        }
+                    }
+                    try commit(folder: n, before: current)
+                } else if !current.deleted {
+                    let liveBoards = try store.boards(inFolder: current.id), liveFolders = try store.childFolders(of: current.id)
+                    if !liveBoards.isEmpty || !liveFolders.isEmpty {
+                        conflicts.append(try undoConflict(key, expected: expected, reason: "the folder holds work added after the batch"))
+                        continue
+                    }
+                    var n = current
+                    if let snapshot { n = snapshot; n.version = current.version }
+                    n.deleted = true
+                    try commit(folder: n, before: current)
+                }
             case .connection(_, let snapshot):
                 guard let current = try store.connection(key.id, includeDeleted: true) else { continue }
                 if let snapshot, !snapshot.deleted {
@@ -412,19 +484,26 @@ extension Writer {
     /// reverse-seq order of `steps`.
     private func applyOrder(_ steps: [UndoStep]) -> [UndoStep] {
         // Parent of each board of the undo once its step is applied (restores) or before (removals).
-        var parentOf: [String: String] = [:]
+        var parentOf: [String: String] = [:], folderParentOf: [String: String] = [:]
         for step in steps {
-            guard case .board(let current, let target) = step else { continue }
-            if let p = step.removes ? current.parentId : target?.parentId { parentOf[current.id] = p }
+            if case .board(let current, let target) = step,
+               let p = step.removes ? current.parentId : target?.parentId { parentOf[current.id] = p }
+            if case .folder(let current, let target) = step,
+               let p = step.removes ? current.parentId : target?.parentId { folderParentOf[current.id] = p }
         }
-        func depth(_ id: String) -> Int {
+        func depth(_ id: String, _ parents: [String: String]) -> Int {
             var d = 0, node = id, seen: Set<String> = [id]
-            while let p = parentOf[node], seen.insert(p).inserted { d += 1; node = p }
+            while let p = parents[node], seen.insert(p).inserted { d += 1; node = p }
             return d
         }
         let keyed: [(step: UndoStep, key: [Int])] = steps.enumerated().map { index, step in
             var boardDepth = 0
-            if case .board(let current, _) = step { boardDepth = step.removes ? -depth(current.id) : depth(current.id) }
+            if case .board(let current, _) = step {
+                boardDepth = step.removes ? -depth(current.id, parentOf) : depth(current.id, parentOf)
+            }
+            if case .folder(let current, _) = step {
+                boardDepth = step.removes ? -depth(current.id, folderParentOf) : depth(current.id, folderParentOf)
+            }
             return (step, [step.removes ? 1 : 0, step.phaseRank, boardDepth, index])
         }
         return keyed.sorted { $0.key.lexicographicallyPrecedes($1.key) }.map(\.step)
@@ -437,6 +516,7 @@ extension Writer {
         case .board: row = try store.board(key.id, includeDeleted: true).map { ($0.version, $0.updatedBy) }
         case .item: row = try store.item(key.id, includeDeleted: true).map { ($0.version, $0.updatedBy) }
         case .connection: row = try store.connection(key.id, includeDeleted: true).map { ($0.version, $0.updatedBy) }
+        case .folder: row = try store.folder(key.id, includeDeleted: true).map { ($0.version, $0.updatedBy) }
         }
         return UndoConflict(entity: key.entity, entityId: key.id, expectedVersion: expected, currentVersion: row?.version,
                             currentUpdatedBy: row?.by, reason: reason)
@@ -503,6 +583,12 @@ enum UndoState {
     }
 
     static func same(_ current: Connection?, _ after: Connection?) -> Bool {
+        guard var a = after, let c = current else { return false }
+        a.version = c.version; a.updatedAt = c.updatedAt; a.updatedBy = c.updatedBy; a.createdAt = c.createdAt
+        return a == c
+    }
+
+    static func same(_ current: Folder?, _ after: Folder?) -> Bool {
         guard var a = after, let c = current else { return false }
         a.version = c.version; a.updatedAt = c.updatedAt; a.updatedBy = c.updatedBy; a.createdAt = c.createdAt
         return a == c

@@ -18,6 +18,7 @@ extension AccessibilityID {
 
     // Sidebar
     static let padSidebarRenameAlertField = "sidebar.renameAlert.field"
+    static let padSidebarFolderRenameAlertField = "sidebar.folderRenameAlert.field"
     static let padSidebarLibraryFooter = "sidebar.libraryFooter"
 
     // Export

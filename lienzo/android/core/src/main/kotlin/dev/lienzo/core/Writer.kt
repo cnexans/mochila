@@ -34,6 +34,11 @@ class Writer internal constructor(val store: LienzoStore, val actor: String, var
     var tracksSyncChanges = true
     /** Entities this write soft-deleted, in order: `finish` groups them into trash entries (`recordTrash`). */
     internal val deletedInWrite = ArrayList<Pair<EntityType, String>>()
+    /**
+     * While > 0, deletions are bookkeeping, not the user's (the board card a board move takes off its old parent):
+     * they never reach the trash.
+     */
+    private var untrashedDepth = 0
     private var pendingByPermission = false
     internal var undoOf: String? = null
     internal var modifiedOtherRows = false
@@ -112,6 +117,16 @@ class Writer internal constructor(val store: LienzoStore, val actor: String, var
         }
     }
 
+    /** Runs deletions that are bookkeeping of another change (see [untrashedDepth]). */
+    internal fun <T> untrashed(body: () -> T): T {
+        untrashedDepth++
+        try {
+            return body()
+        } finally {
+            untrashedDepth--
+        }
+    }
+
     internal fun <T> revertingPending(body: () -> T): T {
         revertingPendingDepth++
         try {
@@ -138,30 +153,38 @@ class Writer internal constructor(val store: LienzoStore, val actor: String, var
         )
         changeCount++
         // Undo and discard of pending work revert creations: those are not user deletions and never reach the trash.
-        if (op == ChangeOp.DELETE && undoOf == null && revertingPendingDepth == 0) deletedInWrite.add(entity to id)
+        if (op == ChangeOp.DELETE && undoOf == null && revertingPendingDepth == 0 && untrashedDepth == 0) deletedInWrite.add(entity to id)
     }
 
     internal fun commit(board: Board, before: Board?): Board {
+        // A board inside another board is never in a folder (Board.folderId).
+        val new = if (board.parentId != null && board.folderId != null) board.copy(folderId = null) else board
         if (before != null) {
             checkWritable(before.id)
-            checkPermissionChange(before, board)
-            val cmp = board.copy(version = before.version, updatedAt = before.updatedAt, updatedBy = before.updatedBy)
+            checkPermissionChange(before, new)
+            val cmp = new.copy(version = before.version, updatedAt = before.updatedAt, updatedBy = before.updatedBy)
             if (cmp == before) return before
         }
-        val b = board.copy(version = (before?.version ?: 0) + 1, updatedAt = LienzoClock.now(), updatedBy = actor)
+        val b = new.copy(version = (before?.version ?: 0) + 1, updatedAt = LienzoClock.now(), updatedBy = actor)
         db.run(
             """
-            INSERT INTO boards ($BOARD_COLUMNS) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            INSERT INTO boards ($BOARD_COLUMNS) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             ON CONFLICT(id) DO UPDATE SET title = excluded.title, parent_id = excluded.parent_id,
               permission = excluded.permission, created_at = excluded.created_at, updated_at = excluded.updated_at,
-              updated_by = excluded.updated_by, version = excluded.version, deleted = excluded.deleted
+              updated_by = excluded.updated_by, version = excluded.version, deleted = excluded.deleted,
+              folder_id = excluded.folder_id
             """.trimIndent(),
-            b.id, b.title, b.parentId, b.permission.raw, b.createdAt, b.updatedAt, b.updatedBy, b.version, b.deleted,
+            b.id, b.title, b.parentId, b.permission.raw, b.createdAt, b.updatedAt, b.updatedBy, b.version, b.deleted, b.folderId,
         )
         record(EntityType.BOARD, b.id, b.id, op(before?.deleted, b.deleted), before, b)
         permissionCache[b.id] = b.permission
         touchedBoards.add(b.id)
-        syncDirtyBoards.add(b.id)
+        // The folder is local organization (not in sync documents): a change of folder alone marks nothing dirty.
+        val synced = b.copy(
+            folderId = before?.folderId, version = before?.version ?: 0, updatedAt = before?.updatedAt ?: b.updatedAt,
+            updatedBy = before?.updatedBy ?: b.updatedBy,
+        )
+        if (synced != before) syncDirtyBoards.add(b.id)
         b.parentId?.let { touchedBoards.add(it) }
         before?.parentId?.let { touchedBoards.add(it) }
         if (before == null || before.title != b.title || before.deleted != b.deleted) {
@@ -176,6 +199,29 @@ class Writer internal constructor(val store: LienzoStore, val actor: String, var
             for (card in cardsLinking(b.id)) reindexSearch(card)
         }
         return b
+    }
+
+    /**
+     * Writes a folder row (insert or update), bumping version and recording the change (entity `folder`, no board).
+     * [before] must be the current row (null for a new folder). Folders have no permission: any actor may write them.
+     */
+    internal fun commit(folder: Folder, before: Folder?): Folder {
+        if (before != null) {
+            val cmp = folder.copy(version = before.version, updatedAt = before.updatedAt, updatedBy = before.updatedBy)
+            if (cmp == before) return before
+        }
+        val f = folder.copy(version = (before?.version ?: 0) + 1, updatedAt = LienzoClock.now(), updatedBy = actor)
+        db.run(
+            """
+            INSERT INTO folders ($FOLDER_COLUMNS) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT(id) DO UPDATE SET title = excluded.title, parent_id = excluded.parent_id,
+              created_at = excluded.created_at, updated_at = excluded.updated_at, updated_by = excluded.updated_by,
+              version = excluded.version, deleted = excluded.deleted
+            """.trimIndent(),
+            f.id, f.title, f.parentId, f.createdAt, f.updatedAt, f.updatedBy, f.version, f.deleted,
+        )
+        record(EntityType.FOLDER, f.id, null, op(before?.deleted, f.deleted), before, f)
+        return f
     }
 
     internal fun commit(item: Item, before: Item?): Item {

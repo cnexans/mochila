@@ -94,6 +94,7 @@ struct LienzoService {
 
     func boards() throws -> Output {
         let list = try store.boardList()
+        let liveFolders = Set(try store.folders().map(\.id))
         let json: [JSONValue] = list.map { e in
             .object([
                 "id": .string(e.board.id), "title": .string(e.board.title), "path": .string(e.path),
@@ -101,14 +102,28 @@ struct LienzoService {
                 "childCount": .int(e.childCount), "permission": .string(e.board.permission.rawValue),
                 "deepLink": .string(e.board.deepLink), "updatedBy": .string(e.board.updatedBy),
                 "updatedAt": .number(e.board.updatedAt.timeIntervalSince1970),
+                "folderId": .optString(e.depth == 0 && liveFolders.contains(e.board.folderId ?? "") ? e.board.folderId : nil),
             ])
         }
-        var lines: [String] = []
-        for e in list {
-            let indent = String(repeating: "  ", count: e.depth)
+        func line(_ e: BoardListEntry, indent: String) -> String {
             var line = "\(indent)\(e.board.title)  \(Text.id(e.board.id)) · \(e.itemCount) card\(e.itemCount == 1 ? "" : "s")"
             if e.board.permission != .free { line += " · \(e.board.permission.rawValue)" }
-            lines.append(line)
+            return line
+        }
+        var lines: [String] = []
+        if liveFolders.isEmpty {
+            for e in list { lines.append(line(e, indent: String(repeating: "  ", count: e.depth))) }
+        } else {
+            // Folders first (as in the sidebar), each board with its sub-boards below it.
+            lines = try libraryLines { root, indent in
+                guard let start = list.firstIndex(of: root) else { return [] }
+                var out = [line(root, indent: indent)]
+                for e in list[(start + 1)...] {
+                    guard e.depth > 0 else { break }
+                    out.append(line(e, indent: indent + String(repeating: "  ", count: e.depth)))
+                }
+                return out
+            }
         }
         if lines.isEmpty { lines = ["(no boards — create one with: lienzo board new \"Title\")"] }
         return Output(json: .array(json), text: lines.joined(separator: "\n"))
@@ -209,8 +224,19 @@ struct LienzoService {
         if let path, path != "/" { rootId = try store.resolveBoard(path).id }
         let nodes = try store.tree(from: rootId, depth: depth)
         var lines: [String] = []
-        for (i, n) in nodes.enumerated() {
-            Render.tree(n, prefix: "", isLast: i == nodes.count - 1, isRoot: true, into: &lines)
+        if rootId == nil, !(try store.folders()).isEmpty {
+            // Folders as the sidebar shows them; the JSON stays the board tree (each root board once).
+            let byId = Dictionary(uniqueKeysWithValues: nodes.map { ($0.id, $0) })
+            lines = try libraryLines { e, indent in
+                guard let n = byId[e.board.id] else { return [] }
+                var out: [String] = []
+                Render.tree(n, prefix: indent, isLast: true, isRoot: true, into: &out)
+                return out
+            }
+        } else {
+            for (i, n) in nodes.enumerated() {
+                Render.tree(n, prefix: "", isLast: i == nodes.count - 1, isRoot: true, into: &lines)
+            }
         }
         if lines.isEmpty { lines = ["(no boards)"] }
         return try Output(nodes, text: lines.joined(separator: "\n"))
@@ -311,7 +337,7 @@ struct LienzoService {
         ]
         let snap = c.after ?? c.before
         switch c.entity {
-        case .board:
+        case .board, .folder:
             o["title"] = .optString(snap?["title"]?.stringValue)
         case .item:
             if let snap, let it = try? snap.decode(Item.self) {

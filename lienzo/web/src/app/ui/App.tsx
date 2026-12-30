@@ -15,7 +15,7 @@ import {
   IconNote, IconRedo, IconSearch, IconSidebar, IconUndo, IconUp, IconUpload, IconVideo,
 } from './icons'
 import { Inspector } from './Inspector'
-import { ConfirmDialog, ContextMenuLayer, ExportDialog, HelpSheet, Lightbox, Toast, TrashDialog, UrlPrompt } from './overlays'
+import { ConfirmDialog, ContextMenuLayer, ExportDialog, HelpSheet, Lightbox, MoveToDialog, Toast, TrashDialog, UrlPrompt } from './overlays'
 import { trashEntries } from './panelActions'
 import { trashVisible } from './uiState'
 import { Sidebar } from './Sidebar'
@@ -188,7 +188,7 @@ function Banners() {
 }
 
 export function App({ app }: { app: AppModel }) {
-  const hasBoards = app.boardList.value.length > 0
+  const hasBoards = app.boardList.value.length > 0 || app.folderList.value.length > 0
   const showCanvas = app.currentBoardId.value != null && app.doc.value != null
   return (
     <AppContext.Provider value={app}>
@@ -208,6 +208,7 @@ export function App({ app }: { app: AppModel }) {
         <ElementsPanel />
         <UrlPrompt />
         <ExportDialog />
+        <MoveToDialog />
         <ConfirmDialog />
         <Lightbox />
         <HelpSheet />

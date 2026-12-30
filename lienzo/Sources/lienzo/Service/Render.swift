@@ -44,7 +44,7 @@ enum Render {
         var label = "\(isRoot ? n.path : n.title) \(Text.id(n.id)) · \(n.itemCount) card\(n.itemCount == 1 ? "" : "s")"
         if n.permission != .free { label += " · \(n.permission.rawValue)" }
         lines.append(prefix + branch + label)
-        let childPrefix = isRoot ? "" : prefix + (isLast ? "    " : "│   ")
+        let childPrefix = isRoot ? prefix : prefix + (isLast ? "    " : "│   ")
         let total = n.children.count + n.refs.count + (n.truncated ? 1 : 0)
         var index = 0
         for c in n.children {

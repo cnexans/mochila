@@ -38,7 +38,7 @@ enum MCPTools {
     static let all: [MCPTool] = [
         listBoards, readBoard, createBoard, addItems, updateItems, connect, disconnect, delete, applyPlan, autoLayout,
         search, recentActivity, undoBatch, getTree, listItems, getItem, neighbors, backlinks, findPath, linkBoard, moveBoard,
-        refreshLink,
+        refreshLink, listFolders, createFolder, renameFolder, moveFolder, deleteFolder,
     ]
 
     static let byName: [String: MCPTool] = Dictionary(uniqueKeysWithValues: all.map { ($0.name, $0) })
@@ -186,6 +186,7 @@ enum MCPTools {
         inputSchema: Schema.object([
             "title": Schema.string("Board title: short, single line, no '/'."),
             "parent": Schema.string("Parent board (omit or \"/\" for a root board). \(Schema.boardRef)"),
+            "folder": Schema.string("Folder for a new top-level board (not with parent). \(Schema.folderRef)"),
             "near": Schema.string("Place the board card next to this card on the parent. \(Schema.cardRef)"),
             "dir": Schema.string("Side of near.", enum: ["right", "below"], default: "right"),
             "color": Schema.string(Schema.colorHint, enum: Schema.colors),
@@ -197,7 +198,8 @@ enum MCPTools {
         input.near = try a.string("near")
         input.dir = try a.enumValue("dir", PlacementDirection.self)
         input.color = try a.color() ?? nil
-        return json(try s.createBoard(title: try a.requireString("title"), parent: try a.string("parent"), input: input))
+        return json(try s.createBoard(title: try a.requireString("title"), parent: try a.string("parent"), folder: try a.string("folder"),
+                                      input: input))
     }
 
     static var itemSchema: JSONValue {
@@ -532,15 +534,71 @@ enum MCPTools {
 
     static let moveBoard = MCPTool(
         name: "move_board", title: "Move board",
-        description: "Reparent a board (its board card moves to the new parent). parent \"/\" makes it a root board. Moving a board inside itself or one of its descendants fails with error code cycle.",
+        description: "Move a board: give parent (another board: its board card moves there; \"/\" = the library root, outside any folder) or folder (it becomes a top-level board in that folder, with no board card). Exactly one of them. Moving a board inside itself or one of its descendants fails with error code cycle. Folders are not part of board paths.",
         inputSchema: Schema.object([
             "board": Schema.string(Schema.boardRef),
             "parent": Schema.string("New parent board, or \"/\" for root. \(Schema.boardRef)"),
+            "folder": Schema.string("Folder to put the board in. \(Schema.folderRef)"),
             "intent": Schema.intent,
-        ], required: ["board", "parent"]),
+        ], required: ["board"]),
         readOnly: false, destructive: false
     ) { a, s in
         let svc = s
-        return json(try svc.moveBoard(try a.requireString("board"), parent: try a.requireString("parent")))
+        return json(try svc.moveBoard(try a.requireString("board"), parent: try a.string("parent"), folder: try a.string("folder")))
     }
+
+    // MARK: - Folders
+
+    static let listFolders = MCPTool(
+        name: "list_folders", title: "List folders",
+        description: """
+        List the user's folders in tree order: id, title, path (folder titles, e.g. /Investigación/Papers), parentId, \
+        depth, folderCount, boardCount. Folders only organize the sidebar: they have no canvas or cards. list_boards gives \
+        each top-level board's folderId.
+        """,
+        inputSchema: Schema.object([:]), readOnly: true, destructive: false
+    ) { _, s in json(try s.folders()) }
+
+    static let createFolder = MCPTool(
+        name: "create_folder", title: "Create folder",
+        description: "Create a folder (a sidebar container of boards and folders, with no canvas), at the root or inside parent. Use it only when the user asks to organize boards into folders.",
+        inputSchema: Schema.object([
+            "title": Schema.string("Folder title: short, single line, no '/'."),
+            "parent": Schema.string("Parent folder (omit or \"/\" for the root). \(Schema.folderRef)"),
+            "intent": Schema.intent,
+        ], required: ["title"]),
+        readOnly: false, destructive: false
+    ) { a, s in json(try s.createFolder(title: try a.requireString("title"), parent: try a.string("parent"))) }
+
+    static let renameFolder = MCPTool(
+        name: "rename_folder", title: "Rename folder",
+        description: "Rename a folder. Nothing else changes (folders are not part of board paths or links).",
+        inputSchema: Schema.object([
+            "folder": Schema.string(Schema.folderRef),
+            "title": Schema.string("New title: single line, no '/'."),
+            "intent": Schema.intent,
+        ], required: ["folder", "title"]),
+        readOnly: false, destructive: false
+    ) { a, s in json(try s.renameFolder(try a.requireString("folder"), title: try a.requireString("title"))) }
+
+    static let moveFolder = MCPTool(
+        name: "move_folder", title: "Move folder",
+        description: "Move a folder into another folder, or to the root with parent \"/\". Moving a folder into itself or a folder inside it fails with error code cycle.",
+        inputSchema: Schema.object([
+            "folder": Schema.string(Schema.folderRef),
+            "parent": Schema.string("New parent folder, or \"/\" for the root. \(Schema.folderRef)"),
+            "intent": Schema.intent,
+        ], required: ["folder", "parent"]),
+        readOnly: false, destructive: false
+    ) { a, s in json(try s.moveFolder(try a.requireString("folder"), parent: try a.requireString("parent"))) }
+
+    static let deleteFolder = MCPTool(
+        name: "delete_folder", title: "Delete folder",
+        description: "Delete a folder WITH every folder and board inside it (soft delete, one batch: undo_batch brings it all back). Only when the user asks; prefer move_board to empty a folder first.",
+        inputSchema: Schema.object([
+            "folder": Schema.string(Schema.folderRef),
+            "intent": Schema.intent,
+        ], required: ["folder"]),
+        readOnly: false, destructive: true
+    ) { a, s in json(try s.deleteFolder(try a.requireString("folder"))) }
 }

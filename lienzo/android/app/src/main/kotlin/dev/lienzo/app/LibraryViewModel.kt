@@ -13,6 +13,15 @@ import dev.lienzo.core.Board
 import dev.lienzo.core.BoardInfo
 import dev.lienzo.core.BoardListEntry
 import dev.lienzo.core.BoardPermission
+import dev.lienzo.core.BoardDestination
+import dev.lienzo.core.FolderListEntry
+import dev.lienzo.core.LienzoErrorCode
+import dev.lienzo.core.createFolder
+import dev.lienzo.core.deleteFolder
+import dev.lienzo.core.folderList
+import dev.lienzo.core.moveBoard
+import dev.lienzo.core.moveFolder
+import dev.lienzo.core.renameFolder
 import dev.lienzo.core.Connection
 import dev.lienzo.core.ConnectionPatch
 import dev.lienzo.core.ConnectionPoint
@@ -143,6 +152,8 @@ data class FocusRequest(val boardId: String, val itemId: String?, val nonce: Lon
 data class LibraryState(
     val loading: Boolean = true,
     val boards: List<BoardListEntry> = emptyList(),
+    /** Sidebar folders in tree order (schema v4; [LibraryTree] puts boards in them). */
+    val folders: List<FolderListEntry> = emptyList(),
     /** Snackbar text (consumed with [LibraryViewModel.messageShown]). */
     val message: String? = null,
     /** Batch the snackbar's "Deshacer" action undoes. */
@@ -252,18 +263,20 @@ class LibraryViewModel @JvmOverloads constructor(
                     currentBoardId = id
                 }
                 if (id == null) currentBoardId = boards.firstOrNull()?.board?.id.also { id = it }
-                Triple(boards, id?.let { buildView(s, it) }, buildActivity(s))
+                Snapshot(boards, s.folderList(), id?.let { buildView(s, it) }, buildActivity(s))
             }
         }
-        result.onSuccess { (boards, view, activity) ->
+        result.onSuccess { (boards, folders, view, activity) ->
             _state.update { st ->
                 st.copy(
-                    loading = false, boards = boards, board = view, activity = activity,
+                    loading = false, boards = boards, folders = folders, board = view, activity = activity,
                     canGoBack = history.isNotEmpty(), canUndo = userBatches.isNotEmpty(),
                 )
             }
         }.onFailure { e -> _state.update { it.copy(loading = false, message = "No se pudo leer la biblioteca: ${UserErrors.describe(e)}", messageId = it.messageId + 1) } }
     }
+
+    private data class Snapshot(val boards: List<BoardListEntry>, val folders: List<FolderListEntry>, val board: BoardView?, val activity: List<ActivityEntry>)
 
     private fun buildView(s: LienzoStore, boardId: String): BoardView = s.read {
         val snap = s.snapshot(boardId)
@@ -356,6 +369,8 @@ class LibraryViewModel @JvmOverloads constructor(
     private fun <T> write(
         intent: String,
         failure: String = "No se pudo guardar",
+        /** Whole snackbar text for some failures (null: "$failure: …"). */
+        failureText: ((Throwable) -> String?)? = null,
         undoMessage: ((T) -> String?)? = null,
         /** Runs before the refresh, with the value and the batch (link previews start here, see [startLinkPreviews]). */
         written: ((T, String?) -> Unit)? = null,
@@ -370,7 +385,7 @@ class LibraryViewModel @JvmOverloads constructor(
             refresh()
             undoMessage?.invoke(r.value)?.let { say(it, r.batch?.id) }
             then?.invoke(r.value)
-        }.onFailure { failure(failure, it) }
+        }.onFailure { e -> failureText?.invoke(e)?.let { say(it) } ?: failure(failure, e) }
     }
 
     private fun rememberUserBatch(id: String) {
@@ -462,11 +477,45 @@ class LibraryViewModel @JvmOverloads constructor(
 
     // MARK: - Boards
 
-    /** New root board (or child of `parentId` with its card at auto placement); opens it when `open`. */
-    fun createBoard(title: String, parentId: String? = null, placement: Placement = Placement.Auto, open: Boolean = true) =
-        write("nuevo tablero", "No se pudo crear el tablero", body = { it.createBoard(title.trim(), parentId, placement) }) { created ->
+    /**
+     * New root board (or child of `parentId` with its card at auto placement, or a top-level board in `folderId`);
+     * opens it when `open`.
+     */
+    fun createBoard(title: String, parentId: String? = null, placement: Placement = Placement.Auto, open: Boolean = true, folderId: String? = null) =
+        write("nuevo tablero", "No se pudo crear el tablero", body = { it.createBoard(title.trim(), parentId, placement, folderId = folderId) }) { created ->
             if (open) openBoard(created.board.id)
         }
+
+    /** «Mover a…» of a board: one undoable batch; a cycle is refused with its own sentence and changes nothing. */
+    fun moveBoard(id: String, title: String, destination: BoardDestination) = write(
+        "mover tablero", "No se pudo mover", failureText = { cycleText(it, title) },
+        undoMessage = { _: Any -> "Tablero movido" },
+        body = { it.moveBoard(id, destination) },
+    )
+
+    // MARK: - Folders
+
+    fun createFolder(title: String, parentId: String? = null) =
+        write("nueva carpeta", "No se pudo crear la carpeta", body = { it.createFolder(title.trim(), parentId) })
+
+    fun renameFolder(id: String, title: String) = write("renombrar carpeta", "No se pudo renombrar", body = { it.renameFolder(id, title.trim()) })
+
+    /** «Mover a…» of a folder (`parentId` null = the root). */
+    fun moveFolder(id: String, title: String, parentId: String?) = write(
+        "mover carpeta", "No se pudo mover", failureText = { cycleText(it, title) },
+        undoMessage = { _: Any -> "Carpeta movida" },
+        body = { it.moveFolder(id, parentId) },
+    )
+
+    /** Deletes a folder with the folders and boards inside it, in one batch («Deshacer» in the snackbar). */
+    fun deleteFolder(id: String) = write(
+        "eliminar carpeta", "No se pudo eliminar",
+        undoMessage = { _: Any -> "Carpeta eliminada" },
+        body = { it.deleteFolder(id) },
+    )
+
+    private fun cycleText(e: Throwable, title: String): String? =
+        if ((e as? LienzoException)?.code == LienzoErrorCode.CYCLE) "No se puede mover «$title» dentro de sí mismo" else null
 
     fun renameBoard(id: String, title: String) = write("renombrar tablero", "No se pudo renombrar", body = { it.renameBoard(id, title.trim()) })
 

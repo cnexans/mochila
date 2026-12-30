@@ -1,12 +1,14 @@
 // Overlays above the window: context menus, confirmation, status toast, image lightbox, URL prompt, export dialog,
 // keyboard help and the trash (twins of URLPromptSheet.swift, StatusToast of CommonViews.swift and the native menus,
-// alerts and save panels of the Mac app).
+// alerts and save panels of the Mac app), and the «Mover a…» picker of boards and folders.
 import { useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks'
 import type { ExportFormat } from '../../core'
 import { useApp } from '../context'
 import type { ContextMenuItem } from '../state'
 import { cardCountText, exportFormatTitle, relativeTime } from './activity'
-import { IconBoard, IconCheck, IconChevron, IconClose, IconDownload, IconTrash, KindIcon } from './icons'
+import { IconBoard, IconCheck, IconChevron, IconClose, IconDownload, IconFolder, IconSidebar, IconTrash, KindIcon } from './icons'
+import { moveDestinations } from './libraryTree'
+import type { LibraryRef, MoveDestinationRow } from './libraryTree'
 import { Modal, useEscape, useInterval, useRestoreFocus } from './modal'
 import { restoreTrashEntry, trashActorName, trashEntries } from './panelActions'
 import { IconInfoFill, IconWarningFill } from './panelIcons'
@@ -534,15 +536,21 @@ function TrashDialogView() {
         </div>
       ) : (
         <>
-          <p class="modal-message secondary">Tableros y tarjetas eliminados que todavía se pueden restaurar.</p>
+          <p class="modal-message secondary">Carpetas, tableros y tarjetas eliminados que todavía se pueden restaurar.</p>
           <ul class="trash-list">
             {entries.map((entry) => (
               <li key={entry.id} class="trash-row" data-testid={`trash.entry.${entry.id}`}>
-                <span class="trash-icon" aria-hidden="true">{entry.entity === 'board' ? <IconBoard size={15} /> : <KindIcon kind="note" size={15} />}</span>
+                <span class="trash-icon" aria-hidden="true">
+                  {entry.entity === 'folder' ? <IconFolder size={15} /> : entry.entity === 'board' ? <IconBoard size={15} /> : <KindIcon kind="note" size={15} />}
+                </span>
                 <span class="trash-text">
-                  <span class="trash-title ellipsis">{entry.title.length > 0 ? entry.title : (entry.entity === 'board' ? 'Tablero sin título' : 'Tarjeta sin título')}</span>
+                  <span class="trash-title ellipsis">
+                    {entry.title.length > 0 ? entry.title
+                      : entry.entity === 'folder' ? 'Carpeta sin nombre' : entry.entity === 'board' ? 'Tablero sin título' : 'Tarjeta sin título'}
+                  </span>
                   <span class="secondary small ellipsis">
-                    {entry.entity === 'board' ? 'Tablero' : `Tarjeta de «${app.entry(entry.boardId)?.board.title ?? 'tablero eliminado'}»`}
+                    {entry.entity === 'folder' ? 'Carpeta con su contenido' : entry.entity === 'board' ? 'Tablero'
+                      : `Tarjeta de «${app.entry(entry.boardId)?.board.title ?? 'tablero eliminado'}»`}
                     {' · '}{trashActorName(entry.actor)}{' · '}{relativeTime(entry.deletedAt, now)}
                   </span>
                 </span>
@@ -556,8 +564,74 @@ function TrashDialogView() {
   )
 }
 
-/** "Papelera": deleted boards and cards that can still be restored. Shown while `trashVisible` (uiState.ts). */
+/** "Papelera": deleted folders, boards and cards that can still be restored. Shown while `trashVisible` (uiState.ts). */
 export function TrashDialog() {
   if (!trashVisible.value) return null
   return <TrashDialogView />
+}
+
+// MARK: - Mover a…
+
+function destinationIcon(row: MoveDestinationRow) {
+  switch (row.kind) {
+    case 'root': return <IconSidebar size={14} />
+    case 'folder': return <IconFolder size={14} />
+    case 'board': return <IconBoard size={14} />
+  }
+}
+
+function MoveToDialogView({ item }: { item: LibraryRef }) {
+  const app = useApp()
+  const tree = app.libraryTree.value
+  const close = () => { app.moveDialog.value = null }
+  const title = item.kind === 'board' ? app.entry(item.id)?.board.title : app.folderEntry(item.id)?.folder.title
+  const rows = useMemo(() => moveDestinations(tree, item), [tree, item.kind, item.id])
+  if (title == null) return null
+  const choose = (row: MoveDestinationRow) => {
+    if (row.disabled) return
+    close()
+    app.moveLibraryItem(item, row.id == null ? null : { kind: row.kind === 'folder' ? 'folder' : 'board', id: row.id })
+  }
+  return (
+    <Modal
+      title={`Mover «${title}» a…`}
+      class="move-dialog"
+      testId="moveTo.sheet"
+      width={400}
+      onClose={close}
+      initialFocus=".move-row:not([disabled])"
+      footer={<button type="button" class="button" data-testid="moveTo.cancel" onClick={close}>Cancelar</button>}
+    >
+      <p class="modal-message secondary">
+        {item.kind === 'folder' ? 'Elige la carpeta de destino o la raíz de la biblioteca.' : 'Elige una carpeta, un tablero (como sub-tablero) o la raíz.'}
+      </p>
+      <div class="move-list" role="listbox" aria-label="Destinos">
+        {rows.map((row) => (
+          <button
+            key={row.id ?? 'root'}
+            type="button"
+            role="option"
+            aria-selected="false"
+            class={`move-row${row.kind === 'root' ? ' root' : ''}`}
+            disabled={row.disabled}
+            style={{ paddingLeft: `${8 + row.depth * 16}px` }}
+            data-testid={row.id == null ? 'moveTo.destination.root' : `moveTo.destination.${row.id}`}
+            onClick={() => choose(row)}
+          >
+            <span class="move-icon" aria-hidden="true">{destinationIcon(row)}</span>
+            <span class="ellipsis">{row.title}</span>
+          </button>
+        ))}
+      </div>
+    </Modal>
+  )
+}
+
+/** «Mover a…»: `app.moveDialog` (a board or folder) goes to the root, a folder or (boards only) a board. */
+export function MoveToDialog() {
+  const app = useApp()
+  const item = app.moveDialog.value
+  void app.revision.value
+  if (!item) return null
+  return <MoveToDialogView key={`${item.kind}:${item.id}`} item={item} />
 }

@@ -3,17 +3,17 @@ import type { SqlArg } from './database'
 import { LienzoError } from './errors'
 import type { JsonObject, JsonValue } from './json'
 import type {
-  Batch, BatchStatus, Board, Change, Connection, EntityRef, EntityType, Item,
+  Batch, BatchStatus, Board, Change, Connection, EntityRef, EntityType, Folder, Item,
 } from './models'
 import {
   batchToJson, boardFromJson, changeAffectedBoardIds, changeAfterVersion, changeToJson, connectionFromJson, copyItem,
-  itemFromJson,
+  folderFromJson, itemFromJson,
 } from './models'
 import type { LienzoStore } from './store'
 import { batchFromRow, changeFromRow } from './store'
 import { LienzoClock } from './swiftText'
 import type { Writer } from './writer'
-import { boardEquals, connectionEquals, itemEquals } from './writer'
+import { boardEquals, connectionEquals, folderEquals, itemEquals } from './writer'
 import { deleteItem } from './writerOps'
 
 /** An entity undo could not restore. */
@@ -81,6 +81,7 @@ type UndoStep =
   | { type: 'board'; current: Board; target: Board | null }
   | { type: 'item'; current: Item; target: Item | null }
   | { type: 'connection'; current: Connection; target: Connection | null }
+  | { type: 'folder'; current: Folder; target: Folder | null }
 
 function stepKey(s: UndoStep): EntityRef {
   return { entity: s.type, id: s.current.id }
@@ -90,10 +91,16 @@ function stepRemoves(s: UndoStep): boolean {
   return s.target == null || s.target.deleted
 }
 
+/** Folder id when this step removes a live folder. */
+function stepRemovesFolder(s: UndoStep): string | null {
+  return s.type === 'folder' && !s.current.deleted && stepRemoves(s) ? s.current.id : null
+}
+
 /** Order within restores / removals (see `applyOrder`). */
 function phaseRank(s: UndoStep): number {
   const removes = stepRemoves(s)
   switch (s.type) {
+    case 'folder': return removes ? 4 : -1
     case 'board': return removes ? 3 : 0
     case 'item': return removes ? (s.current.kind === 'column' ? 2 : 1) : (s.current.kind === 'column' ? 1 : 2)
     case 'connection': return removes ? 0 : 3
@@ -315,6 +322,16 @@ function undo(w: Writer, target: Batch): UndoReport {
         }
         break
       }
+      case 'folder': {
+        const current = store.folder(key.id, true)
+        if (current) step = { type: 'folder', current, target: decodeOrNull(firstChange.before, folderFromJson) }
+        const c = conflict(key, expected, current ? current.version : null, current ? current.updatedBy : null)
+        if (c && !UndoState.sameFolder(current, decodeOrNull(lastChange.after, folderFromJson))) {
+          conflicts.push(c)
+          continue
+        }
+        break
+      }
     }
     if (step) steps.push(step)
   }
@@ -353,6 +370,39 @@ function undo(w: Writer, target: Batch): UndoReport {
       changed = true
     }
   }
+  // Folders this undo would remove but that hold boards or folders staying in them stay too.
+  const removedFolders = new Set<string>()
+  for (const step of steps) {
+    const f = stepRemovesFolder(step)
+    if (f != null) removedFolders.add(f)
+  }
+  const boardFolder = new Map<string, string | null>()
+  const folderParent = new Map<string, string | null>()
+  for (const step of steps) {
+    // Folder a board goes back to (null: the root, or under a parent board).
+    if (step.type === 'board' && step.target && !step.target.deleted) {
+      boardFolder.set(step.current.id, step.target.parentId == null ? step.target.folderId : null)
+    }
+    if (step.type === 'folder' && step.target && !step.target.deleted) folderParent.set(step.current.id, step.target.parentId)
+  }
+  changed = true
+  while (changed) {
+    changed = false
+    for (const folderId of [...removedFolders].sort()) {
+      const liveBoards = store.boardsInFolder(folderId).map((b) => b.id).filter((id) => {
+        const dest = boardFolder.has(id) ? boardFolder.get(id) : folderId
+        return !removedBoards.has(id) && dest === folderId
+      })
+      const liveFolders = store.childFolders(folderId).map((f) => f.id).filter((id) => {
+        const dest = folderParent.has(id) ? folderParent.get(id) : folderId
+        return !removedFolders.has(id) && dest === folderId
+      })
+      if (liveBoards.length === 0 && liveFolders.length === 0) continue
+      removedFolders.delete(folderId)
+      kept.set(folderId, `the folder holds ${liveBoards.length} board(s) and ${liveFolders.length} folder(s) added after the batch`)
+      changed = true
+    }
+  }
 
   // Pass 3: apply, phase by phase (`applyOrder`). Every row is re-read right before it is written.
   const restored: EntityRef[] = []
@@ -384,6 +434,8 @@ function undo(w: Writer, target: Batch): UndoReport {
             continue
           }
         }
+        // A folder that is gone leaves the board at the root.
+        if (n.parentId == null && n.folderId != null && !store.folder(n.folderId)) n.folderId = null
         w.commitBoard(n, current)
       } else if (!current.deleted) {
         if (store.items(current.id).length > 0 || store.children(current.id).length > 0) {
@@ -421,6 +473,34 @@ function undo(w: Writer, target: Batch): UndoReport {
           if (before) w.commitItem(copyItem(snapshot, { version: before.version, deleted: true }), before)
         }
       }
+    } else if (step.type === 'folder') {
+      const current = store.folder(key.id, true)
+      if (!current) continue
+      const snapshot = step.target
+      if (snapshot && !snapshot.deleted) {
+        const n: Folder = { ...snapshot, version: current.version }
+        const p = n.parentId
+        if (p != null) {
+          const inside = store.folderDescendantIds(n.id)
+          if (p === n.id || inside.includes(p)) {
+            conflicts.push(undoConflict(w, key, expected, 'restoring the parent would create a cycle'))
+            continue
+          }
+          if (!store.folder(p)) {
+            conflicts.push(undoConflict(w, key, expected, 'its parent folder no longer exists'))
+            continue
+          }
+        }
+        w.commitFolder(n, current)
+      } else if (!current.deleted) {
+        if (store.boardsInFolder(current.id).length > 0 || store.childFolders(current.id).length > 0) {
+          conflicts.push(undoConflict(w, key, expected, 'the folder holds work added after the batch'))
+          continue
+        }
+        const n: Folder = snapshot ? { ...snapshot, version: current.version } : { ...current }
+        n.deleted = true
+        w.commitFolder(n, current)
+      }
     } else {
       const current = store.connection(key.id, true)
       if (!current) continue
@@ -457,17 +537,23 @@ function undo(w: Writer, target: Batch): UndoReport {
  */
 function applyOrder(steps: UndoStep[]): UndoStep[] {
   const parentOf = new Map<string, string>()
+  const folderParentOf = new Map<string, string>()
   for (const step of steps) {
-    if (step.type !== 'board') continue
-    const p = stepRemoves(step) ? step.current.parentId : step.target?.parentId ?? null
-    if (p != null) parentOf.set(step.current.id, p)
+    if (step.type === 'board') {
+      const p = stepRemoves(step) ? step.current.parentId : step.target?.parentId ?? null
+      if (p != null) parentOf.set(step.current.id, p)
+    }
+    if (step.type === 'folder') {
+      const p = stepRemoves(step) ? step.current.parentId : step.target?.parentId ?? null
+      if (p != null) folderParentOf.set(step.current.id, p)
+    }
   }
-  const depth = (id: string): number => {
+  const depth = (id: string, parents: ReadonlyMap<string, string>): number => {
     let d = 0
     let node = id
     const seen = new Set<string>([id])
     for (;;) {
-      const p = parentOf.get(node)
+      const p = parents.get(node)
       if (p == null || seen.has(p)) break
       seen.add(p)
       d++
@@ -477,7 +563,10 @@ function applyOrder(steps: UndoStep[]): UndoStep[] {
   }
   const keyed = steps.map((step, index) => {
     let boardDepth = 0
-    if (step.type === 'board') boardDepth = stepRemoves(step) ? -depth(step.current.id) : depth(step.current.id)
+    if (step.type === 'board') boardDepth = stepRemoves(step) ? -depth(step.current.id, parentOf) : depth(step.current.id, parentOf)
+    if (step.type === 'folder') {
+      boardDepth = stepRemoves(step) ? -depth(step.current.id, folderParentOf) : depth(step.current.id, folderParentOf)
+    }
     return { step, key: [stepRemoves(step) ? 1 : 0, phaseRank(step), boardDepth, index] }
   })
   keyed.sort((a, b) => {
@@ -495,7 +584,8 @@ function undoConflict(w: Writer, key: EntityRef, expected: number, reason: strin
   const row: { version: number; updatedBy: string } | null =
     key.entity === 'board' ? store.board(key.id, true)
       : key.entity === 'item' ? store.item(key.id, true)
-        : store.connection(key.id, true)
+        : key.entity === 'folder' ? store.folder(key.id, true)
+          : store.connection(key.id, true)
   return {
     entity: key.entity, entityId: key.id, expectedVersion: expected, currentVersion: row ? row.version : null,
     currentUpdatedBy: row ? row.updatedBy : null, reason,
@@ -576,6 +666,13 @@ export const UndoState = {
   sameConnection(current: Connection | null, after: Connection | null): boolean {
     if (!current || !after) return false
     return connectionEquals(
+      { ...after, version: current.version, updatedAt: current.updatedAt, updatedBy: current.updatedBy, createdAt: current.createdAt },
+      current,
+    )
+  },
+  sameFolder(current: Folder | null, after: Folder | null): boolean {
+    if (!current || !after) return false
+    return folderEquals(
       { ...after, version: current.version, updatedAt: current.updatedAt, updatedBy: current.updatedBy, createdAt: current.createdAt },
       current,
     )

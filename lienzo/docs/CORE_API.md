@@ -154,7 +154,13 @@ refresh keeps it; absent otherwise). See §15. `assetIds` = `[assetId, imageAsse
 Helpers `ItemContent.note(_:)`, `ItemContent.column(_:)`.
 
 ### `Board`
-`id, title, parentId?, permission, createdAt, updatedAt, updatedBy, version, deleted`, `deepLink` (`lienzo://b/<id>`).
+`id, title, parentId?, permission, folderId?, createdAt, updatedAt, updatedBy, version, deleted`, `deepLink` (`lienzo://b/<id>`).
+`folderId` (schema v4): the folder of a top-level board; nil whenever `parentId` is set (the writer clears it); a missing or
+deleted folder means the root. Never written to archives.
+
+### `Folder` (schema v4)
+`id, title, parentId? (parent folder; nil = root), createdAt, updatedAt, updatedBy, version, deleted`. Organization only:
+no canvas, cards, permission or links (SPEC «Folders»). `EntityType.folder` in the change log (`boardId` nil).
 
 ### `Item`
 `id, boardId, kind, x, y, w, h? (nil = auto height), z, color?, parentItemId? (column), sortIndex (Double; ascending
@@ -219,6 +225,12 @@ Boards
 - `path(of boardId) -> String` → `/A/B`
 - `itemCount(in:) -> Int` (includes cards inside columns)
 - `boardList() -> [BoardListEntry]` — tree order (parents first, siblings by title). `BoardListEntry { board, path, depth (0 = root), itemCount, childCount }`. Boards whose parent is missing are listed as roots. Use for `lienzo boards` and the sidebar.
+- Folders: `folder(_ id, includeDeleted: false) -> Folder?`, `requireFolder(_:)` (`not_found`), `folders()` (by title),
+  `childFolders(of: String?)` (nil = root; a folder whose parent is gone counts as a root), `folderDescendantIds(of:)` (BFS),
+  `folderAncestors(of:)`, `folderPath(of:) -> "/A/B"`, `boards(inFolder: String?)` (live top-level boards; nil = the root,
+  including boards whose folder is gone), `folderOfBoard(_ Board) -> String?`,
+  `folderList() -> [FolderListEntry]` — tree order. `FolderListEntry { folder, path, depth, folderCount, boardCount }`.
+  The sidebar tree is `folderList()` + `boardList()`: in each container folders first, then boards, both by title.
 - `boardInfo(_ boardId) -> BoardInfo` — `{ board, path, deepLink, itemCount, children: [Board], backlinks: [Backlink] (ref/wiki/child links from OTHER boards to the board or any of its cards), linksTo: [GraphNode] (distinct ref/wiki targets of this board's cards) }` ("Este tablero" panel).
 
 Items / connections
@@ -265,6 +277,9 @@ Card titles are matched exactly (case-insensitive) against `displayTitle`. Card 
 Typed helpers:
 - `resolveBoard(_ ref) -> Board` — `invalid` for items/connections/root, except board/ref cards which resolve to their target board.
 - `resolveParent(_ ref: String?) -> Board?` — nil/""/`/` → nil (root).
+- `resolveFolder(_ ref) -> Folder` — exact id, folder path `/A/B` (case-insensitive titles; `ambiguous` when a level matches
+  several), unique id prefix (≥ 4), unique title (`ambiguous` otherwise); `/` → `invalid`. Folders never match `resolve`.
+- `resolveFolderParent(_ ref: String?) -> Folder?` — nil/""/`/` → nil (root).
 - `resolveItem(_ ref, contextBoardId: nil) -> Item` — `invalid` when the ref is a board/connection.
 - `resolveConnection(_ ref) -> Connection`.
 - `resolveBatch(_ ref) -> Batch` — exact id or unique prefix (≥4).
@@ -328,6 +343,22 @@ JSON, updates the links index and FTS. Writes that change nothing are skipped (n
   deleted when moving to root.
 
 `DeleteResult { items: [String], connections: [String], boards: [String] }`.
+
+### Folders (schema v4, SPEC «Folders»)
+- `createFolder(title:, parentId: String? = nil) -> Folder` — title as boards (`validateFolderTitle`: «folder title …»
+  messages, `invalid`); parent must be a live folder (`not_found`).
+- `renameFolder(_ id, title:) -> Folder` — nothing else changes (folders are in no path or link).
+- `moveFolder(_ id, toParent: String?) -> Folder` — nil = root; `cycle` into itself or a folder inside it.
+- `deleteFolder(_ id) -> FolderDeletion { folders, boards, items, connections }` — the folder, its folders (deepest
+  last) and every board in them through `deleteBoard`; one batch, one trash entry (entity `folder`).
+- `createBoard(…, folderId:)` — only without `parentId` (`invalid` otherwise); the folder must be live.
+- `moveBoard(_ id, to: BoardDestination, placement:)` with `BoardDestination { root, folder(id), board(id) }`:
+  `.board` = `moveBoard(toParent:)`; `.root` / `.folder` make the board top-level (board card removed from the old
+  parent, path wiki links kept as for a move to the root) and set `folderId`. `moveBoard(_:toParent: nil)` keeps the
+  folder of a board that is already top-level (so sync detaches and other existing callers never empty a folder).
+- Permissions: folders have none (any actor); every board touched keeps its own (`readonly` blocks an agent's
+  `deleteFolder` or move of that board; the write rolls back whole).
+- Sync: a board write whose only change is `folderId` marks no board dirty (`sync_dirty`), and folder rows never do.
 
 ### Cards
 `struct NewItem { kind, content, color?, w?, h?, placement = .auto, columnId?, columnIndex? }` with factories
@@ -506,6 +537,12 @@ at most once in the undo batch and its version always advances. This makes undo 
   boards that this undo does not remove (later work is kept): the board and its board card become conflicts. Nothing is
   restored into a container that is gone: a card whose board was deleted, a board whose parent was deleted, a connection whose
   endpoint was deleted or moved → conflict. A card restored into a column that no longer exists lands on the canvas.
+- Folders (entity `folder`) follow the same rules: restored parents first (folders before boards), removed children
+  first; a folder is not removed while it holds boards or folders this undo does not remove (conflict); a folder whose
+  parent folder is gone, or whose restore would make a cycle, is a conflict. A board restored into a folder that is gone
+  lands at the root (no conflict). Trash (`restoreTrash`): a folder entry restores its folders, boards, cards and
+  connections; the folder goes back under its parent folder when live, else to the root; a board entry goes back into its
+  folder when live, else to the root. `TrashEntry.entity` is `board` | `item` | `folder` (`boardId` = the folder id).
 - Restores are normal writes: new batch (the writer's batch, with `undoOf` = undone batch id, default intent `"undo <id>: <intent>"`),
   permission-checked (an agent restoring a board to a less strict permission → `readonly`, see §7), versions keep increasing, links/FTS updated.
 - The undone batch gets status `undone` (unless every entity conflicted). Undoing an `undone`/`discarded` batch → `invalid`.
@@ -1035,9 +1072,10 @@ let out = try await store.fillLinkPreview(itemId: r.value.id, actor: Actor.user,
 
 ---
 
-## 17. Storage schema (v3) — for reference only (use the API)
+## 17. Storage schema (v4) — for reference only (use the API)
 
-`boards(id, title, parent_id, permission, created_at, updated_at, updated_by, version, deleted)`,
+`boards(id, title, parent_id, permission, created_at, updated_at, updated_by, version, deleted, folder_id)`,
+`folders(id, title, parent_id, created_at, updated_at, updated_by, version, deleted)` (v4),
 `items(id, board_id, kind, x, y, w, h, z, color, parent_item_id, sort_index REAL, content JSON, created_at, updated_at, updated_by, version, deleted)`,
 `connections(id, board_id, from_id, to_id, label, color, style, …common, shape, points JSON)`,
 `assets(id, mime, size, original_name, width, height, created_at)`,
@@ -1063,7 +1101,9 @@ Timestamps are unix seconds (REAL). Durability: WAL; a killed process never lose
 | `move` | `w.moveItems(ids, to: MoveTarget)` |
 | `connect` / `disconnect` / `rm`, `delete` | `w.connect`, `w.disconnect`, `w.delete(ids, withBoards:)` |
 | `link`, `link_board` | `w.addRef(to:targetBoardId:targetItemId:)` (target via `resolve`) |
-| `mv`, `move_board` | `w.moveBoard(id, toParent: resolveParent(p)?.id)` |
+| `mv`, `move_board` | `w.moveBoard(id, to: .board(p) / .root / .folder(resolveFolder(f)))` |
+| `folders`, `list_folders` | `store.folderList()` |
+| `folder new/rename/mv/rm`, `create_folder` / `rename_folder` / `move_folder` / `delete_folder` | `w.createFolder` / `renameFolder` / `moveFolder` / `deleteFolder` |
 | `tree`, `get_tree` | `tree(from:depth:)` |
 | `ls`, `list_items` | `list(board:)`; `/` → root boards (`boardList()` depth 0) |
 | `cat`, `get_item` | `detail(of:)` |

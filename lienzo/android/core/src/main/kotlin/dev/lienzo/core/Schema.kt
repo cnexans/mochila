@@ -159,6 +159,20 @@ CREATE TABLE IF NOT EXISTS trash_members (
         // v3: how a connection bends (ConnectionShape) and its bend points (JSON `[{"x","y"}]`, Connection.points).
         """ALTER TABLE connections ADD COLUMN shape TEXT;
 ALTER TABLE connections ADD COLUMN points TEXT;""",
+        // v4: sidebar folders (`Folder`, organization only, no canvas) and the folder of a top-level board.
+        """CREATE TABLE IF NOT EXISTS folders (
+    id TEXT PRIMARY KEY,
+    title TEXT NOT NULL,
+    parent_id TEXT,
+    created_at REAL NOT NULL,
+    updated_at REAL NOT NULL,
+    updated_by TEXT NOT NULL,
+    version INTEGER NOT NULL DEFAULT 1,
+    deleted INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS folders_parent ON folders(parent_id, deleted);
+ALTER TABLE boards ADD COLUMN folder_id TEXT;
+CREATE INDEX IF NOT EXISTS boards_folder ON boards(folder_id, deleted);""",
     )
 
     /** Single statements of a migration script. */

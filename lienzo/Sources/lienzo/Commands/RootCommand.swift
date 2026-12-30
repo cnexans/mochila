@@ -15,7 +15,7 @@ struct LienzoCommand: ParsableCommand {
         """,
         version: LienzoVersion.current,
         subcommands: [
-            BoardsCommand.self, BoardCommand.self, ShowCommand.self,
+            BoardsCommand.self, BoardCommand.self, FoldersCommand.self, FolderCommand.self, ShowCommand.self,
             AddCommand.self, EditCommand.self, RefreshCommand.self, MoveCommand.self, ConnectCommand.self, DisconnectCommand.self,
             RmCommand.self, LinkCommand.self, MvCommand.self,
             TreeCommand.self, LsCommand.self, CatCommand.self, NeighborsCommand.self, BacklinksCommand.self, PathCommand.self,

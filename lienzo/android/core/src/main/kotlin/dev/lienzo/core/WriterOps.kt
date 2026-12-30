@@ -132,20 +132,30 @@ internal fun sanitizeBoardTitle(raw: String): String {
     return t.ifEmpty { "Sin título" }
 }
 
-/** Creates a board (and its card on the parent board). */
+/**
+ * Creates a board (and its card on the parent board). With [folderId] (only without a parent: `invalid` otherwise) the
+ * new top-level board goes in that live folder.
+ */
 fun Writer.createBoard(
     title: String,
     parentId: String? = null,
     placement: Placement = Placement.Auto,
     permission: BoardPermission = BoardPermission.FREE,
     cardColor: ItemColor? = null,
+    folderId: String? = null,
 ): BoardCreation {
     val t = validateBoardTitle(title)
     if (parentId != null) {
         store.requireBoard(parentId)
         checkWritable(parentId)
     }
-    val board = commit(Board(title = t, parentId = parentId, permission = permission, updatedBy = actor), null)
+    if (folderId != null) {
+        if (parentId != null) {
+            throw LienzoException.invalid("a board inside another board cannot be in a folder", hint = "give a parent board or a folder, not both")
+        }
+        store.requireFolder(folderId)
+    }
+    val board = commit(Board(title = t, parentId = parentId, permission = permission, folderId = folderId, updatedBy = actor), null)
     val card = parentId?.let { addBoardCard(board.id, it, placement, cardColor) }
     return BoardCreation(board, card)
 }
@@ -209,7 +219,7 @@ fun Writer.deleteBoard(id: String): DeleteResult {
  */
 fun Writer.moveBoard(id: String, parentId: String?, placement: Placement = Placement.Auto): Board {
     val held = wikiTargetsOfBoardMove(id)
-    return keepingWikiLinks(held.first, held.second) { reparentBoard(id, parentId, placement) }
+    return keepingWikiLinks(held.first, held.second) { reparentBoard(id, parentId, placement = placement) }
 }
 
 /** What a move of [boardId] can break: links to the board or its descendants and to its board cards. */
@@ -220,8 +230,12 @@ internal fun Writer.wikiTargetsOfBoardMove(boardId: String): Pair<Set<String>, S
     return Pair(boards, items)
 }
 
-/** [moveBoard] without the wiki link rewrite (the caller holds the links). */
-internal fun Writer.reparentBoard(id: String, parentId: String?, placement: Placement = Placement.Auto): Board {
+/**
+ * [moveBoard] without the wiki link rewrite (the caller holds the links). Without a parent the board goes to the top
+ * level: in [folderId] when given (`Some(null)` = the root, outside any folder); when omitted, a board that is already
+ * top-level keeps its folder and one leaving a board goes to the root.
+ */
+internal fun Writer.reparentBoard(id: String, parentId: String?, folderId: Some<String?>? = null, placement: Placement = Placement.Auto): Board {
     val before = store.requireBoard(id)
     if (parentId != null) {
         store.requireBoard(parentId)
@@ -234,8 +248,12 @@ internal fun Writer.reparentBoard(id: String, parentId: String?, placement: Plac
             )
         }
     }
-    if (before.parentId == parentId) return before
-    val moved = commit(before.copy(parentId = parentId), before)
+    val folder: String? = if (parentId != null) null else if (folderId != null) folderId.value else if (before.parentId == null) before.folderId else null
+    if (before.parentId == parentId) {
+        if (parentId != null || before.folderId == folder) return before
+        return commit(before.copy(folderId = folder), before)
+    }
+    val moved = commit(before.copy(parentId = parentId, folderId = folder), before)
     val oldCards = cardsLinking(id).filter { it.kind == ItemKind.BOARD }
     if (parentId != null) {
         val card = oldCards.firstOrNull()
@@ -245,12 +263,13 @@ internal fun Writer.reparentBoard(id: String, parentId: String?, placement: Plac
             val pos = position(n.w, n.estimatedHeight, parentId, placement, setOf(card.id))
             n.x = pos.x; n.y = pos.y
             commit(n, card)
-            for (extra in oldCards.drop(1)) deleteItem(extra, withBoard = false)
+            untrashed { for (extra in oldCards.drop(1)) deleteItem(extra, withBoard = false) }
         } else {
             addBoardCard(id, parentId, placement, null)
         }
     } else {
-        for (card in oldCards) deleteItem(card, withBoard = false)
+        // The board card leaves with the move: not a deletion to restore from the trash.
+        untrashed { for (card in oldCards) deleteItem(card, withBoard = false) }
     }
     reindexChildLink(id)
     return moved
@@ -670,7 +689,7 @@ private fun Writer.moveItemsToBoard(input: List<Item>, idSet: Set<String>, targe
         val linked = i.content.linkedBoardId
         if (i.kind == ItemKind.BOARD && linked != null) {
             // Moving a board card reparents its board.
-            reparentBoard(linked, dest.id, target.placement)
+            reparentBoard(linked, dest.id, placement = target.placement)
             store.item(i.id)?.let { result.add(it) }
             continue
         }

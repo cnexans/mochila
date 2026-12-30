@@ -164,6 +164,8 @@ class Provenance(private val file: File) {
         EntityType.ITEM -> marks
         EntityType.CONNECTION -> connectionMarks
         EntityType.BOARD -> boardMarks
+        // Folders are never imported from archives: they carry no agent marks.
+        EntityType.FOLDER -> HashMap()
     }
 
     /** Marks still valid for these cards (card not edited, moved or deleted since the import). */
@@ -234,6 +236,7 @@ class Provenance(private val file: File) {
             EntityType.ITEM -> store.item(id)?.version
             EntityType.CONNECTION -> store.connection(id)?.version
             EntityType.BOARD -> store.board(id)?.version
+            EntityType.FOLDER -> null
         }
     }
 }

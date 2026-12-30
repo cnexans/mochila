@@ -90,7 +90,10 @@ class ConnectionRouteTest {
                     val y = it.addNote(b.id, "y", placement = Placement.At(600.0, 0.0))
                     it.connect(x.id, y.id, label = "causa")
                 }.value
-                // Back to schema 2: the columns did not exist.
+                // Back to schema 2: the columns (and the v4 folders) did not exist.
+                s.db.exec("DROP TABLE folders")
+                s.db.exec("DROP INDEX boards_folder")
+                s.db.exec("ALTER TABLE boards DROP COLUMN folder_id")
                 s.db.exec("ALTER TABLE connections DROP COLUMN shape")
                 s.db.exec("ALTER TABLE connections DROP COLUMN points")
                 s.db.exec("PRAGMA user_version = 2")
@@ -98,7 +101,7 @@ class ConnectionRouteTest {
                 c.id
             }
             val s = LienzoStore(home)
-            assertEquals(3, s.db.scalarInt("PRAGMA user_version"))
+            assertEquals(LienzoVersion.SCHEMA, s.db.scalarInt("PRAGMA user_version"))
             val c = s.connection(id)!!
             assertEquals("causa", c.label)
             assertNull(c.shape)

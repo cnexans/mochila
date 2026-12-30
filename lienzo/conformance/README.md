@@ -62,8 +62,10 @@ Each scenario starts from a fresh library in a temporary directory.
   - `actor` defaults to `user`. `intent` is optional.
   - `as` labels the entity a step creates. `nameBatch` names the batch the step creates.
 
-Write steps: `apply` (`plan`, `board`), `createBoard`, `renameBoard`, `setPermission`, `deleteBoard`,
-`moveBoard`, `edit` (`item`, `patch`), `move` (`ids`, `target`: `to` / `by` / `near`+`dir` / `column`+`index` /
+Write steps: `apply` (`plan`, `board`), `createBoard` (`folder`?), `renameBoard`, `setPermission`, `deleteBoard`,
+`moveBoard` (`parent`, or `folder` / `root: true` for `moveBoard(_:to:)`), `createFolder` (`title`, `parent`?, `as`),
+`renameFolder`, `moveFolder` (`folder`, `parent`?), `deleteFolder`, `restoreTrash` (`entity`: the restorable trash entry of
+that board / card / folder), `edit` (`item`, `patch`), `move` (`ids`, `target`: `to` / `by` / `near`+`dir` / `column`+`index` /
 `out` / `board`), `duplicate`, `delete`, `connect`, `updateConnection`, `disconnect`, `layout`, `undo`, `accept`,
 `discard`, `importMarkdown`, `importAsset` (`file` under this directory, `requireImage`), `exportArchive` (`as` keeps the archive
 after an encode/decode round trip), `importArchive` (`archive` label or `file`), `decodeArchive` (`file` or `text`).
@@ -91,7 +93,10 @@ Link preview steps (HTTP from `http/<case>/` through `FixtureTransport`, never t
 Read steps: `resolve`, `resolveBoard`, `resolveParent`, `resolveItem`, `findCard`, `displayTitle`, `snapshot`
 (every table, timestamps dropped), `boardSnapshot`, `markdown`, `search`, `tree`, `boardList`, `list`, `detail`,
 `neighbors`, `backlinks`, `path`, `boardInfo`, `batches`, `activity`, `changes`, `resolveWikiTarget` (`target`, `from`?),
-`wikiLinkIssues` (`item` or `board`), `previewItems` (`board`, `limit`), `children` (`board`), `rootBoards`.
+`wikiLinkIssues` (`item` or `board`), `previewItems` (`board`, `limit`), `children` (`board`), `rootBoards`,
+`folderList`, `resolveFolder` (`ref`), `trashList` (restorable entries without their random `id` and timestamps, plus
+`restored`). `snapshot` also has `folders` (rows by rowid) when the library ever had a folder; older goldens have no
+such key.
 
 A failing step is not a test failure: its error JSON is the recorded output, so error cases are fixtures too.
 
@@ -104,7 +109,7 @@ Ids are random and clocks differ, so outputs are normalized before they are comp
   1. Step labels come first, in sorted order. They come from `as`, `as_card` (a new board's card) and plan
      refs (with `.` turned into `_`, so `$x.card` becomes `@x_card`).
   2. Every other new entity is named by its first appearance in the change log: `@B1…` for boards, `@I1…` for
-     items, `@C1…` for connections.
+     items, `@C1…` for connections, `@F1…` for folders.
   3. Batches are named in creation order: `@W1…`, or the step's `nameBatch`.
   - Any 10-character token of the id alphabet in an output, including object keys, is replaced by its name.
 - **Labels in inputs:** `@label` in step inputs is replaced by the id behind it before the step runs.

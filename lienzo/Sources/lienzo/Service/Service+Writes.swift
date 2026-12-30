@@ -27,8 +27,9 @@ enum MoveSpec {
 extension LienzoService {
     // MARK: - Boards
 
-    func createBoard(title: String, parent: String?, input: CardInput = CardInput()) throws -> Output {
+    func createBoard(title: String, parent: String?, folder: String? = nil, input: CardInput = CardInput()) throws -> Output {
         let parentBoard = try store.resolveParent(parent)
+        let folderId = try folder.map { try store.resolveFolder($0).id }
         var placement: Placement = .auto
         if let parentBoard {
             placement = try self.placement(at: input.at, near: input.near, dir: input.dir, boardId: parentBoard.id)
@@ -36,11 +37,12 @@ extension LienzoService {
             throw LienzoError(.invalid, "position options need a parent board (the board card lives in the parent)")
         }
         let r = try write { w in
-            try w.createBoard(title: title, parentId: parentBoard?.id, placement: placement, cardColor: input.color)
+            try w.createBoard(title: title, parentId: parentBoard?.id, folderId: folderId, placement: placement, cardColor: input.color)
         }
         let path = try store.path(of: r.value.board.id)
         var payload: [String: JSONValue] = ["board": try .encode(r.value.board), "path": .string(path),
                                             "deepLink": .string(r.value.board.deepLink)]
+        if let folderId { payload["folderPath"] = .string(try store.folderPath(of: folderId)) }
         if let card = r.value.card { payload["card"] = try .encode(card) }
         var text = "Created board \(path) \(Text.id(r.value.board.id))"
         if let card = r.value.card { text += " (card \(Text.id(card.id)) at \(Text.position(card.x, card.y)) in the parent)" }
@@ -71,15 +73,6 @@ extension LienzoService {
         return Output(json: envelope(r, ["board": try .encode(r.value), "path": .string(try store.path(of: board.id))]),
                       text: "Permission of \(try store.path(of: board.id)) is now \(permission.rawValue)"
                           + Text.batchSuffix(batch: r.batch, changes: r.changeCount))
-    }
-
-    func moveBoard(_ ref: String, parent: String) throws -> Output {
-        let board = try store.resolveBoard(ref)
-        let target = try store.resolveParent(parent)
-        let r = try write { w in try w.moveBoard(board.id, toParent: target?.id) }
-        let path = try store.path(of: board.id)
-        return Output(json: envelope(r, ["board": try .encode(r.value), "path": .string(path)]),
-                      text: "Moved board to \(path)" + Text.batchSuffix(batch: r.batch, changes: r.changeCount))
     }
 
     // MARK: - Cards

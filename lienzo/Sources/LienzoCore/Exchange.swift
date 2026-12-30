@@ -114,6 +114,8 @@ extension LienzoStore {
             for id in boardIds {
                 guard var b = try board(id) else { continue }
                 if b.id == root.id { b.parentId = nil }
+                // Folders are local organization: archives never carry them.
+                b.folderId = nil
                 boards.append(b)
                 for var i in try self.items(in: id) {
                     if (i.kind == .board || i.kind == .ref), let t = i.content.linkedBoardId, !included.contains(t) {
@@ -383,6 +385,8 @@ extension Writer {
             n.id = map[b.id]!
             n.title = Self.sanitizeTitle(b.title)
             n.parentId = b.id == archive.root ? parentId : map[archiveParent[b.id] ?? archive.root]
+            // A folder named by a crafted archive means nothing here (folders are local).
+            n.folderId = nil
             n.deleted = false
             n.createdAt = createdAt(boardIndex[b.id])
             n.version = 0

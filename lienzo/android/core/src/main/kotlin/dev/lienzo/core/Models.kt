@@ -99,7 +99,9 @@ enum class BatchStatus(override val raw: String) : RawEnum {
 }
 
 enum class EntityType(override val raw: String) : RawEnum {
-    BOARD("board"), ITEM("item"), CONNECTION("connection");
+    BOARD("board"), ITEM("item"), CONNECTION("connection"),
+    /** A sidebar folder (schema v4). Its changes carry no board id. */
+    FOLDER("folder");
 
     companion object {
         fun from(raw: String?): EntityType? = entries.firstOrNull { it.raw == raw }
@@ -200,6 +202,12 @@ data class Board(
     var title: String,
     var parentId: String? = null,
     var permission: BoardPermission = BoardPermission.FREE,
+    /**
+     * Folder holding this board in the sidebar (schema v4). Only top-level boards (no [parentId]) are in a folder: the
+     * writer clears it whenever the board gets a parent. A folder that is missing or deleted means the root. Local
+     * organization: never in `.lienzo` archives or sync documents.
+     */
+    var folderId: String? = null,
     var createdAt: Double = LienzoClock.now(),
     var updatedAt: Double = createdAt,
     var updatedBy: String = Actor.USER,
@@ -210,14 +218,45 @@ data class Board(
     val deepLink: String get() = DeepLink.board(id)
 
     override fun toJson() = jsonObject(
-        "id" to id, "title" to title, "parentId" to parentId, "permission" to permission, "createdAt" to createdAt,
-        "updatedAt" to updatedAt, "updatedBy" to updatedBy, "version" to version, "deleted" to deleted,
+        "id" to id, "title" to title, "parentId" to parentId, "permission" to permission, "folderId" to folderId,
+        "createdAt" to createdAt, "updatedAt" to updatedAt, "updatedBy" to updatedBy, "version" to version, "deleted" to deleted,
     )
 
     companion object {
         fun fromJson(v: JsonValue) = Board(
             id = v.requireTypedStr("id"), title = v.requireTypedStr("title"), parentId = v.typedStr("parentId"),
             permission = BoardPermission.from(v.typedStr("permission")) ?: throw LienzoException.invalid("bad permission"),
+            folderId = v.typedStr("folderId"),
+            createdAt = v.requireTypedDbl("createdAt"), updatedAt = v.requireTypedDbl("updatedAt"),
+            updatedBy = v.requireTypedStr("updatedBy"), version = v.requireInt("version"), deleted = v.requireBool("deleted"),
+        )
+    }
+}
+
+/**
+ * A sidebar folder (schema v4): an organization-only container with no canvas. It holds boards (top-level ones, which
+ * have no board card anywhere) and other folders, at the library root or inside another folder; never inside a
+ * board. Folders are not part of board paths, wiki links, deep links, search or permissions. Twin of `Folder`.
+ */
+data class Folder(
+    var id: String = IdGenerator.make(),
+    var title: String,
+    /** Parent folder (null = library root). */
+    var parentId: String? = null,
+    var createdAt: Double = LienzoClock.now(),
+    var updatedAt: Double = createdAt,
+    var updatedBy: String = Actor.USER,
+    var version: Int = 1,
+    var deleted: Boolean = false,
+) : JsonEncodable {
+    override fun toJson() = jsonObject(
+        "id" to id, "title" to title, "parentId" to parentId, "createdAt" to createdAt, "updatedAt" to updatedAt,
+        "updatedBy" to updatedBy, "version" to version, "deleted" to deleted,
+    )
+
+    companion object {
+        fun fromJson(v: JsonValue) = Folder(
+            id = v.requireTypedStr("id"), title = v.requireTypedStr("title"), parentId = v.typedStr("parentId"),
             createdAt = v.requireTypedDbl("createdAt"), updatedAt = v.requireTypedDbl("updatedAt"),
             updatedBy = v.requireTypedStr("updatedBy"), version = v.requireInt("version"), deleted = v.requireBool("deleted"),
         )

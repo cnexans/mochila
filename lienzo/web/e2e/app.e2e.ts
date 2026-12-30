@@ -377,6 +377,147 @@ describe('review regressions', () => {
   })
 })
 
+describe('folders', () => {
+  const folders = () => model<{ id: string; title: string; parentId: string | null }[]>(
+    '(app) => app.folderList.value.map((e) => ({ id: e.folder.id, title: e.folder.title, parentId: e.folder.parentId ?? null }))',
+  )
+  const board = (id: string) => model<{ parentId: string | null; folderId: string | null } | null>(
+    `(app, store) => { const b = store.board(${JSON.stringify(id)}); return b ? { parentId: b.parentId, folderId: b.folderId } : null }`,
+  )
+  const currentBoard = () => model<string>('(app) => app.currentBoardId.value')
+
+  /** «Nueva carpeta» in the sidebar footer (or a folder's menu), named through the rename field. */
+  async function newFolder(title: string, parentId: string | null = null): Promise<string> {
+    const before = new Set((await folders()).map((f) => f.id))
+    if (parentId) {
+      await page.getByTestId(`sidebar.folder.${parentId}`).click({ button: 'right' })
+      await page.getByTestId('sidebar.menu.newFolder').click()
+    } else {
+      await page.getByTestId('sidebar.newFolder').click()
+    }
+    await page.getByTestId('sidebar.renameField').fill(title)
+    await page.keyboard.press('Enter')
+    const created = (await folders()).find((f) => !before.has(f.id))
+    if (!created) throw new Error('folder not created')
+    await page.waitForFunction((t) => [...document.querySelectorAll('.sb-folder .sb-title')].some((e) => e.textContent === t), title)
+    return created.id
+  }
+
+  async function startLibrary(): Promise<string> {
+    await fresh()
+    await newBoard(page)
+    await page.keyboard.press('Escape')
+    return currentBoard()
+  }
+
+  it('creates a folder and a board inside it, and keeps them after a reload', async () => {
+    await startLibrary()
+    const folderId = await newFolder('Investigación')
+    expect((await folders()).map((f) => f.title)).toEqual(['Investigación'])
+    // The folder row comes before the boards at the root.
+    const order = await page.locator('.sb-tree > .sb-row').evaluateAll((rows) => rows.map((r) => (r as HTMLElement).dataset.testid))
+    expect(order[0]).toBe(`sidebar.folder.${folderId}`)
+
+    await page.getByTestId(`sidebar.folder.${folderId}`).click({ button: 'right' })
+    await page.getByTestId('sidebar.menu.newBoardInFolder').click()
+    await page.getByTestId('sidebar.renameField').fill('Lecturas')
+    await page.keyboard.press('Enter')
+    const boardId = await currentBoard()
+    expect(await board(boardId)).toEqual({ parentId: null, folderId })
+    // Shown inside the folder, indented one level.
+    expect(await page.getByTestId(`sidebar.board.${boardId}`).getAttribute('aria-level')).toBe('2')
+
+    await saved(page)
+    await page.reload()
+    await page.waitForSelector(`[data-testid="sidebar.folder.${folderId}"]`)
+    expect(await board(boardId)).toEqual({ parentId: null, folderId })
+  })
+
+  it('moves a board into a folder with «Mover a…» and by dragging, and back to the root', async () => {
+    const boardId = await startLibrary()
+    const folderId = await newFolder('Proyectos')
+
+    await page.getByTestId(`sidebar.board.${boardId}`).click({ button: 'right' })
+    await page.getByTestId('sidebar.menu.moveTo').click()
+    await page.waitForSelector('[data-testid="moveTo.sheet"]')
+    // The board itself is not a destination.
+    expect(await page.getByTestId(`moveTo.destination.${boardId}`).isDisabled()).toBe(true)
+    expect(await page.getByTestId('moveTo.destination.root').isDisabled()).toBe(false)
+    await page.getByTestId(`moveTo.destination.${folderId}`).click()
+    expect(await board(boardId)).toEqual({ parentId: null, folderId })
+    expect(await page.getByTestId('moveTo.sheet').count()).toBe(0)
+
+    // «Mover a…» ▸ «Biblioteca (raíz)».
+    await page.getByTestId(`sidebar.board.${boardId}`).click({ button: 'right' })
+    await page.getByTestId('sidebar.menu.moveTo').click()
+    await page.getByTestId('moveTo.destination.root').click()
+    expect(await board(boardId)).toEqual({ parentId: null, folderId: null })
+
+    // Drag onto the folder row, then onto the «Biblioteca» area.
+    await page.getByTestId(`sidebar.board.${boardId}`).dragTo(page.getByTestId(`sidebar.folder.${folderId}`))
+    expect(await board(boardId)).toEqual({ parentId: null, folderId })
+    await page.getByTestId(`sidebar.board.${boardId}`).dragTo(page.locator('#sidebar-boards-title'))
+    expect(await board(boardId)).toEqual({ parentId: null, folderId: null })
+
+    // One undo step per move: the last one goes back into the folder.
+    await page.getByTestId('toolbar.undo').click()
+    expect(await board(boardId)).toEqual({ parentId: null, folderId })
+  })
+
+  it('refuses to move a folder into a folder inside it', async () => {
+    await startLibrary()
+    const outer = await newFolder('Fuera')
+    const inner = await newFolder('Dentro', outer)
+    await page.getByTestId(`sidebar.folder.${outer}`).dragTo(page.getByTestId(`sidebar.folder.${inner}`))
+    await page.waitForSelector('[data-testid="status.message"]')
+    expect(await page.getByTestId('status.message').innerText()).toContain('No se puede mover «Fuera» dentro de sí mismo')
+    expect((await folders()).find((f) => f.id === outer)?.parentId).toBeNull()
+    expect((await folders()).find((f) => f.id === inner)?.parentId).toBe(outer)
+
+    // In «Mover a…» the folder itself, what is inside it and every board are disabled.
+    await page.getByTestId(`sidebar.folder.${outer}`).click({ button: 'right' })
+    await page.getByTestId('sidebar.menu.moveTo').click()
+    expect(await page.getByTestId(`moveTo.destination.${outer}`).isDisabled()).toBe(true)
+    expect(await page.getByTestId(`moveTo.destination.${inner}`).isDisabled()).toBe(true)
+    expect(await page.getByTestId(`moveTo.destination.${await currentBoard()}`).isDisabled()).toBe(true)
+    await page.getByTestId('moveTo.cancel').click()
+  })
+
+  it('deletes a folder with what is inside after asking, undoes it, and restores it from the trash', async () => {
+    const boardId = await startLibrary()
+    await addNote(page, 'una')
+    const folderId = await newFolder('Archivo')
+    await page.getByTestId(`sidebar.board.${boardId}`).dragTo(page.getByTestId(`sidebar.folder.${folderId}`))
+    expect(await board(boardId)).toEqual({ parentId: null, folderId })
+
+    const deleteFolder = async () => {
+      await page.getByTestId(`sidebar.folder.${folderId}`).click({ button: 'right' })
+      await page.getByTestId('sidebar.menu.deleteFolder').click()
+      await page.waitForSelector('[data-testid="confirm"]')
+      expect(await page.getByTestId('confirm').innerText()).toContain('Se eliminarán 1 carpeta, 1 tablero y 1 tarjeta')
+      await page.getByTestId('confirm.ok').click()
+      await page.waitForFunction(() => (window as any).lienzo.app.folderList.value.length === 0)
+    }
+    await deleteFolder()
+    expect(await board(boardId)).toBeNull()
+
+    await page.getByTestId('toolbar.undo').click()
+    await page.waitForSelector(`[data-testid="sidebar.folder.${folderId}"]`)
+    expect(await board(boardId)).toEqual({ parentId: null, folderId })
+
+    await deleteFolder()
+    // The library is empty again: the start screen offers the trash.
+    await page.getByTestId('welcome.trash').click()
+    // Newest first (the entry of the first delete, undone since, is listed too, as for boards).
+    const row = page.locator('.trash-row', { hasText: 'Archivo' }).first()
+    expect(await row.innerText()).toContain('Carpeta')
+    await row.getByRole('button', { name: 'Restaurar' }).click()
+    await page.waitForFunction(() => (window as any).lienzo.app.folderList.value.length === 1)
+    expect(await board(boardId)).toEqual({ parentId: null, folderId })
+    expect(await model<number>(`(app, store) => store.items(${JSON.stringify(boardId)}).length`)).toBe(1)
+  })
+})
+
 describe('.lienzo files', () => {
   it('opens a file written by the native core and downloads one the core reads back', async () => {
     await fresh()

@@ -45,6 +45,12 @@ final class AppModel {
     var boardPendingDeletion: Board?
     /// Board being renamed in the sidebar.
     var sidebarRenamingId: String?
+    /// Folder waiting for delete confirmation (sidebar).
+    var folderPendingDeletion: Folder?
+    /// Folder being renamed in the sidebar.
+    var sidebarRenamingFolderId: String?
+    /// Board or folder whose «Mover a…» picker is open.
+    var moveRequest: MoveRequest?
 
     /// Right-hand inspector ("Este tablero" / "Actividad"); nil = closed.
     var inspector: InspectorTab?

@@ -113,6 +113,8 @@ public enum BatchStatus: String, Codable, CaseIterable, Sendable {
 /// Entity type recorded in the change log.
 public enum EntityType: String, Codable, CaseIterable, Sendable {
     case board, item, connection
+    /// A sidebar folder (schema v4). Its changes carry no board id.
+    case folder
 }
 
 /// Operation recorded in the change log. Restoring a soft-deleted entity is recorded as `create`.
@@ -202,6 +204,10 @@ public struct Board: Codable, Identifiable, Hashable, Sendable {
     public var title: String
     public var parentId: String?
     public var permission: BoardPermission
+    /// Folder holding this board in the sidebar (schema v4). Only top-level boards (no `parentId`) are in a folder:
+    /// the writer clears it whenever the board gets a parent. A folder that is missing or deleted means the root.
+    /// Local organization: never in `.lienzo` archives or sync documents.
+    public var folderId: String?
     public var createdAt: Date
     public var updatedAt: Date
     public var updatedBy: String
@@ -209,15 +215,38 @@ public struct Board: Codable, Identifiable, Hashable, Sendable {
     public var deleted: Bool
 
     public init(id: String = IDGenerator.make(), title: String, parentId: String? = nil,
-                permission: BoardPermission = .free, createdAt: Date = Date(), updatedAt: Date = Date(),
+                permission: BoardPermission = .free, folderId: String? = nil, createdAt: Date = Date(), updatedAt: Date = Date(),
                 updatedBy: String = Actor.user, version: Int = 1, deleted: Bool = false) {
         self.id = id; self.title = title; self.parentId = parentId; self.permission = permission
+        self.folderId = folderId
         self.createdAt = createdAt; self.updatedAt = updatedAt; self.updatedBy = updatedBy
         self.version = version; self.deleted = deleted
     }
 
     /// `lienzo://b/<id>`
     public var deepLink: String { DeepLink.board(id) }
+}
+
+/// A sidebar folder (schema v4): an organization-only container with no canvas. It holds boards (top-level ones,
+/// which have no board card anywhere) and other folders, at the library root or inside another folder; never
+/// inside a board. Folders are not part of board paths, wiki links, deep links, search or permissions.
+public struct Folder: Codable, Identifiable, Hashable, Sendable {
+    public var id: String
+    public var title: String
+    /// Parent folder (nil = library root).
+    public var parentId: String?
+    public var createdAt: Date
+    public var updatedAt: Date
+    public var updatedBy: String
+    public var version: Int
+    public var deleted: Bool
+
+    public init(id: String = IDGenerator.make(), title: String, parentId: String? = nil, createdAt: Date = Date(),
+                updatedAt: Date = Date(), updatedBy: String = Actor.user, version: Int = 1, deleted: Bool = false) {
+        self.id = id; self.title = title; self.parentId = parentId
+        self.createdAt = createdAt; self.updatedAt = updatedAt; self.updatedBy = updatedBy
+        self.version = version; self.deleted = deleted
+    }
 }
 
 /// A card on a board.

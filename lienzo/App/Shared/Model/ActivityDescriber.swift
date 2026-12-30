@@ -132,13 +132,30 @@ enum ActivityDescriber {
                 } else if before?["permission"] != after?["permission"] {
                     let permission = after?["permission"]?.stringValue.flatMap(BoardPermission.init(rawValue:)) ?? .free
                     text = "Permisos de «\(title)»: \(AppModel.permissionTitle(permission))"
-                } else if before?["parentId"] != after?["parentId"] {
+                } else if before?["parentId"] != after?["parentId"] || before?["folderId"] != after?["folderId"] {
                     text = "Movió el tablero «\(title)»"
                 } else {
                     text = "Editó el tablero «\(title)»"
                 }
             }
             return ActivityLine(id: index, symbol: "square.grid.2x2", text: text, boardId: change.entityId)
+        case .folder:
+            let title = row?["title"]?.stringValue ?? "carpeta"
+            let text: String
+            switch change.op {
+            case .create: text = "Creó la carpeta «\(title)»"
+            case .delete: text = "Eliminó la carpeta «\(title)»"
+            case .update:
+                let before = change.before, after = change.after
+                if before?["title"] != after?["title"] {
+                    text = "Renombró la carpeta «\(before?["title"]?.stringValue ?? "")» a «\(title)»"
+                } else if before?["deleted"] != after?["deleted"] {
+                    text = "Restauró la carpeta «\(title)»"
+                } else {
+                    text = "Movió la carpeta «\(title)»"
+                }
+            }
+            return ActivityLine(id: index, symbol: "folder", text: text)
         }
     }
 

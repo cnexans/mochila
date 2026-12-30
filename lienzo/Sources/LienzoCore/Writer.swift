@@ -55,6 +55,9 @@ public final class Writer {
     public var tracksSyncChanges = true
     /// Entities this write soft-deleted, in order: `finish` groups them into trash entries (`recordTrash`).
     var deletedInWrite: [(entity: EntityType, id: String)] = []
+    /// While > 0, deletions are bookkeeping, not the user's (the board card a board move takes off its old parent):
+    /// they never reach the trash.
+    var untrashedDepth = 0
 
     init(store: LienzoStore, actor: String, intent: String?, continuing batchId: String? = nil) {
         self.store = store
@@ -141,13 +144,16 @@ public final class Writer {
             """, [batchId, boardId, entity.rawValue, id, op.rawValue, actor, beforeJSON, afterJSON, Date()])
         changeCount += 1
         // Undo and discard of pending work revert creations: those are not user deletions and never reach the trash.
-        if op == .delete, undoOf == nil, revertingPendingDepth == 0 { deletedInWrite.append((entity, id)) }
+        if op == .delete, undoOf == nil, revertingPendingDepth == 0, untrashedDepth == 0 { deletedInWrite.append((entity, id)) }
     }
 
     /// Writes a board row (insert or update), bumping version and recording the change.
     /// `before` must be the current row (nil for a new board). Returns the stored board.
     @discardableResult
     func commit(board new: Board, before: Board?) throws -> Board {
+        var new = new
+        // A board inside another board is never in a folder (Board.folderId).
+        if new.parentId != nil { new.folderId = nil }
         if let before {
             try checkWritable(before.id)
             try checkPermissionChange(from: before, to: new)
@@ -160,16 +166,22 @@ public final class Writer {
         b.updatedAt = Date()
         b.updatedBy = actor
         try db.run("""
-            INSERT INTO boards (\(boardColumns)) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            INSERT INTO boards (\(boardColumns)) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             ON CONFLICT(id) DO UPDATE SET title = excluded.title, parent_id = excluded.parent_id,
               permission = excluded.permission, created_at = excluded.created_at, updated_at = excluded.updated_at,
-              updated_by = excluded.updated_by, version = excluded.version, deleted = excluded.deleted
-            """, [b.id, b.title, b.parentId, b.permission.rawValue, b.createdAt, b.updatedAt, b.updatedBy, b.version, b.deleted])
+              updated_by = excluded.updated_by, version = excluded.version, deleted = excluded.deleted,
+              folder_id = excluded.folder_id
+            """, [b.id, b.title, b.parentId, b.permission.rawValue, b.createdAt, b.updatedAt, b.updatedBy, b.version, b.deleted,
+                  b.folderId])
         try record(entity: .board, id: b.id, boardId: b.id,
                    op: op(beforeDeleted: before?.deleted, afterDeleted: b.deleted), before: before, after: b)
         permissionCache[b.id] = b.permission
         touchedBoards.insert(b.id)
-        syncDirtyBoards.insert(b.id)
+        // The folder is local organization (not in sync documents): a change of folder alone marks nothing dirty.
+        var synced = b; synced.folderId = before?.folderId
+        synced.version = before?.version ?? 0; synced.updatedAt = before?.updatedAt ?? b.updatedAt
+        synced.updatedBy = before?.updatedBy ?? b.updatedBy
+        if synced != before { syncDirtyBoards.insert(b.id) }
         if let p = b.parentId { touchedBoards.insert(p) }
         if let p = before?.parentId { touchedBoards.insert(p) }
         if before == nil || before?.title != b.title || before?.deleted != b.deleted {
@@ -184,6 +196,30 @@ public final class Writer {
             for card in try cardsLinking(boardId: b.id) { try reindexSearch(item: card) }
         }
         return b
+    }
+
+    /// Writes a folder row (insert or update), bumping version and recording the change (entity `folder`, no board).
+    /// `before` must be the current row (nil for a new folder). Folders have no permission: any actor may write them.
+    @discardableResult
+    func commit(folder new: Folder, before: Folder?) throws -> Folder {
+        if let before {
+            var cmp = new
+            cmp.version = before.version; cmp.updatedAt = before.updatedAt; cmp.updatedBy = before.updatedBy
+            if cmp == before { return before }
+        }
+        var f = new
+        f.version = (before?.version ?? 0) + 1
+        f.updatedAt = Date()
+        f.updatedBy = actor
+        try db.run("""
+            INSERT INTO folders (\(folderColumns)) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT(id) DO UPDATE SET title = excluded.title, parent_id = excluded.parent_id,
+              created_at = excluded.created_at, updated_at = excluded.updated_at, updated_by = excluded.updated_by,
+              version = excluded.version, deleted = excluded.deleted
+            """, [f.id, f.title, f.parentId, f.createdAt, f.updatedAt, f.updatedBy, f.version, f.deleted])
+        try record(entity: .folder, id: f.id, boardId: nil,
+                   op: op(beforeDeleted: before?.deleted, afterDeleted: f.deleted), before: before, after: f)
+        return f
     }
 
     /// Writes an item row, bumping version and recording the change. `before` = current row.

@@ -26,19 +26,6 @@ export function setBoardPermission(app: AppModel, boardId: string, permission: c
   app.setPermission(boardId, permission)
 }
 
-/** Whether `boardId` may become a child of `parentId` (null = root): not itself, not inside its own subtree. */
-export function canMoveBoard(app: AppModel, boardId: string, parentId: string | null): boolean {
-  const board = app.entry(boardId)?.board
-  if (!board || board.parentId === parentId) return false
-  if (parentId == null) return true
-  if (parentId === boardId || !app.entry(parentId)) return false
-  try {
-    return !app.store.descendantIds(boardId).includes(parentId)
-  } catch {
-    return false
-  }
-}
-
 // MARK: - Trash
 
 export function trashEntries(app: AppModel): core.TrashEntry[] {
@@ -59,7 +46,11 @@ export function trashActorName(actor: string): string {
 export function restoreTrashEntry(app: AppModel, entry: core.TrashEntry): void {
   const result = app.perform('Restaurar de la papelera', (w) => core.restoreTrash(w, entry.id))
   if (!result) return
-  if (entry.entity === 'board') {
+  if (entry.entity === 'folder') {
+    app.revealFolderId.value = entry.entityId
+    app.sidebarVisible.value = true
+    app.show(`Se restauró la carpeta «${entry.title}»`)
+  } else if (entry.entity === 'board') {
     if (app.entry(entry.entityId)) app.navigate(entry.entityId)
     app.show(`Se restauró el tablero «${entry.title}»`)
   } else {
