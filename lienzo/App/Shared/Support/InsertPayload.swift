@@ -23,7 +23,8 @@ enum InsertPayload: Equatable, Sendable {
     static func classify(text raw: String) -> [InsertPayload] {
         let text = raw.replacingOccurrences(of: "\r\n", with: "\n")
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return [] }
+        // A folder dragged from the sidebar: folders have no card, so the canvas takes nothing.
+        guard !trimmed.isEmpty, !SidebarItem.isFolderDragText(trimmed) else { return [] }
         let lines = trimmed.components(separatedBy: "\n")
             .map { $0.trimmingCharacters(in: .whitespaces) }
             .filter { !$0.isEmpty }

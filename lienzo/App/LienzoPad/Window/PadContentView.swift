@@ -83,6 +83,7 @@ struct PadContentView: View {
         } message: { board in
             Text(app.deletionSummary(for: board))
         }
+        .modifier(PadFolderPresentation())
         .alert("Renombrar tablero",
                isPresented: Binding(get: { pad.renamingBoard != nil }, set: { if !$0 { pad.renamingBoard = nil } }),
                presenting: pad.renamingBoard) { board in
@@ -151,4 +152,49 @@ struct ActivityView: UIViewControllerRepresentable {
     }
 
     func updateUIViewController(_ controller: UIActivityViewController, context: Context) {}
+}
+
+/// Folder alerts (delete confirmation, rename) and the «Mover a…» sheet (docs/SPEC.md «Folders»). A modifier of its
+/// own: in `PadContentView.body` the type checker gives up.
+private struct PadFolderPresentation: ViewModifier {
+    @Environment(AppModel.self) private var app
+
+    func body(content: Content) -> some View {
+        @Bindable var pad = app.pad
+        return content
+            .alert(deletionTitle,
+                   isPresented: Binding(get: { app.folderPendingDeletion != nil }, set: { if !$0 { app.folderPendingDeletion = nil } }),
+                   presenting: app.folderPendingDeletion) { _ in
+                Button("Eliminar", role: .destructive) { app.confirmDeleteFolder() }
+                Button("Cancelar", role: .cancel) { app.folderPendingDeletion = nil }
+            } message: { folder in
+                Text(app.folderDeletionSummary(for: folder))
+            }
+            .alert("Renombrar carpeta",
+                   isPresented: Binding(get: { pad.renamingFolder != nil }, set: { if !$0 { pad.renamingFolder = nil } }),
+                   presenting: pad.renamingFolder) { folder in
+                TextField("Nombre de la carpeta", text: $pad.renameDraft)
+                    .accessibilityIdentifier(AccessibilityID.padSidebarFolderRenameAlertField)
+                Button("Renombrar") {
+                    app.renameFolder(folder.id, to: pad.renameDraft)
+                    pad.renamingFolder = nil
+                }
+                Button("Cancelar", role: .cancel) { pad.renamingFolder = nil }
+            }
+            .sheet(item: Binding(get: { app.moveRequest }, set: { app.moveRequest = $0 })) { request in
+                NavigationStack { MoveToSheet(request: request) }
+                    .presentationDetents([.medium, .large])
+            }
+            .onChange(of: app.sidebarRenamingFolderId) { _, id in
+                // «Nueva carpeta» asks for a rename: on iPad it is an alert.
+                guard let id, let folder = app.library.folderEntry(id)?.folder else { return }
+                app.sidebarRenamingFolderId = nil
+                pad.renameDraft = folder.title
+                pad.renamingFolder = folder
+            }
+    }
+
+    private var deletionTitle: String {
+        app.folderPendingDeletion.map { "¿Eliminar la carpeta «\($0.title)»?" } ?? "¿Eliminar carpeta?"
+    }
 }

@@ -37,6 +37,19 @@ struct ContentView: View {
         } message: { board in
             Text(app.deletionSummary(for: board))
         }
+        .alert(
+            app.folderPendingDeletion.map { "¿Eliminar la carpeta «\($0.title)»?" } ?? "¿Eliminar carpeta?",
+            isPresented: Binding(get: { app.folderPendingDeletion != nil }, set: { if !$0 { app.folderPendingDeletion = nil } }),
+            presenting: app.folderPendingDeletion
+        ) { _ in
+            Button("Eliminar", role: .destructive) { app.confirmDeleteFolder() }
+            Button("Cancelar", role: .cancel) { app.folderPendingDeletion = nil }
+        } message: { folder in
+            Text(app.folderDeletionSummary(for: folder))
+        }
+        .sheet(item: $app.moveRequest) { request in
+            MoveToSheet(request: request)
+        }
         .frame(minWidth: 760, minHeight: 480)
     }
 

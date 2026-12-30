@@ -140,6 +140,16 @@ enum AccessibilityID {
     static let sidebarBoardMap = "sidebar.boardMap"
     static let sidebarBoardMapToggle = "sidebar.boardMap.toggle"
     static func sidebarBoardMapNode(_ id: String) -> String { "sidebar.boardMap.node.\(id)" }
+    // Folders and «Mover a…» (docs/SPEC.md «Folders»)
+    static func sidebarFolder(_ id: String) -> String { "sidebar.folder.\(id)" }
+    static let sidebarNewFolder = "sidebar.newFolder"
+    static let sidebarFolderRenameField = "sidebar.folderRenameField"
+    static let sidebarRoot = "sidebar.root"
+    static let sidebarMenuMoveTo = "sidebar.menu.moveTo"
+    static let moveToSheet = "moveTo.sheet"
+    static let moveToCancel = "moveTo.cancel"
+    static func moveToDestination(_ id: String) -> String { "moveTo.destination.\(id)" }
+    static let moveToRoot = "moveTo.destination.root"
 
     // Sheets / misc
     static let urlSheetField = "sheet.url.field"

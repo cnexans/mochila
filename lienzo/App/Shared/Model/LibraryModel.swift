@@ -49,6 +49,9 @@ final class LibraryModel {
     /// Boards in tree order (parents first, siblings by title).
     private(set) var boardList: [BoardListEntry] = []
     private(set) var boardsById: [String: BoardListEntry] = [:]
+    /// Folders in tree order (docs/SPEC.md «Folders»); they only organize the sidebar.
+    private(set) var folderList: [FolderListEntry] = []
+    private(set) var foldersById: [String: FolderListEntry] = [:]
     private(set) var undoStack = UserUndoStack()
     /// Cards recently changed by agents, keyed by item id.
     private(set) var agentEdits: [String: AgentEdit] = [:]
@@ -182,6 +185,10 @@ final class LibraryModel {
 
     func refreshBoardList() {
         refreshPendingCount()
+        if let folders = try? store.folderList(), folders != folderList {
+            folderList = folders
+            foldersById = Dictionary(folders.map { ($0.folder.id, $0) }, uniquingKeysWith: { a, _ in a })
+        }
         guard let list = try? store.boardList() else { return }
         if list != boardList {
             boardList = list
@@ -190,6 +197,7 @@ final class LibraryModel {
     }
 
     func entry(_ boardId: String) -> BoardListEntry? { boardsById[boardId] }
+    func folderEntry(_ folderId: String) -> FolderListEntry? { foldersById[folderId] }
 
     private func refreshPendingCount() {
         let count = ActivityDescriber.pendingCount(store: store)
