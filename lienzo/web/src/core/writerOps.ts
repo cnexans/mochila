@@ -1,5 +1,6 @@
 // Port of LienzoCore `Writer+Ops.swift` / `WriterOps.kt`: the board, card and connection operations of a write.
 import type { ElementPreset } from './elements'
+import { TextScale, itemElement } from './elements'
 import { LienzoError } from './errors'
 import { Geometry, Rect, compareDouble } from './geometry'
 import type { Placement, PlacementDirection, Point } from './geometry'
@@ -114,13 +115,18 @@ export interface ItemPatch {
    * width and an automatic height, unless the patch sets them.
    */
   element?: ElementPreset | null
+  /**
+   * text elements only: size of the letters (`TextScale`); `{ value: null }` back to the default. Unless the patch sets
+   * them, the width and a stored height scale with the letters. A note that stops being a text element loses its size.
+   */
+  fontSize?: Some<number | null> | null
 }
 
 export function itemPatchIsEmpty(p: ItemPatch): boolean {
   return p.text == null && p.title == null && p.url == null && p.summary == null && p.imageURL == null && p.siteName == null &&
     p.imageAssetId == null && p.iconAssetId == null && p.contentType == null && p.channel == null &&
     p.color == null && p.x == null && p.y == null && p.w == null && p.h == null && p.z == null && p.linkedBoardId == null &&
-    p.linkedItemId == null && p.element == null
+    p.linkedItemId == null && p.element == null && p.fontSize == null
 }
 
 /** Where `moveItems` puts cards. */
@@ -415,8 +421,15 @@ export function addItem(w: Writer, boardId: string, spec: NewItem): Item {
   if (h != null) Geometry.validateSize(h, 'height')
   switch (kind) {
     case 'note':
-      content = contentWith({ text: content.text ?? '' }, content.look != null ? { look: content.look, icon: content.icon } : {})
+    {
+      let size: number | null = null
+      if (content.fontSize != null) {
+        if (content.look !== 'text') throw LienzoError.invalid('fontSize only applies to text elements', 'add it with element text')
+        size = TextScale.validated(content.fontSize)
+      }
+      content = contentWith({ text: content.text ?? '' }, content.look != null ? { look: content.look, icon: content.icon, fontSize: size } : {})
       break
+    }
     case 'link':
     case 'video': {
       const raw = content.url ?? (content.videoId != null ? `https://www.youtube.com/watch?v=${content.videoId}` : '')
@@ -559,6 +572,23 @@ function applyEdit(w: Writer, id: string, patch: ItemPatch): Item {
       if (patch.h == null) item.h = null
     }
     set({ look: element.look, icon: element.icon })
+  }
+  if (item.kind === 'note' && item.content.look === 'text') {
+    if (patch.fontSize != null) {
+      const old = item.content.fontSize
+      const v = patch.fontSize.value
+      set({ fontSize: v == null ? null : TextScale.validated(v) })
+      const k = TextScale.factor(item.content.fontSize) / TextScale.factor(old)
+      if (k !== 1) {
+        if (patch.w == null) item.w = Math.min(Math.max(swiftRound(item.w * k), 1), Geometry.MAX_SIZE)
+        if (patch.h == null && item.h != null) item.h = Math.min(Math.max(swiftRound(item.h * k), 1), Geometry.MAX_SIZE)
+      }
+    }
+  } else {
+    if (patch.fontSize?.value != null) {
+      throw LienzoError.invalid(`fontSize only applies to text elements (card is ${itemElement(item)?.id ?? item.kind})`, 'turn it into text first (element text)')
+    }
+    if (item.content.fontSize != null) set({ fontSize: null })
   }
   if (patch.title != null) {
     const title = patch.title

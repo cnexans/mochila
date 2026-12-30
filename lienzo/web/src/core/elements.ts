@@ -2,7 +2,7 @@
 import { GENERATED_ELEMENTS, GENERATED_ELEMENT_GROUPS, GENERATED_ELEMENT_ICONS, GENERATED_ELEMENT_TINTS } from './elementsGenerated'
 import { LienzoError } from './errors'
 import type { Item, ItemContent } from './models'
-import { graphemeCount, splitLines } from './swiftText'
+import { graphemeCount, splitLines, swiftDouble } from './swiftText'
 
 /**
  * How a note is drawn (`ItemContent.look`; absent = the plain card). Sticky notes, free text and diagram shapes are all
@@ -88,11 +88,11 @@ export const ElementLook = {
   /** Shapes center their text and icon; sticky and text do not. */
   isShape: (look: ElementLook): boolean => look !== 'sticky' && look !== 'text',
 
-  /** Height of an element whose text fits, for its width (`h == null`). */
-  minHeight(look: ElementLook, w: number): number {
+  /** Height of an element whose text fits, for its width (`h == null`). `fontScale`: `TextScale.factor` of a text element. */
+  minHeight(look: ElementLook, w: number, fontScale = 1): number {
     switch (look) {
       case 'sticky': return w
-      case 'text': return 36
+      case 'text': return 36 * fontScale
       case 'pill': return 60
       case 'rectangle': case 'parallelogram': case 'queue': return 84
       case 'hexagon': return 96
@@ -105,15 +105,19 @@ export const ElementLook = {
   /** Share of the width and of the height taken by the text box inside the outline. */
   textArea: (look: ElementLook): { w: number; h: number } => TEXT_AREAS[look],
 
-  /** Height estimated for a text, before it is drawn. `icon`: one goes above the text. */
-  estimatedHeight(look: ElementLook, text: string, w: number, icon: boolean): number {
-    const [char, line, pad] = look === 'sticky' ? [8.8, 22, 32] : look === 'text' ? [10.4, 27, 9] : [7.2, 18, 24]
+  /**
+   * Height estimated for a text, before it is drawn. `icon`: one goes above the text. `fontScale`: a text element drawn
+   * at another size (`TextScale.factor`) has its letters, lines and padding scaled by it; other looks ignore it.
+   */
+  estimatedHeight(look: ElementLook, text: string, w: number, icon: boolean, fontScale = 1): number {
+    const k = look === 'text' ? fontScale : 1
+    const [char, line, pad] = look === 'sticky' ? [8.8, 22, 32] : look === 'text' ? [10.4 * k, 27 * k, 9 * k] : [7.2, 18, 24]
     const area = TEXT_AREAS[look]
     const perLine = Math.max(4, Math.floor((w * area.w - pad) / char))
     let lines = 0
     for (const l of splitLines(text, false)) lines += Math.max(1, Math.ceil(graphemeCount(l) / perLine))
     const content = pad + lines * line + (icon ? 40 : 0)
-    return Math.max(ElementLook.minHeight(look, w), Math.ceil(content / area.h))
+    return Math.max(ElementLook.minHeight(look, w, k), Math.ceil(content / area.h))
   },
 
   /** Outline to fill and stroke, and lines only stroked over it (the lid of a cylinder). `scale`: points per board unit. */
@@ -266,4 +270,81 @@ export const ElementPreset = {
 /** The look of a note; null for a plain note, for the other cards and for a look this version does not know. */
 export function itemLook(item: Item | null | undefined): ElementLook | null {
   return item?.kind === 'note' ? elementLookFrom(item.content.look) : null
+}
+
+/** Catalogue entry a card was made from: what it stores (look and icon) finds it back; null for the other cards. */
+export function itemElement(item: Item): ElementPreset | null {
+  if (item.kind !== 'note') return null
+  return ElementPreset.all.find((e) => e.look === (item.content.look ?? null) && e.icon === (item.content.icon ?? null)) ?? null
+}
+
+/** Size of the letters of a text element relative to the default (`TextScale.factor`); 1 for every other card. */
+export function itemFontScale(item: Item | null | undefined): number {
+  return itemLook(item) === 'text' ? TextScale.factor(item!.content.fontSize) : 1
+}
+
+/** Swift `Double.rounded()` (half away from zero). */
+function rounded0(d: number): number {
+  const a = Math.abs(d)
+  const f = Math.floor(a)
+  const r = a - f >= 0.5 ? f + 1 : f
+  return d < 0 ? -r : r
+}
+
+/**
+ * Size of the letters of a text element (`ItemContent.fontSize`, board units at 100 % zoom; absent = `defaultFontSize`).
+ * Dragging the corner of a text element scales its letters and its width together, as in Excalidraw, so the text wraps
+ * the same way; its side handle changes only the width. Only `text` elements store a size. Port of the Swift `TextScale`.
+ */
+export const TextScale = {
+  defaultFontSize: 18,
+  minFontSize: 8,
+  maxFontSize: 400,
+  /** Width limits of a text element while it is resized in the apps (a scaled heading may be wider than a card). */
+  minWidth: 40,
+  maxWidth: 4000,
+
+  /** How much bigger than the default the letters are drawn (1 = default). */
+  factor(fontSize: number | null | undefined): number { return (fontSize ?? TextScale.defaultFontSize) / TextScale.defaultFontSize },
+
+  /** One decimal: what is stored. */
+  rounded(v: number): number { return rounded0(v * 10) / 10 },
+
+  /** Stored form of a size given by the user or an agent: rounded to 0.1, null for the default; `invalid` out of range. */
+  validated(v: number): number | null {
+    if (!Number.isFinite(v) || v < TextScale.minFontSize || v > TextScale.maxFontSize) {
+      throw LienzoError.invalid(`fontSize must be between ${TextScale.minFontSize} and ${TextScale.maxFontSize} (got ${swiftDouble(v)})`,
+        `the default is ${TextScale.defaultFontSize}; 'default' resets it`)
+    }
+    const r = TextScale.rounded(v)
+    return r === TextScale.defaultFontSize ? null : r
+  },
+
+  /** Size kept by a card read from an archive: clamped and rounded; null for the default, a value that is not finite or a note that is not a text element. */
+  sanitized(v: number | null | undefined, look: string | null | undefined): number | null {
+    if (v == null || !Number.isFinite(v) || look !== 'text') return null
+    const r = TextScale.rounded(Math.min(Math.max(v, TextScale.minFontSize), TextScale.maxFontSize))
+    return r === TextScale.defaultFontSize ? null : r
+  },
+
+  /** Width of a new text element of `presetWidth` whose letters are `fontSize`: scaled with them, whole units, within the limits. */
+  width(presetWidth: number, fontSize: number | null | undefined): number {
+    if (fontSize == null || !Number.isFinite(fontSize) || fontSize <= 0) return presetWidth
+    return Math.min(Math.max(rounded0(presetWidth * TextScale.factor(fontSize)), TextScale.minWidth), TextScale.maxWidth)
+  },
+
+  /** Corner drag of a text element from `width` × `height` to `toWidth` × `toHeight`: the larger ratio, within the limits. */
+  scaled(width: number, height: number, fontSize: number | null | undefined, toWidth: number, toHeight: number):
+    { width: number; fontSize: number | null; factor: number } {
+    const size = fontSize ?? TextScale.defaultFontSize
+    if (width <= 0 || height <= 0 || size <= 0) return { width, fontSize: fontSize ?? null, factor: 1 }
+    let k = Math.max(toWidth / width, toHeight / height)
+    if (!Number.isFinite(k)) k = 1
+    const lo = Math.max(TextScale.minFontSize / size, TextScale.minWidth / width)
+    const hi = Math.min(TextScale.maxFontSize / size, TextScale.maxWidth / width)
+    k = Math.min(hi, Math.max(lo, k))
+    const w = rounded0(width * k)
+    const f = TextScale.rounded(Math.min(Math.max((size * w) / width, TextScale.minFontSize), TextScale.maxFontSize))
+    return { width: w, fontSize: f === TextScale.defaultFontSize ? null : f, factor: w / width }
+  },
 }

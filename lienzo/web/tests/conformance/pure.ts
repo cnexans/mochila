@@ -5,7 +5,7 @@ import { AssetInspector } from '../../src/core/assets'
 import type { ConnectionBend } from '../../src/core/connectionRoute'
 import { CONNECTION_GAP, ConnectionRoute, connectionPresetFrom, connectionPresetShape } from '../../src/core/connectionRoute'
 import type { ElementPath } from '../../src/core/elements'
-import { ElementIcon, ElementLook, ElementPreset, elementLookFrom } from '../../src/core/elements'
+import { ElementIcon, ElementLook, ElementPreset, TextScale, elementLookFrom } from '../../src/core/elements'
 import type { Candidate, LienzoErrorCode } from '../../src/core/errors'
 import { LienzoError, LienzoErrorCodes } from '../../src/core/errors'
 import { remapDeepLinks } from '../../src/core/exchange'
@@ -207,6 +207,18 @@ export const PureFunctions = {
           outline: PureFunctions.pathJson(p.outline), detail: p.detail ? PureFunctions.pathJson(p.detail) : null,
           minHeight: ElementLook.minHeight(look, w), isShape: ElementLook.isShape(look), textArea: [area.w, area.h],
         }
+      }
+      case 'text.constants':
+        return {
+          defaultFontSize: TextScale.defaultFontSize, minFontSize: TextScale.minFontSize, maxFontSize: TextScale.maxFontSize,
+          minWidth: TextScale.minWidth, maxWidth: TextScale.maxWidth,
+        }
+      case 'text.validated': return TextScale.validated(doubleValue(v) ?? NaN)
+      case 'text.sanitized': return TextScale.sanitized(dblAt(v, 'fontSize'), strAt(v, 'look'))
+      case 'text.width': return TextScale.width(dblAt(v, 'w') ?? 0, dblAt(v, 'fontSize'))
+      case 'text.scaled': {
+        const r = TextScale.scaled(dblAt(v, 'w') ?? 0, dblAt(v, 'h') ?? 0, dblAt(v, 'fontSize'), dblAt(v, 'toW') ?? 0, dblAt(v, 'toH') ?? 0)
+        return { w: r.width, fontSize: r.fontSize, factor: r.factor }
       }
       case 'connection.route': {
         const r = PureFunctions.connectionRoute(v)

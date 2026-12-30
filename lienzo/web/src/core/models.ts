@@ -8,7 +8,7 @@ import { IdGenerator } from './identifiers'
 import type { JsonObject, JsonValue } from './json'
 import { arrayValue, jsonGet, requireBool, requireInt, requireTypedDbl, requireTypedStr, typedBool, typedDbl, typedStr } from './json'
 import { MarkdownText } from './markdownText'
-import { ElementLook, itemLook } from './elements'
+import { ElementLook, itemFontScale, itemLook } from './elements'
 import { LienzoClock, clampToInt, graphemeCount, splitLines, trimSwiftWhitespace, trimSwiftWhitespaceAndNewlines } from './swiftText'
 
 // MARK: - Enums (raw values identical to LienzoCore)
@@ -125,6 +125,8 @@ export interface ItemContent {
   look?: string
   /** note: icon drawn above the text of a shape (`ElementIcon`). */
   icon?: string
+  /** note with look `text` only: size of its letters in board units (`TextScale`, 8…400, one decimal); absent = 18. */
+  fontSize?: number
 }
 
 /** Field order of the Swift/Kotlin encoders (encoding sorts keys anyway). */
@@ -144,6 +146,7 @@ export function contentToJson(c: ItemContent): JsonObject {
     if (v != null) o[k] = v
   }
   if (c.titleEdited != null) o.titleEdited = c.titleEdited
+  if (c.fontSize != null) o.fontSize = c.fontSize
   return o
 }
 
@@ -156,13 +159,15 @@ export function contentFromJson(v: JsonValue | null | undefined): ItemContent {
   }
   const edited = typedBool(v, 'titleEdited')
   if (edited != null) c.titleEdited = edited
+  const size = typedDbl(v, 'fontSize')
+  if (size != null) c.fontSize = size
   return c
 }
 
 /** Structural equality of two contents (Kotlin data-class `==`). */
 export function contentEquals(a: ItemContent, b: ItemContent): boolean {
   for (const k of CONTENT_STRING_KEYS) if ((a[k] ?? null) !== (b[k] ?? null)) return false
-  return (a.titleEdited ?? null) === (b.titleEdited ?? null)
+  return (a.titleEdited ?? null) === (b.titleEdited ?? null) && (a.fontSize ?? null) === (b.fontSize ?? null)
 }
 
 // MARK: - Entities
@@ -325,7 +330,7 @@ export function estimatedHeight(item: Item): number {
   switch (item.kind) {
     case 'note': {
       const look = itemLook(item)
-      if (look) return ElementLook.estimatedHeight(look, c.text ?? '', item.w, c.icon != null)
+      if (look) return ElementLook.estimatedHeight(look, c.text ?? '', item.w, c.icon != null, itemFontScale(item))
       const charsPerLine = Math.max(10, (item.w - 24) / 7.2)
       let lines = 0
       for (const line of splitLines(c.text ?? '', false)) lines += Math.max(1, Math.ceil(graphemeCount(line) / charsPerLine))
