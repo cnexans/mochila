@@ -4,5 +4,6 @@ lienzo.image.v1
 lienzo.link.v1
 lienzo.note.v1
 lienzo.note.v2
+lienzo.note.v3
 lienzo.ref.v1
 lienzo.video.v1

@@ -87,6 +87,10 @@ public struct ItemPatch: Sendable {
     /// note only: turns it into this element (`note` = the plain card). When the look changes, the card takes the
     /// element's width and an automatic height, unless the patch sets them.
     public var element: ElementPreset?
+    /// text elements only: size of the letters (`TextScale`); `.some(nil)` back to the default. Unless the patch sets
+    /// them, the width and a stored height scale with the letters (the text wraps as before, as with the corner handle).
+    /// A note that stops being a text element loses its size.
+    public var fontSize: Double??
 
     public init(text: String? = nil, title: String? = nil, url: String? = nil, summary: String? = nil,
                 imageURL: String? = nil, siteName: String? = nil, color: ItemColor?? = nil, x: Double? = nil,
@@ -100,7 +104,7 @@ public struct ItemPatch: Sendable {
     public var isEmpty: Bool {
         text == nil && title == nil && url == nil && summary == nil && imageURL == nil && siteName == nil &&
             imageAssetId == nil && iconAssetId == nil && contentType == nil && channel == nil && color == nil && x == nil && y == nil && w == nil && h == nil && z == nil && linkedBoardId == nil && linkedItemId == nil
-            && element == nil
+            && element == nil && fontSize == nil
     }
 }
 
@@ -157,6 +161,12 @@ extension Writer {
             var note = ItemContent(text: content.text ?? "")
             note.look = content.look
             note.icon = content.look == nil ? nil : content.icon
+            if let size = content.fontSize {
+                guard content.look == ElementLook.text.rawValue else {
+                    throw LienzoError(.invalid, "fontSize only applies to text elements", hint: "add it with element text")
+                }
+                note.fontSize = try TextScale.validated(size)
+            }
             content = note
         case .link, .video:
             let raw = content.url ?? (content.videoId.map { "https://www.youtube.com/watch?v=\($0)" } ?? "")
@@ -298,6 +308,23 @@ extension Writer {
             }
             item.content.look = element.look?.rawValue
             item.content.icon = element.icon
+        }
+        if item.kind == .note, item.content.look == ElementLook.text.rawValue {
+            if let size = patch.fontSize {
+                let old = item.content.fontSize
+                item.content.fontSize = try size.flatMap(TextScale.validated)
+                let k = TextScale.factor(item.content.fontSize) / TextScale.factor(old)
+                if k != 1 {
+                    if patch.w == nil { item.w = min(max((item.w * k).rounded(), 1), Geometry.maxSize) }
+                    if patch.h == nil, let h = item.h { item.h = min(max((h * k).rounded(), 1), Geometry.maxSize) }
+                }
+            }
+        } else {
+            if case .some(.some) = patch.fontSize {
+                throw LienzoError(.invalid, "fontSize only applies to text elements (card is \(item.element?.id ?? item.kind.rawValue))",
+                                  hint: "turn it into text first (element text)")
+            }
+            item.content.fontSize = nil
         }
         if let title = patch.title {
             switch item.kind {

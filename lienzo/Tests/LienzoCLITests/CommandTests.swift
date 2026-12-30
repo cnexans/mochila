@@ -373,4 +373,33 @@ final class CommandTests: CLITestCase {
         XCTAssertTrue(run(["boards", "--format", "text"]).stdoutText.contains("T  `"))
         XCTAssertTrue(run(["ls", "T", "--format", "md"]).stdoutText.contains("Readable"))
     }
+
+    // MARK: Text elements with their own size
+
+    func test_fontSize_addEditShowAndErrors() {
+        makeBoard("Rótulos")
+        // A size alone makes free text, as wide as it needs to wrap like a default one (260 × 48 / 18).
+        let added = ok("add", "note", "Rótulos", "Lanzamiento", "--font-size", "48")
+        let id = added["item"]?["id"]?.stringValue ?? ""
+        XCTAssertEqual(added["item"]?["content"]?["look"]?.stringValue, "text")
+        XCTAssertEqual(added["item"]?["content"]?["fontSize"]?.doubleValue, 48)
+        XCTAssertEqual(added["item"]?["w"]?.doubleValue, 693)
+        XCTAssertTrue(run(["cat", id, "--format", "text"]).stdoutText.contains("font size 48"))
+        // Edit: the width follows the letters unless --w is given; 'default' resets.
+        XCTAssertEqual(ok("edit", id, "--font-size", "96")["item"]?["w"]?.doubleValue, 1386)
+        let reset = ok("edit", id, "--font-size", "default", "--w", "400")
+        XCTAssertNil(reset["item"]?["content"]?["fontSize"])
+        XCTAssertEqual(reset["item"]?["w"]?.doubleValue, 400)
+        ok("edit", id, "--font-size", "30")
+        let shown = ok("show", "Rótulos", "--format", "json")
+        XCTAssertEqual(shown["items"]?.array.first?["content"]?["fontSize"]?.doubleValue, 30)
+        // Out of range, not a number, or not a text element.
+        fails(["edit", id, "--font-size", "401"], code: "invalid", exit: 2)
+        fails(["edit", id, "--font-size", "big"], code: "invalid", exit: 2)
+        fails(["add", "note", "Rótulos", "x", "--element", "sticky", "--font-size", "30"], code: "invalid", exit: 2)
+        ok("edit", id, "--element", "sticky")
+        XCTAssertNil(ok("show", "Rótulos", "--format", "json")["items"]?.array.first?["content"]?["fontSize"], "another element drops the size")
+        fails(["edit", id, "--font-size", "30"], code: "invalid", exit: 2)
+    }
 }
+

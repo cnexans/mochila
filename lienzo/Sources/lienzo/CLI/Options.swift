@@ -91,6 +91,16 @@ enum Parse {
         return .some(v)
     }
 
+    /// `--font-size`: a number (8…400) or `default`.
+    static func fontSize(_ raw: String?) throws -> Double?? {
+        guard let raw else { return nil }
+        if ["default", "auto", "none", "null", ""].contains(raw.lowercased()) { return .some(nil) }
+        guard let v = Double(raw), v.isFinite else {
+            throw LienzoError(.invalid, "--font-size expects a number or 'default', got '\(raw)'")
+        }
+        return .some(v)
+    }
+
     static func positive(_ value: Double?, flag: String) throws -> Double? {
         guard let value else { return nil }
         guard value > 0, value.isFinite else { throw LienzoError(.invalid, "\(flag) must be a positive number") }

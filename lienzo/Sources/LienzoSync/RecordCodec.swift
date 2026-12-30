@@ -21,8 +21,8 @@ public enum LienzoSyncCodec {
     public static let connectionKeys = ["color", "createdAt", "fromId", "id", "label", "style", "toId"]
     /// Present only when the connection has them: a connection without a shape encodes as it did before shapes existed.
     public static let optionalConnectionKeys = ["points", "shape"]
-    /// Content fields by name; all strings except `titleEdited` (bool).
-    public static let contentKeys = ["assetId", "channel", "contentType", "icon", "iconAssetId", "imageAssetId", "imageURL", "linkedBoardId",
+    /// Content fields by name; all strings except `titleEdited` (bool). `fontSize` is a real (hex string, as above).
+    public static let contentKeys = ["assetId", "channel", "contentType", "fontSize", "icon", "iconAssetId", "imageAssetId", "imageURL", "linkedBoardId",
                                      "linkedItemId", "look", "siteName", "summary", "text", "title", "titleEdited", "url", "videoId"]
     public static let assetContentKeys = ["assetId", "iconAssetId", "imageAssetId"]
 
@@ -253,13 +253,17 @@ public enum LienzoSyncCodec {
                 guard WireUUID(s) != nil else { throw fail("content." + member.key) }
             case (let k, .string(let s)) where assetContentKeys.contains(k):
                 guard SHA256Hex(s) != nil else { throw fail("content." + k) }
+            case ("fontSize", .string(let s)):
+                guard let v = LienzoSyncCodec.real(s), v > 0 else { throw fail("content.fontSize") }
             case (_, .string): break
             default: throw fail("content." + member.key)
             }
             content[member.key] = member.value
         }
-        // Only `lienzo.note.v2` carries a look, and always one.
-        guard (content["look"] != nil) == (type == ItemKind.elementSyncTypeID) else { throw fail("content.look") }
+        // Only `lienzo.note.v2` and `v3` carry a look, and always one; only `v3` carries a font size, and always one.
+        let element = type == ItemKind.elementSyncTypeID || type == ItemKind.scaledTextSyncTypeID
+        guard (content["look"] != nil) == element else { throw fail("content.look") }
+        guard (content["fontSize"] != nil) == (type == ItemKind.scaledTextSyncTypeID) else { throw fail("content.fontSize") }
         guard content["icon"] == nil || content["look"] != nil else { throw fail("content.icon") }
         guard case .int(let z)? = m["z"] else { throw fail("z") }
         let parent = try optUUID("parentItemId")

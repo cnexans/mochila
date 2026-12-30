@@ -15,6 +15,11 @@ final class SyncTypesTests: XCTestCase {
         XCTAssertEqual(ItemKind.fromSyncTypeID("lienzo.note.v2"), .note)
         XCTAssertEqual(Item(boardId: "b", kind: .note).syncTypeID, "lienzo.note.v1")
         XCTAssertEqual(Item(boardId: "b", kind: .note, content: try ElementPreset.required("queue").content(text: "")).syncTypeID, "lienzo.note.v2")
+        XCTAssertEqual(ItemKind.fromSyncTypeID("lienzo.note.v3"), .note)
+        var heading = try ElementPreset.required("text").content(text: "# Título")
+        XCTAssertEqual(Item(boardId: "b", kind: .note, content: heading).syncTypeID, "lienzo.note.v2")
+        heading.fontSize = 48
+        XCTAssertEqual(Item(boardId: "b", kind: .note, content: heading).syncTypeID, "lienzo.note.v3")
         for id in ["", "lienzo.unknown.v1", "lienzo.image.v2", "libreta.image.v1"] {
             XCTAssertNil(ItemKind.fromSyncTypeID(id))
         }

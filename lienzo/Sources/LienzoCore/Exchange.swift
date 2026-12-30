@@ -419,6 +419,8 @@ extension Writer {
             n.w = i.w.isFinite && i.w > 0 ? min(i.w, Geometry.maxSize) : i.kind.defaultWidth
             if let h = i.h { n.h = h.isFinite && h > 0 ? min(h, Geometry.maxSize) : nil }
             if i.kind == .note, let text = i.content.text { n.content.text = Self.remapDeepLinks(in: text, map: map) }
+            // Only text elements have a size, kept within its range.
+            n.content.fontSize = i.kind == .note ? TextScale.sanitized(i.content.fontSize, look: i.content.look) : nil
             n.deleted = false
             n.createdAt = createdAt(itemIndex[i.id])
             n.version = 0

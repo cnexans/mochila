@@ -20,6 +20,9 @@ struct AddCommand: ParsableCommand {
         var column: String?
         @Option(help: "Draw it as a sticky note, free text, a shape or a system piece (queue, database…; list below).")
         var element: String?
+        @Option(name: .customLong("font-size"),
+                help: ArgumentHelp("Size of the letters of free text (8…400, default 18; implies --element text). Good for headings.", valueName: "n"))
+        var fontSize: Double?
         @Option(help: "Width in px (default 220, or the element's own).") var w: Double?
         @OptionGroup var placement: PlacementOptions
         @OptionGroup var common: CommonOptions
@@ -29,7 +32,7 @@ struct AddCommand: ParsableCommand {
             let ctx = CLIContext(common, output)
             let body = text == "-" ? String(decoding: try Parse.readInput("-"), as: UTF8.self)
                 .trimmingCharacters(in: .newlines) : text
-            ctx.emit(try ctx.service().addNote(board: board, text: body, element: element, input: try placement.cardInput(column: column, w: w)))
+            ctx.emit(try ctx.service().addNote(board: board, text: body, element: element, fontSize: fontSize, input: try placement.cardInput(column: column, w: w)))
         }
     }
 

@@ -1,5 +1,5 @@
 {
-  "description": "Board 'Proyecto' under a hidden parent: a column with two cards, a free note with deep links (visible child, hidden board), a connection, a child-board card (visible), a ref card to a hidden board's card, an image, a note drawn as a diamond, a link card with its preview image and a video card with its poster. Visible: Proyecto and Hijo.",
+  "description": "Board 'Proyecto' under a hidden parent: a column with two cards, a free note with deep links (visible child, hidden board), a connection, a child-board card (visible), a ref card to a hidden board's card, an image, a note drawn as a diamond, a text element with its own size (lienzo.note.v3), a link card with its preview image and a video card with its poster. Visible: Proyecto and Hijo.",
   "boards": [
     {
       "id": "parentx2aa",
@@ -257,6 +257,25 @@
       "deleted": 0
     },
     {
+      "id": "titlex2aaa",
+      "board_id": "tabqer2aaa",
+      "kind": "note",
+      "x": 700,
+      "y": -120,
+      "w": 693,
+      "h": null,
+      "z": 21,
+      "color": null,
+      "parent_item_id": null,
+      "sort_index": 0.0,
+      "content": "{\"fontSize\":48,\"look\":\"text\",\"text\":\"# Proyecto\"}",
+      "created_at": 1765000000.255,
+      "updated_at": 1765000005.25,
+      "updated_by": "agent:cli",
+      "version": 2,
+      "deleted": 0
+    },
+    {
       "id": "decisx2aaa",
       "board_id": "tabqer2aaa",
       "kind": "note",
@@ -409,6 +428,11 @@
       "kind": "item",
       "local": "decisx2aaa",
       "logical": "d41c3a90-6b1e-4f07-9d55-1c0f8e2b7a63"
+    },
+    {
+      "kind": "item",
+      "local": "titlex2aaa",
+      "logical": "a3f1c2d4-5e6b-4c7d-8e9f-0a1b2c3d4e5f"
     }
   ],
   "export": {

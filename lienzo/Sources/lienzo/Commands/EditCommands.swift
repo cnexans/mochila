@@ -5,7 +5,7 @@ import LienzoCore
 struct EditCommand: ParsableCommand {
     static let configuration = CommandConfiguration(
         commandName: "edit",
-        abstract: "Change a card: text (notes), title, url, color, size, position or column.")
+        abstract: "Change a card: text (notes), title, url, color, size, font size (text elements), position or column.")
 
     @Argument(help: "Card reference (id, prefix, <board>#<title>, lienzo:// link).") var item: String
     @Option(help: "New markdown text (notes; '-' reads stdin).") var text: String?
@@ -14,6 +14,9 @@ struct EditCommand: ParsableCommand {
     @Option(help: "New summary (link).") var summary: String?
     @Option(help: "Turn a note into an element: sticky, text, a shape or a system piece (list in 'add note --help'); 'note' for the plain card.")
     var element: String?
+    @Option(name: .customLong("font-size"),
+            help: ArgumentHelp("Size of the letters of a text element (8…400; default 18), or 'default'.", valueName: "n|default"))
+    var fontSize: String?
     @Option(help: "Color: white, yellow, green, blue, red, purple, or default to clear.") var color: String?
     @Option(help: "Width in px.") var w: Double?
     @Option(help: ArgumentHelp("Height in px, or 'auto'.", valueName: "n|auto")) var h: String?
@@ -36,6 +39,7 @@ struct EditCommand: ParsableCommand {
         patch.url = url
         patch.summary = summary
         patch.element = try element.map(ElementPreset.required)
+        patch.fontSize = try Parse.fontSize(fontSize)
         patch.color = try Parse.color(color)
         patch.w = try Parse.positive(w, flag: "--w")
         patch.h = try Parse.height(h)

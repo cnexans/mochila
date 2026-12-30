@@ -1,0 +1,2605 @@
+{
+  "steps" : [
+    {
+      "do" : "apply",
+      "out" : {
+        "batch" : "@add",
+        "changes" : 5,
+        "created" : [
+          {
+            "entity" : "item",
+            "id" : "@h",
+            "kind" : "note",
+            "op" : 0,
+            "ref" : "h"
+          },
+          {
+            "entity" : "item",
+            "id" : "@s",
+            "kind" : "note",
+            "op" : 1,
+            "ref" : "s"
+          },
+          {
+            "entity" : "item",
+            "id" : "@wide",
+            "kind" : "note",
+            "op" : 2,
+            "ref" : "wide"
+          },
+          {
+            "entity" : "item",
+            "id" : "@n",
+            "kind" : "note",
+            "op" : 3,
+            "ref" : "n"
+          },
+          {
+            "entity" : "item",
+            "id" : "@st",
+            "kind" : "note",
+            "op" : 4,
+            "ref" : "st"
+          }
+        ],
+        "refs" : {
+          "h" : "@h",
+          "n" : "@n",
+          "s" : "@s",
+          "st" : "@st",
+          "wide" : "@wide"
+        },
+        "status" : "applied"
+      },
+      "step" : 0
+    },
+    {
+      "do" : "boardSnapshot",
+      "out" : {
+        "board" : {
+          "deleted" : false,
+          "id" : "bbtext2222",
+          "permission" : "free",
+          "title" : "Rótulos",
+          "updatedBy" : "user",
+          "version" : 1
+        },
+        "connections" : [
+
+        ],
+        "items" : [
+          {
+            "boardId" : "bbtext2222",
+            "content" : {
+              "fontSize" : 48,
+              "look" : "text",
+              "text" : "# Lanzamiento"
+            },
+            "deleted" : false,
+            "id" : "@h",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 693,
+            "x" : 0,
+            "y" : 0,
+            "z" : 1
+          },
+          {
+            "boardId" : "bbtext2222",
+            "content" : {
+              "fontSize" : 30,
+              "look" : "text",
+              "text" : "Subtítulo"
+            },
+            "deleted" : false,
+            "id" : "@s",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 433,
+            "x" : 0,
+            "y" : 200,
+            "z" : 2
+          },
+          {
+            "boardId" : "bbtext2222",
+            "content" : {
+              "fontSize" : 64,
+              "look" : "text",
+              "text" : "Con ancho"
+            },
+            "deleted" : false,
+            "id" : "@wide",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 300,
+            "x" : 0,
+            "y" : 400,
+            "z" : 3
+          },
+          {
+            "boardId" : "bbtext2222",
+            "content" : {
+              "look" : "text",
+              "text" : "Normal"
+            },
+            "deleted" : false,
+            "id" : "@n",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 260,
+            "x" : 0,
+            "y" : 600,
+            "z" : 4
+          },
+          {
+            "boardId" : "bbtext2222",
+            "content" : {
+              "look" : "sticky",
+              "text" : "Idea"
+            },
+            "deleted" : false,
+            "id" : "@st",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 180,
+            "x" : 800,
+            "y" : 0,
+            "z" : 5
+          }
+        ],
+        "path" : "/Rótulos"
+      },
+      "step" : 1
+    },
+    {
+      "do" : "apply",
+      "out" : {
+        "batch" : "@resize",
+        "changes" : 4,
+        "created" : [
+
+        ],
+        "refs" : {
+
+        },
+        "status" : "applied"
+      },
+      "step" : 2
+    },
+    {
+      "do" : "boardSnapshot",
+      "out" : {
+        "board" : {
+          "deleted" : false,
+          "id" : "bbtext2222",
+          "permission" : "free",
+          "title" : "Rótulos",
+          "updatedBy" : "user",
+          "version" : 1
+        },
+        "connections" : [
+
+        ],
+        "items" : [
+          {
+            "boardId" : "bbtext2222",
+            "content" : {
+              "fontSize" : 96,
+              "look" : "text",
+              "text" : "# Lanzamiento"
+            },
+            "deleted" : false,
+            "id" : "@h",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 2,
+            "w" : 1386,
+            "x" : 0,
+            "y" : 0,
+            "z" : 1
+          },
+          {
+            "boardId" : "bbtext2222",
+            "content" : {
+              "look" : "text",
+              "text" : "Subtítulo"
+            },
+            "deleted" : false,
+            "id" : "@s",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 2,
+            "w" : 260,
+            "x" : 0,
+            "y" : 200,
+            "z" : 2
+          },
+          {
+            "boardId" : "bbtext2222",
+            "content" : {
+              "fontSize" : 32,
+              "look" : "text",
+              "text" : "Con ancho"
+            },
+            "deleted" : false,
+            "id" : "@wide",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 2,
+            "w" : 500,
+            "x" : 0,
+            "y" : 400,
+            "z" : 3
+          },
+          {
+            "boardId" : "bbtext2222",
+            "content" : {
+              "fontSize" : 23.5,
+              "look" : "text",
+              "text" : "Normal"
+            },
+            "deleted" : false,
+            "h" : 80,
+            "id" : "@n",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 2,
+            "w" : 339,
+            "x" : 0,
+            "y" : 600,
+            "z" : 4
+          },
+          {
+            "boardId" : "bbtext2222",
+            "content" : {
+              "look" : "sticky",
+              "text" : "Idea"
+            },
+            "deleted" : false,
+            "id" : "@st",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 180,
+            "x" : 800,
+            "y" : 0,
+            "z" : 5
+          }
+        ],
+        "path" : "/Rótulos"
+      },
+      "step" : 3
+    },
+    {
+      "do" : "undo",
+      "out" : {
+        "cascaded" : [
+
+        ],
+        "conflicts" : [
+
+        ],
+        "restored" : [
+          {
+            "entity" : "item",
+            "id" : "@n"
+          },
+          {
+            "entity" : "item",
+            "id" : "@wide"
+          },
+          {
+            "entity" : "item",
+            "id" : "@s"
+          },
+          {
+            "entity" : "item",
+            "id" : "@h"
+          }
+        ],
+        "status" : "undone",
+        "undoBatchId" : "@W1",
+        "undoneBatchId" : "@resize"
+      },
+      "step" : 4
+    },
+    {
+      "do" : "boardSnapshot",
+      "out" : {
+        "board" : {
+          "deleted" : false,
+          "id" : "bbtext2222",
+          "permission" : "free",
+          "title" : "Rótulos",
+          "updatedBy" : "user",
+          "version" : 1
+        },
+        "connections" : [
+
+        ],
+        "items" : [
+          {
+            "boardId" : "bbtext2222",
+            "content" : {
+              "fontSize" : 48,
+              "look" : "text",
+              "text" : "# Lanzamiento"
+            },
+            "deleted" : false,
+            "id" : "@h",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 3,
+            "w" : 693,
+            "x" : 0,
+            "y" : 0,
+            "z" : 1
+          },
+          {
+            "boardId" : "bbtext2222",
+            "content" : {
+              "fontSize" : 30,
+              "look" : "text",
+              "text" : "Subtítulo"
+            },
+            "deleted" : false,
+            "id" : "@s",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 3,
+            "w" : 433,
+            "x" : 0,
+            "y" : 200,
+            "z" : 2
+          },
+          {
+            "boardId" : "bbtext2222",
+            "content" : {
+              "fontSize" : 64,
+              "look" : "text",
+              "text" : "Con ancho"
+            },
+            "deleted" : false,
+            "id" : "@wide",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 3,
+            "w" : 300,
+            "x" : 0,
+            "y" : 400,
+            "z" : 3
+          },
+          {
+            "boardId" : "bbtext2222",
+            "content" : {
+              "look" : "text",
+              "text" : "Normal"
+            },
+            "deleted" : false,
+            "id" : "@n",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 3,
+            "w" : 260,
+            "x" : 0,
+            "y" : 600,
+            "z" : 4
+          },
+          {
+            "boardId" : "bbtext2222",
+            "content" : {
+              "look" : "sticky",
+              "text" : "Idea"
+            },
+            "deleted" : false,
+            "id" : "@st",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 180,
+            "x" : 800,
+            "y" : 0,
+            "z" : 5
+          }
+        ],
+        "path" : "/Rótulos"
+      },
+      "step" : 5
+    },
+    {
+      "do" : "apply",
+      "out" : {
+        "error" : {
+          "code" : "invalid",
+          "hint" : "turn it into text first (element text)",
+          "message" : "op #0 (edit): fontSize only applies to text elements (card is sticky)"
+        }
+      },
+      "step" : 6
+    },
+    {
+      "do" : "apply",
+      "out" : {
+        "error" : {
+          "code" : "invalid",
+          "hint" : "add it with element text",
+          "message" : "op #0 (add): fontSize only applies to text elements"
+        }
+      },
+      "step" : 7
+    },
+    {
+      "do" : "apply",
+      "out" : {
+        "error" : {
+          "code" : "invalid",
+          "message" : "op #0 (add): \"element\" only applies to notes (kind is column)"
+        }
+      },
+      "step" : 8
+    },
+    {
+      "do" : "apply",
+      "out" : {
+        "error" : {
+          "code" : "invalid",
+          "hint" : "the default is 18; 'default' resets it",
+          "message" : "op #0 (edit): fontSize must be between 8 and 400 (got 401.0)"
+        }
+      },
+      "step" : 9
+    },
+    {
+      "do" : "apply",
+      "out" : {
+        "error" : {
+          "code" : "invalid",
+          "hint" : "the default is 18; 'default' resets it",
+          "message" : "op #0 (edit): fontSize must be between 8 and 400 (got 7.9)"
+        }
+      },
+      "step" : 10
+    },
+    {
+      "do" : "apply",
+      "out" : {
+        "error" : {
+          "code" : "invalid",
+          "message" : "op #0 (edit): 'fontSize' must be a number"
+        }
+      },
+      "step" : 11
+    },
+    {
+      "do" : "apply",
+      "out" : {
+        "changes" : 0,
+        "created" : [
+
+        ],
+        "refs" : {
+
+        }
+      },
+      "step" : 12
+    },
+    {
+      "do" : "apply",
+      "out" : {
+        "batch" : "@W2",
+        "changes" : 2,
+        "created" : [
+          {
+            "entity" : "item",
+            "id" : "@c",
+            "kind" : "column",
+            "op" : 0,
+            "ref" : "c"
+          },
+          {
+            "entity" : "item",
+            "id" : "@inside",
+            "kind" : "note",
+            "op" : 1,
+            "ref" : "inside"
+          }
+        ],
+        "refs" : {
+          "c" : "@c",
+          "inside" : "@inside"
+        },
+        "status" : "applied"
+      },
+      "step" : 13
+    },
+    {
+      "do" : "exportArchive",
+      "out" : {
+        "assets" : [
+
+        ],
+        "boards" : [
+          {
+            "deleted" : false,
+            "id" : "bbtext2222",
+            "permission" : "free",
+            "title" : "Rótulos",
+            "updatedBy" : "user",
+            "version" : 1
+          }
+        ],
+        "connections" : [
+
+        ],
+        "format" : "lienzo",
+        "items" : [
+          {
+            "boardId" : "bbtext2222",
+            "content" : {
+              "fontSize" : 48,
+              "look" : "text",
+              "text" : "# Lanzamiento"
+            },
+            "deleted" : false,
+            "id" : "@h",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 3,
+            "w" : 693,
+            "x" : 0,
+            "y" : 0,
+            "z" : 1
+          },
+          {
+            "boardId" : "bbtext2222",
+            "content" : {
+              "fontSize" : 30,
+              "look" : "text",
+              "text" : "Subtítulo"
+            },
+            "deleted" : false,
+            "id" : "@s",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 3,
+            "w" : 433,
+            "x" : 0,
+            "y" : 200,
+            "z" : 2
+          },
+          {
+            "boardId" : "bbtext2222",
+            "content" : {
+              "fontSize" : 64,
+              "look" : "text",
+              "text" : "Con ancho"
+            },
+            "deleted" : false,
+            "id" : "@wide",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 3,
+            "w" : 300,
+            "x" : 0,
+            "y" : 400,
+            "z" : 3
+          },
+          {
+            "boardId" : "bbtext2222",
+            "content" : {
+              "look" : "text",
+              "text" : "Normal"
+            },
+            "deleted" : false,
+            "id" : "@n",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 3,
+            "w" : 260,
+            "x" : 0,
+            "y" : 600,
+            "z" : 4
+          },
+          {
+            "boardId" : "bbtext2222",
+            "content" : {
+              "look" : "sticky",
+              "text" : "Idea"
+            },
+            "deleted" : false,
+            "id" : "@st",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 180,
+            "x" : 800,
+            "y" : 0,
+            "z" : 5
+          },
+          {
+            "boardId" : "bbtext2222",
+            "content" : {
+              "title" : "Col"
+            },
+            "deleted" : false,
+            "id" : "@c",
+            "kind" : "column",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 260,
+            "x" : 1200,
+            "y" : 0,
+            "z" : 6
+          },
+          {
+            "boardId" : "bbtext2222",
+            "content" : {
+              "fontSize" : 40,
+              "look" : "text",
+              "text" : "En columna"
+            },
+            "deleted" : false,
+            "id" : "@inside",
+            "kind" : "note",
+            "parentItemId" : "@c",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 578,
+            "x" : 1212,
+            "y" : 44,
+            "z" : 7
+          }
+        ],
+        "root" : "bbtext2222",
+        "version" : 1
+      },
+      "step" : 14
+    },
+    {
+      "do" : "apply",
+      "out" : {
+        "batch" : "@turn",
+        "changes" : 2,
+        "created" : [
+
+        ],
+        "refs" : {
+
+        },
+        "status" : "applied"
+      },
+      "step" : 15
+    },
+    {
+      "do" : "boardSnapshot",
+      "out" : {
+        "board" : {
+          "deleted" : false,
+          "id" : "bbtext2222",
+          "permission" : "free",
+          "title" : "Rótulos",
+          "updatedBy" : "user",
+          "version" : 1
+        },
+        "connections" : [
+
+        ],
+        "items" : [
+          {
+            "boardId" : "bbtext2222",
+            "content" : {
+              "text" : "# Lanzamiento"
+            },
+            "deleted" : false,
+            "id" : "@h",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 4,
+            "w" : 220,
+            "x" : 0,
+            "y" : 0,
+            "z" : 1
+          },
+          {
+            "boardId" : "bbtext2222",
+            "content" : {
+              "look" : "sticky",
+              "text" : "Subtítulo"
+            },
+            "deleted" : false,
+            "id" : "@s",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 4,
+            "w" : 180,
+            "x" : 0,
+            "y" : 200,
+            "z" : 2
+          },
+          {
+            "boardId" : "bbtext2222",
+            "content" : {
+              "fontSize" : 64,
+              "look" : "text",
+              "text" : "Con ancho"
+            },
+            "deleted" : false,
+            "id" : "@wide",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 3,
+            "w" : 300,
+            "x" : 0,
+            "y" : 400,
+            "z" : 3
+          },
+          {
+            "boardId" : "bbtext2222",
+            "content" : {
+              "look" : "text",
+              "text" : "Normal"
+            },
+            "deleted" : false,
+            "id" : "@n",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 3,
+            "w" : 260,
+            "x" : 0,
+            "y" : 600,
+            "z" : 4
+          },
+          {
+            "boardId" : "bbtext2222",
+            "content" : {
+              "look" : "sticky",
+              "text" : "Idea"
+            },
+            "deleted" : false,
+            "id" : "@st",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 180,
+            "x" : 800,
+            "y" : 0,
+            "z" : 5
+          },
+          {
+            "boardId" : "bbtext2222",
+            "content" : {
+              "title" : "Col"
+            },
+            "deleted" : false,
+            "id" : "@c",
+            "kind" : "column",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 260,
+            "x" : 1200,
+            "y" : 0,
+            "z" : 6
+          },
+          {
+            "boardId" : "bbtext2222",
+            "content" : {
+              "fontSize" : 40,
+              "look" : "text",
+              "text" : "En columna"
+            },
+            "deleted" : false,
+            "id" : "@inside",
+            "kind" : "note",
+            "parentItemId" : "@c",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 578,
+            "x" : 1212,
+            "y" : 44,
+            "z" : 7
+          }
+        ],
+        "path" : "/Rótulos"
+      },
+      "step" : 16
+    },
+    {
+      "do" : "importArchive",
+      "out" : {
+        "assetCount" : 0,
+        "boardCount" : 1,
+        "connectionCount" : 0,
+        "idMap" : {
+          "@c" : "@I1",
+          "@h" : "@I2",
+          "@inside" : "@I7",
+          "@n" : "@I5",
+          "@s" : "@I3",
+          "@st" : "@I6",
+          "@wide" : "@I4",
+          "bbtext2222" : "@B1"
+        },
+        "itemCount" : 7,
+        "rootBoardId" : "@B1"
+      },
+      "step" : 17
+    },
+    {
+      "do" : "importArchive",
+      "out" : {
+        "assetCount" : 0,
+        "boardCount" : 1,
+        "connectionCount" : 0,
+        "idMap" : {
+          "tsbig22222" : "@I8",
+          "tsdflt2222" : "@I11",
+          "tsfine2222" : "@I10",
+          "tsfutr2222" : "@I15",
+          "tslink2222" : "@I14",
+          "tsplan2222" : "@I13",
+          "tsroot2222" : "@B2",
+          "tsstky2222" : "@I12",
+          "tstiny2222" : "@I9"
+        },
+        "itemCount" : 8,
+        "rootBoardId" : "@B2"
+      },
+      "step" : 18
+    },
+    {
+      "do" : "snapshot",
+      "out" : {
+        "assets" : [
+
+        ],
+        "batches" : [
+          {
+            "actor" : "user",
+            "id" : "@seed",
+            "intent" : "seed",
+            "status" : "applied"
+          },
+          {
+            "actor" : "user",
+            "id" : "@add",
+            "status" : "applied"
+          },
+          {
+            "actor" : "user",
+            "id" : "@resize",
+            "status" : "undone"
+          },
+          {
+            "actor" : "user",
+            "id" : "@W1",
+            "intent" : "undo @resize",
+            "status" : "applied",
+            "undoOf" : "@resize"
+          },
+          {
+            "actor" : "user",
+            "id" : "@W2",
+            "status" : "applied"
+          },
+          {
+            "actor" : "user",
+            "id" : "@turn",
+            "status" : "applied"
+          },
+          {
+            "actor" : "user",
+            "id" : "@W3",
+            "status" : "applied"
+          },
+          {
+            "actor" : "user",
+            "id" : "@W4",
+            "status" : "applied"
+          }
+        ],
+        "boards" : [
+          {
+            "deleted" : false,
+            "id" : "bbtext2222",
+            "permission" : "free",
+            "title" : "Rótulos",
+            "updatedBy" : "user",
+            "version" : 1
+          },
+          {
+            "deleted" : false,
+            "id" : "@B1",
+            "permission" : "free",
+            "title" : "Rótulos",
+            "updatedBy" : "user",
+            "version" : 1
+          },
+          {
+            "deleted" : false,
+            "id" : "@B2",
+            "permission" : "free",
+            "title" : "Tamaños de texto",
+            "updatedBy" : "user",
+            "version" : 1
+          }
+        ],
+        "boardsFts" : [
+          {
+            "boardId" : "@B1",
+            "title" : "Rótulos"
+          },
+          {
+            "boardId" : "@B2",
+            "title" : "Tamaños de texto"
+          },
+          {
+            "boardId" : "bbtext2222",
+            "title" : "Rótulos"
+          }
+        ],
+        "changes" : [
+          {
+            "actor" : "user",
+            "after" : {
+              "deleted" : false,
+              "id" : "bbtext2222",
+              "permission" : "free",
+              "title" : "Rótulos",
+              "updatedBy" : "user",
+              "version" : 1
+            },
+            "batchId" : "@seed",
+            "boardId" : "bbtext2222",
+            "entity" : "board",
+            "entityId" : "bbtext2222",
+            "op" : "create",
+            "seq" : 1
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "bbtext2222",
+              "content" : {
+                "fontSize" : 48,
+                "look" : "text",
+                "text" : "# Lanzamiento"
+              },
+              "deleted" : false,
+              "id" : "@h",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 693,
+              "x" : 0,
+              "y" : 0,
+              "z" : 1
+            },
+            "batchId" : "@add",
+            "boardId" : "bbtext2222",
+            "entity" : "item",
+            "entityId" : "@h",
+            "op" : "create",
+            "seq" : 2
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "bbtext2222",
+              "content" : {
+                "fontSize" : 30,
+                "look" : "text",
+                "text" : "Subtítulo"
+              },
+              "deleted" : false,
+              "id" : "@s",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 433,
+              "x" : 0,
+              "y" : 200,
+              "z" : 2
+            },
+            "batchId" : "@add",
+            "boardId" : "bbtext2222",
+            "entity" : "item",
+            "entityId" : "@s",
+            "op" : "create",
+            "seq" : 3
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "bbtext2222",
+              "content" : {
+                "fontSize" : 64,
+                "look" : "text",
+                "text" : "Con ancho"
+              },
+              "deleted" : false,
+              "id" : "@wide",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 300,
+              "x" : 0,
+              "y" : 400,
+              "z" : 3
+            },
+            "batchId" : "@add",
+            "boardId" : "bbtext2222",
+            "entity" : "item",
+            "entityId" : "@wide",
+            "op" : "create",
+            "seq" : 4
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "bbtext2222",
+              "content" : {
+                "look" : "text",
+                "text" : "Normal"
+              },
+              "deleted" : false,
+              "id" : "@n",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 260,
+              "x" : 0,
+              "y" : 600,
+              "z" : 4
+            },
+            "batchId" : "@add",
+            "boardId" : "bbtext2222",
+            "entity" : "item",
+            "entityId" : "@n",
+            "op" : "create",
+            "seq" : 5
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "bbtext2222",
+              "content" : {
+                "look" : "sticky",
+                "text" : "Idea"
+              },
+              "deleted" : false,
+              "id" : "@st",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 180,
+              "x" : 800,
+              "y" : 0,
+              "z" : 5
+            },
+            "batchId" : "@add",
+            "boardId" : "bbtext2222",
+            "entity" : "item",
+            "entityId" : "@st",
+            "op" : "create",
+            "seq" : 6
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "bbtext2222",
+              "content" : {
+                "fontSize" : 96,
+                "look" : "text",
+                "text" : "# Lanzamiento"
+              },
+              "deleted" : false,
+              "id" : "@h",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 2,
+              "w" : 1386,
+              "x" : 0,
+              "y" : 0,
+              "z" : 1
+            },
+            "batchId" : "@resize",
+            "before" : {
+              "boardId" : "bbtext2222",
+              "content" : {
+                "fontSize" : 48,
+                "look" : "text",
+                "text" : "# Lanzamiento"
+              },
+              "deleted" : false,
+              "id" : "@h",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 693,
+              "x" : 0,
+              "y" : 0,
+              "z" : 1
+            },
+            "boardId" : "bbtext2222",
+            "entity" : "item",
+            "entityId" : "@h",
+            "op" : "update",
+            "seq" : 7
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "bbtext2222",
+              "content" : {
+                "look" : "text",
+                "text" : "Subtítulo"
+              },
+              "deleted" : false,
+              "id" : "@s",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 2,
+              "w" : 260,
+              "x" : 0,
+              "y" : 200,
+              "z" : 2
+            },
+            "batchId" : "@resize",
+            "before" : {
+              "boardId" : "bbtext2222",
+              "content" : {
+                "fontSize" : 30,
+                "look" : "text",
+                "text" : "Subtítulo"
+              },
+              "deleted" : false,
+              "id" : "@s",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 433,
+              "x" : 0,
+              "y" : 200,
+              "z" : 2
+            },
+            "boardId" : "bbtext2222",
+            "entity" : "item",
+            "entityId" : "@s",
+            "op" : "update",
+            "seq" : 8
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "bbtext2222",
+              "content" : {
+                "fontSize" : 32,
+                "look" : "text",
+                "text" : "Con ancho"
+              },
+              "deleted" : false,
+              "id" : "@wide",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 2,
+              "w" : 500,
+              "x" : 0,
+              "y" : 400,
+              "z" : 3
+            },
+            "batchId" : "@resize",
+            "before" : {
+              "boardId" : "bbtext2222",
+              "content" : {
+                "fontSize" : 64,
+                "look" : "text",
+                "text" : "Con ancho"
+              },
+              "deleted" : false,
+              "id" : "@wide",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 300,
+              "x" : 0,
+              "y" : 400,
+              "z" : 3
+            },
+            "boardId" : "bbtext2222",
+            "entity" : "item",
+            "entityId" : "@wide",
+            "op" : "update",
+            "seq" : 9
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "bbtext2222",
+              "content" : {
+                "fontSize" : 23.5,
+                "look" : "text",
+                "text" : "Normal"
+              },
+              "deleted" : false,
+              "h" : 80,
+              "id" : "@n",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 2,
+              "w" : 339,
+              "x" : 0,
+              "y" : 600,
+              "z" : 4
+            },
+            "batchId" : "@resize",
+            "before" : {
+              "boardId" : "bbtext2222",
+              "content" : {
+                "look" : "text",
+                "text" : "Normal"
+              },
+              "deleted" : false,
+              "id" : "@n",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 260,
+              "x" : 0,
+              "y" : 600,
+              "z" : 4
+            },
+            "boardId" : "bbtext2222",
+            "entity" : "item",
+            "entityId" : "@n",
+            "op" : "update",
+            "seq" : 10
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "bbtext2222",
+              "content" : {
+                "look" : "text",
+                "text" : "Normal"
+              },
+              "deleted" : false,
+              "id" : "@n",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 3,
+              "w" : 260,
+              "x" : 0,
+              "y" : 600,
+              "z" : 4
+            },
+            "batchId" : "@W1",
+            "before" : {
+              "boardId" : "bbtext2222",
+              "content" : {
+                "fontSize" : 23.5,
+                "look" : "text",
+                "text" : "Normal"
+              },
+              "deleted" : false,
+              "h" : 80,
+              "id" : "@n",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 2,
+              "w" : 339,
+              "x" : 0,
+              "y" : 600,
+              "z" : 4
+            },
+            "boardId" : "bbtext2222",
+            "entity" : "item",
+            "entityId" : "@n",
+            "op" : "update",
+            "seq" : 11
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "bbtext2222",
+              "content" : {
+                "fontSize" : 64,
+                "look" : "text",
+                "text" : "Con ancho"
+              },
+              "deleted" : false,
+              "id" : "@wide",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 3,
+              "w" : 300,
+              "x" : 0,
+              "y" : 400,
+              "z" : 3
+            },
+            "batchId" : "@W1",
+            "before" : {
+              "boardId" : "bbtext2222",
+              "content" : {
+                "fontSize" : 32,
+                "look" : "text",
+                "text" : "Con ancho"
+              },
+              "deleted" : false,
+              "id" : "@wide",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 2,
+              "w" : 500,
+              "x" : 0,
+              "y" : 400,
+              "z" : 3
+            },
+            "boardId" : "bbtext2222",
+            "entity" : "item",
+            "entityId" : "@wide",
+            "op" : "update",
+            "seq" : 12
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "bbtext2222",
+              "content" : {
+                "fontSize" : 30,
+                "look" : "text",
+                "text" : "Subtítulo"
+              },
+              "deleted" : false,
+              "id" : "@s",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 3,
+              "w" : 433,
+              "x" : 0,
+              "y" : 200,
+              "z" : 2
+            },
+            "batchId" : "@W1",
+            "before" : {
+              "boardId" : "bbtext2222",
+              "content" : {
+                "look" : "text",
+                "text" : "Subtítulo"
+              },
+              "deleted" : false,
+              "id" : "@s",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 2,
+              "w" : 260,
+              "x" : 0,
+              "y" : 200,
+              "z" : 2
+            },
+            "boardId" : "bbtext2222",
+            "entity" : "item",
+            "entityId" : "@s",
+            "op" : "update",
+            "seq" : 13
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "bbtext2222",
+              "content" : {
+                "fontSize" : 48,
+                "look" : "text",
+                "text" : "# Lanzamiento"
+              },
+              "deleted" : false,
+              "id" : "@h",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 3,
+              "w" : 693,
+              "x" : 0,
+              "y" : 0,
+              "z" : 1
+            },
+            "batchId" : "@W1",
+            "before" : {
+              "boardId" : "bbtext2222",
+              "content" : {
+                "fontSize" : 96,
+                "look" : "text",
+                "text" : "# Lanzamiento"
+              },
+              "deleted" : false,
+              "id" : "@h",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 2,
+              "w" : 1386,
+              "x" : 0,
+              "y" : 0,
+              "z" : 1
+            },
+            "boardId" : "bbtext2222",
+            "entity" : "item",
+            "entityId" : "@h",
+            "op" : "update",
+            "seq" : 14
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "bbtext2222",
+              "content" : {
+                "title" : "Col"
+              },
+              "deleted" : false,
+              "id" : "@c",
+              "kind" : "column",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 260,
+              "x" : 1200,
+              "y" : 0,
+              "z" : 6
+            },
+            "batchId" : "@W2",
+            "boardId" : "bbtext2222",
+            "entity" : "item",
+            "entityId" : "@c",
+            "op" : "create",
+            "seq" : 15
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "bbtext2222",
+              "content" : {
+                "fontSize" : 40,
+                "look" : "text",
+                "text" : "En columna"
+              },
+              "deleted" : false,
+              "id" : "@inside",
+              "kind" : "note",
+              "parentItemId" : "@c",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 578,
+              "x" : 1212,
+              "y" : 44,
+              "z" : 7
+            },
+            "batchId" : "@W2",
+            "boardId" : "bbtext2222",
+            "entity" : "item",
+            "entityId" : "@inside",
+            "op" : "create",
+            "seq" : 16
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "bbtext2222",
+              "content" : {
+                "look" : "sticky",
+                "text" : "Subtítulo"
+              },
+              "deleted" : false,
+              "id" : "@s",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 4,
+              "w" : 180,
+              "x" : 0,
+              "y" : 200,
+              "z" : 2
+            },
+            "batchId" : "@turn",
+            "before" : {
+              "boardId" : "bbtext2222",
+              "content" : {
+                "fontSize" : 30,
+                "look" : "text",
+                "text" : "Subtítulo"
+              },
+              "deleted" : false,
+              "id" : "@s",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 3,
+              "w" : 433,
+              "x" : 0,
+              "y" : 200,
+              "z" : 2
+            },
+            "boardId" : "bbtext2222",
+            "entity" : "item",
+            "entityId" : "@s",
+            "op" : "update",
+            "seq" : 17
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "bbtext2222",
+              "content" : {
+                "text" : "# Lanzamiento"
+              },
+              "deleted" : false,
+              "id" : "@h",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 4,
+              "w" : 220,
+              "x" : 0,
+              "y" : 0,
+              "z" : 1
+            },
+            "batchId" : "@turn",
+            "before" : {
+              "boardId" : "bbtext2222",
+              "content" : {
+                "fontSize" : 48,
+                "look" : "text",
+                "text" : "# Lanzamiento"
+              },
+              "deleted" : false,
+              "id" : "@h",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 3,
+              "w" : 693,
+              "x" : 0,
+              "y" : 0,
+              "z" : 1
+            },
+            "boardId" : "bbtext2222",
+            "entity" : "item",
+            "entityId" : "@h",
+            "op" : "update",
+            "seq" : 18
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "deleted" : false,
+              "id" : "@B1",
+              "permission" : "free",
+              "title" : "Rótulos",
+              "updatedBy" : "user",
+              "version" : 1
+            },
+            "batchId" : "@W3",
+            "boardId" : "@B1",
+            "entity" : "board",
+            "entityId" : "@B1",
+            "op" : "create",
+            "seq" : 19
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "@B1",
+              "content" : {
+                "title" : "Col"
+              },
+              "deleted" : false,
+              "id" : "@I1",
+              "kind" : "column",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 260,
+              "x" : 1200,
+              "y" : 0,
+              "z" : 6
+            },
+            "batchId" : "@W3",
+            "boardId" : "@B1",
+            "entity" : "item",
+            "entityId" : "@I1",
+            "op" : "create",
+            "seq" : 20
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "@B1",
+              "content" : {
+                "fontSize" : 48,
+                "look" : "text",
+                "text" : "# Lanzamiento"
+              },
+              "deleted" : false,
+              "id" : "@I2",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 693,
+              "x" : 0,
+              "y" : 0,
+              "z" : 1
+            },
+            "batchId" : "@W3",
+            "boardId" : "@B1",
+            "entity" : "item",
+            "entityId" : "@I2",
+            "op" : "create",
+            "seq" : 21
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "@B1",
+              "content" : {
+                "fontSize" : 30,
+                "look" : "text",
+                "text" : "Subtítulo"
+              },
+              "deleted" : false,
+              "id" : "@I3",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 433,
+              "x" : 0,
+              "y" : 200,
+              "z" : 2
+            },
+            "batchId" : "@W3",
+            "boardId" : "@B1",
+            "entity" : "item",
+            "entityId" : "@I3",
+            "op" : "create",
+            "seq" : 22
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "@B1",
+              "content" : {
+                "fontSize" : 64,
+                "look" : "text",
+                "text" : "Con ancho"
+              },
+              "deleted" : false,
+              "id" : "@I4",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 300,
+              "x" : 0,
+              "y" : 400,
+              "z" : 3
+            },
+            "batchId" : "@W3",
+            "boardId" : "@B1",
+            "entity" : "item",
+            "entityId" : "@I4",
+            "op" : "create",
+            "seq" : 23
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "@B1",
+              "content" : {
+                "look" : "text",
+                "text" : "Normal"
+              },
+              "deleted" : false,
+              "id" : "@I5",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 260,
+              "x" : 0,
+              "y" : 600,
+              "z" : 4
+            },
+            "batchId" : "@W3",
+            "boardId" : "@B1",
+            "entity" : "item",
+            "entityId" : "@I5",
+            "op" : "create",
+            "seq" : 24
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "@B1",
+              "content" : {
+                "look" : "sticky",
+                "text" : "Idea"
+              },
+              "deleted" : false,
+              "id" : "@I6",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 180,
+              "x" : 800,
+              "y" : 0,
+              "z" : 5
+            },
+            "batchId" : "@W3",
+            "boardId" : "@B1",
+            "entity" : "item",
+            "entityId" : "@I6",
+            "op" : "create",
+            "seq" : 25
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "@B1",
+              "content" : {
+                "fontSize" : 40,
+                "look" : "text",
+                "text" : "En columna"
+              },
+              "deleted" : false,
+              "id" : "@I7",
+              "kind" : "note",
+              "parentItemId" : "@I1",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 578,
+              "x" : 1212,
+              "y" : 44,
+              "z" : 7
+            },
+            "batchId" : "@W3",
+            "boardId" : "@B1",
+            "entity" : "item",
+            "entityId" : "@I7",
+            "op" : "create",
+            "seq" : 26
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "deleted" : false,
+              "id" : "@B2",
+              "permission" : "free",
+              "title" : "Tamaños de texto",
+              "updatedBy" : "user",
+              "version" : 1
+            },
+            "batchId" : "@W4",
+            "boardId" : "@B2",
+            "entity" : "board",
+            "entityId" : "@B2",
+            "op" : "create",
+            "seq" : 27
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "@B2",
+              "content" : {
+                "fontSize" : 400,
+                "look" : "text",
+                "text" : "Enorme"
+              },
+              "deleted" : false,
+              "id" : "@I8",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 260,
+              "x" : 0,
+              "y" : 0,
+              "z" : 1
+            },
+            "batchId" : "@W4",
+            "boardId" : "@B2",
+            "entity" : "item",
+            "entityId" : "@I8",
+            "op" : "create",
+            "seq" : 28
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "@B2",
+              "content" : {
+                "fontSize" : 8,
+                "look" : "text",
+                "text" : "Diminuto"
+              },
+              "deleted" : false,
+              "id" : "@I9",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 260,
+              "x" : 300,
+              "y" : 0,
+              "z" : 1
+            },
+            "batchId" : "@W4",
+            "boardId" : "@B2",
+            "entity" : "item",
+            "entityId" : "@I9",
+            "op" : "create",
+            "seq" : 29
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "@B2",
+              "content" : {
+                "fontSize" : 48,
+                "look" : "text",
+                "text" : "Título"
+              },
+              "deleted" : false,
+              "h" : 120,
+              "id" : "@I10",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 693,
+              "x" : 600,
+              "y" : 0,
+              "z" : 1
+            },
+            "batchId" : "@W4",
+            "boardId" : "@B2",
+            "entity" : "item",
+            "entityId" : "@I10",
+            "op" : "create",
+            "seq" : 30
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "@B2",
+              "content" : {
+                "look" : "text",
+                "text" : "Por defecto"
+              },
+              "deleted" : false,
+              "id" : "@I11",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 260,
+              "x" : 900,
+              "y" : 0,
+              "z" : 1
+            },
+            "batchId" : "@W4",
+            "boardId" : "@B2",
+            "entity" : "item",
+            "entityId" : "@I11",
+            "op" : "create",
+            "seq" : 31
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "@B2",
+              "content" : {
+                "look" : "sticky",
+                "text" : "Adhesiva"
+              },
+              "deleted" : false,
+              "id" : "@I12",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 180,
+              "x" : 1200,
+              "y" : 0,
+              "z" : 1
+            },
+            "batchId" : "@W4",
+            "boardId" : "@B2",
+            "entity" : "item",
+            "entityId" : "@I12",
+            "op" : "create",
+            "seq" : 32
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "@B2",
+              "content" : {
+                "text" : "Nota"
+              },
+              "deleted" : false,
+              "id" : "@I13",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 220,
+              "x" : 1500,
+              "y" : 0,
+              "z" : 1
+            },
+            "batchId" : "@W4",
+            "boardId" : "@B2",
+            "entity" : "item",
+            "entityId" : "@I13",
+            "op" : "create",
+            "seq" : 33
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "@B2",
+              "content" : {
+                "title" : "Ejemplo",
+                "url" : "https://example.com/"
+              },
+              "deleted" : false,
+              "id" : "@I14",
+              "kind" : "link",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 260,
+              "x" : 1800,
+              "y" : 0,
+              "z" : 1
+            },
+            "batchId" : "@W4",
+            "boardId" : "@B2",
+            "entity" : "item",
+            "entityId" : "@I14",
+            "op" : "create",
+            "seq" : 34
+          },
+          {
+            "actor" : "user",
+            "after" : {
+              "boardId" : "@B2",
+              "content" : {
+                "look" : "banner",
+                "text" : "Futuro"
+              },
+              "deleted" : false,
+              "id" : "@I15",
+              "kind" : "note",
+              "sortIndex" : 0,
+              "updatedBy" : "user",
+              "version" : 1,
+              "w" : 260,
+              "x" : 2100,
+              "y" : 0,
+              "z" : 1
+            },
+            "batchId" : "@W4",
+            "boardId" : "@B2",
+            "entity" : "item",
+            "entityId" : "@I15",
+            "op" : "create",
+            "seq" : 35
+          }
+        ],
+        "connections" : [
+
+        ],
+        "items" : [
+          {
+            "boardId" : "bbtext2222",
+            "content" : {
+              "text" : "# Lanzamiento"
+            },
+            "deleted" : false,
+            "id" : "@h",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 4,
+            "w" : 220,
+            "x" : 0,
+            "y" : 0,
+            "z" : 1
+          },
+          {
+            "boardId" : "bbtext2222",
+            "content" : {
+              "look" : "sticky",
+              "text" : "Subtítulo"
+            },
+            "deleted" : false,
+            "id" : "@s",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 4,
+            "w" : 180,
+            "x" : 0,
+            "y" : 200,
+            "z" : 2
+          },
+          {
+            "boardId" : "bbtext2222",
+            "content" : {
+              "fontSize" : 64,
+              "look" : "text",
+              "text" : "Con ancho"
+            },
+            "deleted" : false,
+            "id" : "@wide",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 3,
+            "w" : 300,
+            "x" : 0,
+            "y" : 400,
+            "z" : 3
+          },
+          {
+            "boardId" : "bbtext2222",
+            "content" : {
+              "look" : "text",
+              "text" : "Normal"
+            },
+            "deleted" : false,
+            "id" : "@n",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 3,
+            "w" : 260,
+            "x" : 0,
+            "y" : 600,
+            "z" : 4
+          },
+          {
+            "boardId" : "bbtext2222",
+            "content" : {
+              "look" : "sticky",
+              "text" : "Idea"
+            },
+            "deleted" : false,
+            "id" : "@st",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 180,
+            "x" : 800,
+            "y" : 0,
+            "z" : 5
+          },
+          {
+            "boardId" : "bbtext2222",
+            "content" : {
+              "title" : "Col"
+            },
+            "deleted" : false,
+            "id" : "@c",
+            "kind" : "column",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 260,
+            "x" : 1200,
+            "y" : 0,
+            "z" : 6
+          },
+          {
+            "boardId" : "bbtext2222",
+            "content" : {
+              "fontSize" : 40,
+              "look" : "text",
+              "text" : "En columna"
+            },
+            "deleted" : false,
+            "id" : "@inside",
+            "kind" : "note",
+            "parentItemId" : "@c",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 578,
+            "x" : 1212,
+            "y" : 44,
+            "z" : 7
+          },
+          {
+            "boardId" : "@B1",
+            "content" : {
+              "title" : "Col"
+            },
+            "deleted" : false,
+            "id" : "@I1",
+            "kind" : "column",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 260,
+            "x" : 1200,
+            "y" : 0,
+            "z" : 6
+          },
+          {
+            "boardId" : "@B1",
+            "content" : {
+              "fontSize" : 48,
+              "look" : "text",
+              "text" : "# Lanzamiento"
+            },
+            "deleted" : false,
+            "id" : "@I2",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 693,
+            "x" : 0,
+            "y" : 0,
+            "z" : 1
+          },
+          {
+            "boardId" : "@B1",
+            "content" : {
+              "fontSize" : 30,
+              "look" : "text",
+              "text" : "Subtítulo"
+            },
+            "deleted" : false,
+            "id" : "@I3",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 433,
+            "x" : 0,
+            "y" : 200,
+            "z" : 2
+          },
+          {
+            "boardId" : "@B1",
+            "content" : {
+              "fontSize" : 64,
+              "look" : "text",
+              "text" : "Con ancho"
+            },
+            "deleted" : false,
+            "id" : "@I4",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 300,
+            "x" : 0,
+            "y" : 400,
+            "z" : 3
+          },
+          {
+            "boardId" : "@B1",
+            "content" : {
+              "look" : "text",
+              "text" : "Normal"
+            },
+            "deleted" : false,
+            "id" : "@I5",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 260,
+            "x" : 0,
+            "y" : 600,
+            "z" : 4
+          },
+          {
+            "boardId" : "@B1",
+            "content" : {
+              "look" : "sticky",
+              "text" : "Idea"
+            },
+            "deleted" : false,
+            "id" : "@I6",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 180,
+            "x" : 800,
+            "y" : 0,
+            "z" : 5
+          },
+          {
+            "boardId" : "@B1",
+            "content" : {
+              "fontSize" : 40,
+              "look" : "text",
+              "text" : "En columna"
+            },
+            "deleted" : false,
+            "id" : "@I7",
+            "kind" : "note",
+            "parentItemId" : "@I1",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 578,
+            "x" : 1212,
+            "y" : 44,
+            "z" : 7
+          },
+          {
+            "boardId" : "@B2",
+            "content" : {
+              "fontSize" : 400,
+              "look" : "text",
+              "text" : "Enorme"
+            },
+            "deleted" : false,
+            "id" : "@I8",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 260,
+            "x" : 0,
+            "y" : 0,
+            "z" : 1
+          },
+          {
+            "boardId" : "@B2",
+            "content" : {
+              "fontSize" : 8,
+              "look" : "text",
+              "text" : "Diminuto"
+            },
+            "deleted" : false,
+            "id" : "@I9",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 260,
+            "x" : 300,
+            "y" : 0,
+            "z" : 1
+          },
+          {
+            "boardId" : "@B2",
+            "content" : {
+              "fontSize" : 48,
+              "look" : "text",
+              "text" : "Título"
+            },
+            "deleted" : false,
+            "h" : 120,
+            "id" : "@I10",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 693,
+            "x" : 600,
+            "y" : 0,
+            "z" : 1
+          },
+          {
+            "boardId" : "@B2",
+            "content" : {
+              "look" : "text",
+              "text" : "Por defecto"
+            },
+            "deleted" : false,
+            "id" : "@I11",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 260,
+            "x" : 900,
+            "y" : 0,
+            "z" : 1
+          },
+          {
+            "boardId" : "@B2",
+            "content" : {
+              "look" : "sticky",
+              "text" : "Adhesiva"
+            },
+            "deleted" : false,
+            "id" : "@I12",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 180,
+            "x" : 1200,
+            "y" : 0,
+            "z" : 1
+          },
+          {
+            "boardId" : "@B2",
+            "content" : {
+              "text" : "Nota"
+            },
+            "deleted" : false,
+            "id" : "@I13",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 220,
+            "x" : 1500,
+            "y" : 0,
+            "z" : 1
+          },
+          {
+            "boardId" : "@B2",
+            "content" : {
+              "title" : "Ejemplo",
+              "url" : "https://example.com/"
+            },
+            "deleted" : false,
+            "id" : "@I14",
+            "kind" : "link",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 260,
+            "x" : 1800,
+            "y" : 0,
+            "z" : 1
+          },
+          {
+            "boardId" : "@B2",
+            "content" : {
+              "look" : "banner",
+              "text" : "Futuro"
+            },
+            "deleted" : false,
+            "id" : "@I15",
+            "kind" : "note",
+            "sortIndex" : 0,
+            "updatedBy" : "user",
+            "version" : 1,
+            "w" : 260,
+            "x" : 2100,
+            "y" : 0,
+            "z" : 1
+          }
+        ],
+        "itemsFts" : [
+          {
+            "boardId" : "@B1",
+            "body" : "",
+            "itemId" : "@I1",
+            "kind" : "column",
+            "title" : "Col"
+          },
+          {
+            "boardId" : "@B2",
+            "body" : "Título",
+            "itemId" : "@I10",
+            "kind" : "note",
+            "title" : "Título"
+          },
+          {
+            "boardId" : "@B2",
+            "body" : "Por defecto",
+            "itemId" : "@I11",
+            "kind" : "note",
+            "title" : "Por defecto"
+          },
+          {
+            "boardId" : "@B2",
+            "body" : "Adhesiva",
+            "itemId" : "@I12",
+            "kind" : "note",
+            "title" : "Adhesiva"
+          },
+          {
+            "boardId" : "@B2",
+            "body" : "Nota",
+            "itemId" : "@I13",
+            "kind" : "note",
+            "title" : "Nota"
+          },
+          {
+            "boardId" : "@B2",
+            "body" : "https://example.com/",
+            "itemId" : "@I14",
+            "kind" : "link",
+            "title" : "Ejemplo"
+          },
+          {
+            "boardId" : "@B2",
+            "body" : "Futuro",
+            "itemId" : "@I15",
+            "kind" : "note",
+            "title" : "Futuro"
+          },
+          {
+            "boardId" : "@B1",
+            "body" : "# Lanzamiento",
+            "itemId" : "@I2",
+            "kind" : "note",
+            "title" : "Lanzamiento"
+          },
+          {
+            "boardId" : "@B1",
+            "body" : "Subtítulo",
+            "itemId" : "@I3",
+            "kind" : "note",
+            "title" : "Subtítulo"
+          },
+          {
+            "boardId" : "@B1",
+            "body" : "Con ancho",
+            "itemId" : "@I4",
+            "kind" : "note",
+            "title" : "Con ancho"
+          },
+          {
+            "boardId" : "@B1",
+            "body" : "Normal",
+            "itemId" : "@I5",
+            "kind" : "note",
+            "title" : "Normal"
+          },
+          {
+            "boardId" : "@B1",
+            "body" : "Idea",
+            "itemId" : "@I6",
+            "kind" : "note",
+            "title" : "Idea"
+          },
+          {
+            "boardId" : "@B1",
+            "body" : "En columna",
+            "itemId" : "@I7",
+            "kind" : "note",
+            "title" : "En columna"
+          },
+          {
+            "boardId" : "@B2",
+            "body" : "Enorme",
+            "itemId" : "@I8",
+            "kind" : "note",
+            "title" : "Enorme"
+          },
+          {
+            "boardId" : "@B2",
+            "body" : "Diminuto",
+            "itemId" : "@I9",
+            "kind" : "note",
+            "title" : "Diminuto"
+          },
+          {
+            "boardId" : "bbtext2222",
+            "body" : "",
+            "itemId" : "@c",
+            "kind" : "column",
+            "title" : "Col"
+          },
+          {
+            "boardId" : "bbtext2222",
+            "body" : "# Lanzamiento",
+            "itemId" : "@h",
+            "kind" : "note",
+            "title" : "Lanzamiento"
+          },
+          {
+            "boardId" : "bbtext2222",
+            "body" : "En columna",
+            "itemId" : "@inside",
+            "kind" : "note",
+            "title" : "En columna"
+          },
+          {
+            "boardId" : "bbtext2222",
+            "body" : "Normal",
+            "itemId" : "@n",
+            "kind" : "note",
+            "title" : "Normal"
+          },
+          {
+            "boardId" : "bbtext2222",
+            "body" : "Subtítulo",
+            "itemId" : "@s",
+            "kind" : "note",
+            "title" : "Subtítulo"
+          },
+          {
+            "boardId" : "bbtext2222",
+            "body" : "Idea",
+            "itemId" : "@st",
+            "kind" : "note",
+            "title" : "Idea"
+          },
+          {
+            "boardId" : "bbtext2222",
+            "body" : "Con ancho",
+            "itemId" : "@wide",
+            "kind" : "note",
+            "title" : "Con ancho"
+          }
+        ],
+        "links" : [
+
+        ]
+      },
+      "step" : 19
+    }
+  ]
+}

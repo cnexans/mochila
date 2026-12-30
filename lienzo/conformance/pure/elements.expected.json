@@ -6527,6 +6527,256 @@
           }
         ]
       }
+    },
+    {
+      "fn" : "text.constants",
+      "out" : {
+        "defaultFontSize" : 18,
+        "maxFontSize" : 400,
+        "maxWidth" : 4000,
+        "minFontSize" : 8,
+        "minWidth" : 40
+      }
+    },
+    {
+      "fn" : "text.validated",
+      "out" : null
+    },
+    {
+      "fn" : "text.validated",
+      "out" : 48
+    },
+    {
+      "fn" : "text.validated",
+      "out" : 8
+    },
+    {
+      "fn" : "text.validated",
+      "out" : 400
+    },
+    {
+      "fn" : "text.validated",
+      "out" : {
+        "error" : {
+          "code" : "invalid",
+          "hint" : "the default is 18; 'default' resets it",
+          "message" : "fontSize must be between 8 and 400 (got 7.99)"
+        }
+      }
+    },
+    {
+      "fn" : "text.validated",
+      "out" : {
+        "error" : {
+          "code" : "invalid",
+          "hint" : "the default is 18; 'default' resets it",
+          "message" : "fontSize must be between 8 and 400 (got 400.01)"
+        }
+      }
+    },
+    {
+      "fn" : "text.validated",
+      "out" : 23.5
+    },
+    {
+      "fn" : "text.validated",
+      "out" : 23.4
+    },
+    {
+      "fn" : "text.validated",
+      "out" : null
+    },
+    {
+      "fn" : "text.validated",
+      "out" : {
+        "error" : {
+          "code" : "invalid",
+          "hint" : "the default is 18; 'default' resets it",
+          "message" : "fontSize must be between 8 and 400 (got -1.0)"
+        }
+      }
+    },
+    {
+      "fn" : "text.validated",
+      "out" : {
+        "error" : {
+          "code" : "invalid",
+          "hint" : "the default is 18; 'default' resets it",
+          "message" : "fontSize must be between 8 and 400 (got 0.0)"
+        }
+      }
+    },
+    {
+      "fn" : "text.sanitized",
+      "out" : 48
+    },
+    {
+      "fn" : "text.sanitized",
+      "out" : 8
+    },
+    {
+      "fn" : "text.sanitized",
+      "out" : 400
+    },
+    {
+      "fn" : "text.sanitized",
+      "out" : null
+    },
+    {
+      "fn" : "text.sanitized",
+      "out" : null
+    },
+    {
+      "fn" : "text.sanitized",
+      "out" : null
+    },
+    {
+      "fn" : "text.sanitized",
+      "out" : null
+    },
+    {
+      "fn" : "text.sanitized",
+      "out" : 36.7
+    },
+    {
+      "fn" : "text.width",
+      "out" : 260
+    },
+    {
+      "fn" : "text.width",
+      "out" : 693
+    },
+    {
+      "fn" : "text.width",
+      "out" : 116
+    },
+    {
+      "fn" : "text.width",
+      "out" : 4000
+    },
+    {
+      "fn" : "text.width",
+      "out" : 40
+    },
+    {
+      "fn" : "text.scaled",
+      "out" : {
+        "factor" : 2,
+        "fontSize" : 36,
+        "w" : 520
+      }
+    },
+    {
+      "fn" : "text.scaled",
+      "out" : {
+        "factor" : 3,
+        "fontSize" : 54,
+        "w" : 780
+      }
+    },
+    {
+      "fn" : "text.scaled",
+      "out" : {
+        "factor" : 2.5,
+        "fontSize" : 45,
+        "w" : 650
+      }
+    },
+    {
+      "fn" : "text.scaled",
+      "out" : {
+        "factor" : 0.5,
+        "fontSize" : 24,
+        "w" : 130
+      }
+    },
+    {
+      "fn" : "text.scaled",
+      "out" : {
+        "factor" : 0.4461538461538462,
+        "fontSize" : 8,
+        "w" : 116
+      }
+    },
+    {
+      "fn" : "text.scaled",
+      "out" : {
+        "factor" : 15.384615384615385,
+        "fontSize" : 276.9,
+        "w" : 4000
+      }
+    },
+    {
+      "fn" : "text.scaled",
+      "out" : {
+        "factor" : 1.1666666666666667,
+        "fontSize" : 350,
+        "w" : 3500
+      }
+    },
+    {
+      "fn" : "text.scaled",
+      "out" : {
+        "factor" : 1,
+        "fontSize" : 48,
+        "w" : 693
+      }
+    },
+    {
+      "fn" : "text.scaled",
+      "out" : {
+        "factor" : 1,
+        "fontSize" : null,
+        "w" : 0
+      }
+    },
+    {
+      "fn" : "text.scaled",
+      "out" : {
+        "factor" : 1.5210727969348659,
+        "fontSize" : 31.2,
+        "w" : 397
+      }
+    },
+    {
+      "fn" : "geometry.estimatedHeight",
+      "out" : 72
+    },
+    {
+      "fn" : "geometry.estimatedHeight",
+      "out" : 558
+    },
+    {
+      "fn" : "geometry.estimatedHeight",
+      "out" : 144
+    },
+    {
+      "fn" : "geometry.estimatedHeight",
+      "out" : 1980
+    },
+    {
+      "fn" : "geometry.estimatedHeight",
+      "out" : 16
+    },
+    {
+      "fn" : "geometry.estimatedHeight",
+      "out" : 52
+    },
+    {
+      "fn" : "geometry.estimatedHeight",
+      "out" : 800
+    },
+    {
+      "fn" : "geometry.estimatedHeight",
+      "out" : 13400
+    },
+    {
+      "fn" : "geometry.estimatedHeight",
+      "out" : 260
+    },
+    {
+      "fn" : "geometry.estimatedHeight",
+      "out" : 119
     }
   ]
 }

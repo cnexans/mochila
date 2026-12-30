@@ -1,0 +1,247 @@
+{
+ "description": "Text elements with their own size (content.fontSize): added with a size and with a scaled width, resized like the corner handle, reset, refused on other cards or out of range, dropped when the note becomes another element, undo, and the .lienzo round trip (sizes from a crafted archive are clamped, and dropped where they do not apply).",
+ "seed": {
+  "boards": [
+   {
+    "id": "bbtext2222",
+    "title": "Rótulos"
+   }
+  ]
+ },
+ "steps": [
+  {
+   "do": "apply",
+   "board": "Rótulos",
+   "nameBatch": "add",
+   "plan": [
+    {
+     "op": "add",
+     "element": "text",
+     "text": "# Lanzamiento",
+     "fontSize": 48,
+     "ref": "h",
+     "x": 0,
+     "y": 0
+    },
+    {
+     "op": "add",
+     "text": "Subtítulo",
+     "fontSize": 30,
+     "ref": "s",
+     "x": 0,
+     "y": 200
+    },
+    {
+     "op": "add",
+     "element": "text",
+     "text": "Con ancho",
+     "fontSize": 64,
+     "w": 300,
+     "ref": "wide",
+     "x": 0,
+     "y": 400
+    },
+    {
+     "op": "add",
+     "element": "text",
+     "text": "Normal",
+     "fontSize": 18,
+     "ref": "n",
+     "x": 0,
+     "y": 600
+    },
+    {
+     "op": "add",
+     "element": "sticky",
+     "text": "Idea",
+     "ref": "st",
+     "x": 800,
+     "y": 0
+    }
+   ]
+  },
+  {
+   "do": "boardSnapshot",
+   "board": "Rótulos"
+  },
+  {
+   "do": "apply",
+   "board": "Rótulos",
+   "nameBatch": "resize",
+   "plan": [
+    {
+     "op": "edit",
+     "id": "@h",
+     "fontSize": 96
+    },
+    {
+     "op": "edit",
+     "id": "@s",
+     "fontSize": "default"
+    },
+    {
+     "op": "edit",
+     "id": "@wide",
+     "fontSize": 32,
+     "w": 500
+    },
+    {
+     "op": "edit",
+     "id": "@n",
+     "fontSize": 23.46,
+     "h": 80
+    }
+   ]
+  },
+  {
+   "do": "boardSnapshot",
+   "board": "Rótulos"
+  },
+  {
+   "do": "undo",
+   "batch": "@resize"
+  },
+  {
+   "do": "boardSnapshot",
+   "board": "Rótulos"
+  },
+  {
+   "do": "apply",
+   "board": "Rótulos",
+   "plan": [
+    {
+     "op": "edit",
+     "id": "@st",
+     "fontSize": 30
+    }
+   ]
+  },
+  {
+   "do": "apply",
+   "board": "Rótulos",
+   "plan": [
+    {
+     "op": "add",
+     "element": "sticky",
+     "text": "x",
+     "fontSize": 30
+    }
+   ]
+  },
+  {
+   "do": "apply",
+   "board": "Rótulos",
+   "plan": [
+    {
+     "op": "add",
+     "kind": "column",
+     "title": "x",
+     "fontSize": 30
+    }
+   ]
+  },
+  {
+   "do": "apply",
+   "board": "Rótulos",
+   "plan": [
+    {
+     "op": "edit",
+     "id": "@h",
+     "fontSize": 401
+    }
+   ]
+  },
+  {
+   "do": "apply",
+   "board": "Rótulos",
+   "plan": [
+    {
+     "op": "edit",
+     "id": "@h",
+     "fontSize": 7.9
+    }
+   ]
+  },
+  {
+   "do": "apply",
+   "board": "Rótulos",
+   "plan": [
+    {
+     "op": "edit",
+     "id": "@h",
+     "fontSize": "big"
+    }
+   ]
+  },
+  {
+   "do": "apply",
+   "board": "Rótulos",
+   "plan": [
+    {
+     "op": "edit",
+     "id": "@st",
+     "fontSize": null
+    }
+   ]
+  },
+  {
+   "do": "apply",
+   "board": "Rótulos",
+   "plan": [
+    {
+     "op": "add",
+     "kind": "column",
+     "title": "Col",
+     "ref": "c",
+     "x": 1200,
+     "y": 0
+    },
+    {
+     "op": "add",
+     "element": "text",
+     "text": "En columna",
+     "fontSize": 40,
+     "in": "$c",
+     "ref": "inside"
+    }
+   ]
+  },
+  {
+   "do": "exportArchive",
+   "board": "Rótulos",
+   "as": "arch"
+  },
+  {
+   "do": "apply",
+   "board": "Rótulos",
+   "nameBatch": "turn",
+   "plan": [
+    {
+     "op": "edit",
+     "id": "@s",
+     "element": "sticky"
+    },
+    {
+     "op": "edit",
+     "id": "@h",
+     "element": "note"
+    }
+   ]
+  },
+  {
+   "do": "boardSnapshot",
+   "board": "Rótulos"
+  },
+  {
+   "do": "importArchive",
+   "archive": "arch"
+  },
+  {
+   "do": "importArchive",
+   "file": "archives/text-sizes.lienzo"
+  },
+  {
+   "do": "snapshot"
+  }
+ ]
+}

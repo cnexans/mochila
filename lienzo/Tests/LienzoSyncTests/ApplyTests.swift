@@ -205,6 +205,33 @@ final class ApplyTests: LienzoSyncTestCase {
         }
     }
 
+    /// Text elements with their own size travel as `lienzo.note.v3` (the fixture's heading round-trips in
+    /// testRoundTripPreservesLogicalRecordsAndAssets); a size anywhere else, or a v3 note without one, is refused.
+    func testFontSizeOnlyTravelsAsNoteV3() throws {
+        let id = ids(1)[0]
+        func payload(_ content: String) -> String {
+            #"{"color":null,"content":{\#(content)},"createdAt":"41da4cf0d0100000","h":null,"id":"\#(id.string)","parentItemId":null,"sortIndex":"0000000000000000","w":"406b800000000000","x":"4044000000000000","y":"4044000000000000","z":1}"#
+        }
+        func decode(_ json: String, _ type: String) throws -> [String: SyncJSON]? {
+            guard case .item(let r) = try LienzoSyncCodec.decode(Data(json.utf8), type: type, path: "r") else { return nil }
+            return r.content
+        }
+        let size = "\"fontSize\":\"4048000000000000\""
+        XCTAssertEqual(try decode(payload(#"\#(size),"look":"text","text":"T""#), "lienzo.note.v3")?["fontSize"], .string("4048000000000000"))
+        let bad: [(String, String)] = [
+            (payload(#"\#(size),"look":"text","text":"T""#), "lienzo.note.v2"),
+            (payload(#"\#(size),"text":"T""#), "lienzo.note.v1"),
+            (payload(#""look":"text","text":"T""#), "lienzo.note.v3"),
+            (payload(#"\#(size),"text":"T""#), "lienzo.note.v3"),
+            (payload(#""fontSize":48,"look":"text","text":"T""#), "lienzo.note.v3"),
+            (payload(#""fontSize":"0000000000000000","look":"text","text":"T""#), "lienzo.note.v3"),
+            (payload(#""fontSize":"bff0000000000000","look":"text","text":"T""#), "lienzo.note.v3"),
+        ]
+        for (json, type) in bad {
+            XCTAssertThrowsError(try decode(json, type), "\(type) \(json)") { XCTAssertEqual(($0 as? SyncAdapterError)?.code, .invalidObject) }
+        }
+    }
+
     func testInvalidConnectionEndpointOrColumnParentPublishesNothing() throws {
         let u = ids(4)
         let doc = u[0]

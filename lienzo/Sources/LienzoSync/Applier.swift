@@ -247,6 +247,7 @@ public struct LienzoSyncApplier {
             c.siteName = s("siteName"); c.assetId = s("assetId"); c.videoId = s("videoId")
             c.imageAssetId = s("imageAssetId"); c.iconAssetId = s("iconAssetId"); c.contentType = s("contentType"); c.channel = s("channel")
             c.look = s("look"); c.icon = s("icon")
+            c.fontSize = TextScale.sanitized(s("fontSize").flatMap(LienzoSyncCodec.real), look: c.look)
             if case .bool(let e)? = r.content["titleEdited"] { c.titleEdited = e }
             if let lb = s("linkedBoardId") {
                 c.linkedBoardId = try boardTarget(lb)
