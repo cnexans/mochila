@@ -32,6 +32,7 @@ import dev.mochila.sync.Sha256Hex
 import dev.mochila.sync.SyncAdapterException
 import dev.mochila.sync.SyncApplyOutcome
 import dev.mochila.sync.SyncErrorCode
+import dev.mochila.sync.SyncJson
 import dev.mochila.sync.SyncExportedRevision
 import dev.mochila.sync.SyncHeadKind
 import dev.mochila.sync.SyncManifest
@@ -276,6 +277,26 @@ class ApplyTest {
             payload("", "\"shape\":null,"), payload("", "\"shape\":\"wavy\","),
         )
         for (json in bad) expectCode(SyncErrorCode.INVALID_OBJECT) { decode(json) }
+    }
+
+    /** Twin of testFontSizeOnlyTravelsAsNoteV3: a size travels only on `lienzo.note.v3`, which always has one. */
+    @Test
+    fun fontSizeOnlyTravelsAsNoteV3() {
+        fun payload(content: String) =
+            """{"color":null,"content":{$content},"createdAt":"41da4cf0d0100000","h":null,"id":"${u(1).value}","parentItemId":null,"sortIndex":"0000000000000000","w":"406b800000000000","x":"4044000000000000","y":"4044000000000000","z":1}"""
+        fun decode(json: String, type: String) = LienzoSyncCodec.decode(json.toByteArray(), type, "r") as LienzoSyncCodec.ItemRecord
+        val size = "\"fontSize\":\"4048000000000000\""
+        assertEquals(SyncJson.Str("4048000000000000"), decode(payload("$size,\"look\":\"text\",\"text\":\"T\""), "lienzo.note.v3").content["fontSize"])
+        val bad = listOf(
+            payload("$size,\"look\":\"text\",\"text\":\"T\"") to "lienzo.note.v2",
+            payload("$size,\"text\":\"T\"") to "lienzo.note.v1",
+            payload("\"look\":\"text\",\"text\":\"T\"") to "lienzo.note.v3",
+            payload("$size,\"text\":\"T\"") to "lienzo.note.v3",
+            payload("\"fontSize\":48,\"look\":\"text\",\"text\":\"T\"") to "lienzo.note.v3",
+            payload("\"fontSize\":\"0000000000000000\",\"look\":\"text\",\"text\":\"T\"") to "lienzo.note.v3",
+            payload("\"fontSize\":\"bff0000000000000\",\"look\":\"text\",\"text\":\"T\"") to "lienzo.note.v3",
+        )
+        for ((json, type) in bad) expectCode(SyncErrorCode.INVALID_OBJECT) { decode(json, type) }
     }
 
     @Test

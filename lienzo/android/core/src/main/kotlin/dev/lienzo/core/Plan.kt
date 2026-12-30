@@ -249,7 +249,8 @@ private class PlanContext(val writer: Writer, val boardId: String) {
         val kind = ItemKind.from(kindRaw) ?: throw LienzoException.invalid("unknown kind '$kindRaw'", hint = "note, link, video, image, column, board, ref")
         val placement = placement(o, dest)
         val colorValue = color(o)?.value
-        val element = str(o, "element")?.let(ElementPreset::required)
+        // A size alone makes free text.
+        val element = (str(o, "element") ?: (if (o["fontSize"]?.isNull == false) ElementLook.TEXT.raw else null))?.let(ElementPreset::required)
         if (element != null && kind != ItemKind.NOTE) throw LienzoException.invalid("\"element\" only applies to notes (kind is ${kind.raw})")
         if (kind == ItemKind.BOARD) {
             val title = str(o, "title") ?: str(o, "text") ?: throw LienzoException.invalid("board needs a title")
@@ -263,6 +264,7 @@ private class PlanContext(val writer: Writer, val boardId: String) {
         when (kind) {
             ItemKind.NOTE -> content = content.copy(
                 text = str(o, "text") ?: str(o, "title") ?: "", look = element?.look?.raw, icon = element?.icon,
+                fontSize = num(o, "fontSize"),
             )
             ItemKind.COLUMN -> content = content.copy(title = str(o, "title") ?: str(o, "text"))
             ItemKind.LINK, ItemKind.VIDEO -> content = content.copy(
@@ -289,7 +291,8 @@ private class PlanContext(val writer: Writer, val boardId: String) {
             }
             ItemKind.BOARD -> {}
         }
-        var spec = NewItem(kind, content, colorValue, num(o, "w") ?: element?.width, num(o, "h"), placement)
+        val width = num(o, "w") ?: element?.let { TextScale.width(it.width, if (it.look == ElementLook.TEXT) content.fontSize else null) }
+        var spec = NewItem(kind, content, colorValue, width, num(o, "h"), placement)
         val col = str(o, "in") ?: str(o, "column")
         if (col != null) spec = spec.copy(columnId = item(col).id, columnIndex = int(o, "index"))
         val created = writer.addItem(dest, spec)
@@ -318,6 +321,9 @@ private class PlanContext(val writer: Writer, val boardId: String) {
             val url = str(o, "url")
             val summary = str(o, "summary")
             val element = str(o, "element")?.let(ElementPreset::required)
+            val fontSize: Some<Double?>? = o["fontSize"]?.let { v ->
+                if (v.isNull || v.stringValue?.lowercase() == "default") Some(null) else Some(num(o, "fontSize"))
+            }
             val color = color(o)
             val x = num(o, "x")
             val y = num(o, "y")
@@ -329,6 +335,7 @@ private class PlanContext(val writer: Writer, val boardId: String) {
             val z = int(o, "z")
             val patch = ItemPatch(
                 text = text, title = title, url = url, summary = summary, color = color, x = x, y = y, w = w, h = h, z = z, element = element,
+                fontSize = fontSize,
             )
             val col = str(o, "in") ?: str(o, "column")
             if (col != null) {

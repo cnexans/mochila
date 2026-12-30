@@ -96,6 +96,7 @@ class LienzoSyncExporter(val store: LienzoStore, val ids: LienzoSyncIds) {
                 c.look?.let {
                     s("look", it)
                     s("icon", c.icon)
+                    c.fontSize?.let { size -> content.add("fontSize" to SyncJson.Str(LienzoSyncCodec.hex(size))) }
                 }
                 s("siteName", c.siteName)
                 s("summary", c.summary)

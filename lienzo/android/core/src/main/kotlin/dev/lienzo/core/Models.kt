@@ -164,6 +164,8 @@ data class ItemContent(
     val look: String? = null,
     /** note: icon drawn above the text of a shape ([ElementIcon]). */
     val icon: String? = null,
+    /** note with look `text` only: size of its letters in board units ([TextScale], 8…400, one decimal); null = 18. */
+    val fontSize: Double? = null,
 ) : JsonEncodable {
     /** Asset ids the card shows: [assetId] (image cards), [imageAssetId], [iconAssetId]. */
     val assetIds: List<String> get() = listOfNotNull(assetId, imageAssetId, iconAssetId)
@@ -173,7 +175,7 @@ data class ItemContent(
         "siteName" to siteName, "assetId" to assetId, "videoId" to videoId, "linkedBoardId" to linkedBoardId,
         "linkedItemId" to linkedItemId, "imageAssetId" to imageAssetId, "iconAssetId" to iconAssetId,
         "contentType" to contentType, "channel" to channel, "titleEdited" to titleEdited,
-        "look" to look, "icon" to icon,
+        "look" to look, "icon" to icon, "fontSize" to fontSize,
     )
 
     companion object {
@@ -188,7 +190,7 @@ data class ItemContent(
                 videoId = v.typedStr("videoId"), linkedBoardId = v.typedStr("linkedBoardId"), linkedItemId = v.typedStr("linkedItemId"),
                 imageAssetId = v.typedStr("imageAssetId"), iconAssetId = v.typedStr("iconAssetId"),
                 contentType = v.typedStr("contentType"), channel = v.typedStr("channel"), titleEdited = v.typedBool("titleEdited"),
-                look = v.typedStr("look"), icon = v.typedStr("icon"),
+                look = v.typedStr("look"), icon = v.typedStr("icon"), fontSize = v.typedDbl("fontSize"),
             )
         }
     }
@@ -303,7 +305,7 @@ data class Item(
             return when (kind) {
                 ItemKind.NOTE -> {
                     val text = content.text ?: ""
-                    look?.let { return it.estimatedHeight(text, w, icon = content.icon != null) }
+                    look?.let { return it.estimatedHeight(text, w, icon = content.icon != null, fontScale = fontScale) }
                     val charsPerLine = max(10.0, (w - 24) / 7.2)
                     val lines = text.splitLines(omittingEmpty = false)
                         .fold(0.0) { acc, line -> acc + max(1.0, ceil(line.graphemeCount() / charsPerLine)) }

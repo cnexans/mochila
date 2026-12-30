@@ -18,13 +18,25 @@ val ItemKind.syncTypeID: String
  */
 const val ELEMENT_SYNC_TYPE_ID = "lienzo.note.v2"
 
+/**
+ * Text elements with their own size (`content.fontSize`): versions that cannot draw the size refuse the document instead
+ * of sending it back at the default size.
+ */
+const val SCALED_TEXT_SYNC_TYPE_ID = "lienzo.note.v3"
+
 /** Every card type this version understands, unordered. */
-val ItemKind.Companion.allSyncTypeIDs: List<String> get() = ItemKind.entries.map { it.syncTypeID } + ELEMENT_SYNC_TYPE_ID
+val ItemKind.Companion.allSyncTypeIDs: List<String>
+    get() = ItemKind.entries.map { it.syncTypeID } + ELEMENT_SYNC_TYPE_ID + SCALED_TEXT_SYNC_TYPE_ID
 
 fun ItemKind.Companion.fromSyncTypeID(id: String): ItemKind? =
-    if (id == ELEMENT_SYNC_TYPE_ID) ItemKind.NOTE else ItemKind.entries.firstOrNull { it.syncTypeID == id }
+    if (id == ELEMENT_SYNC_TYPE_ID || id == SCALED_TEXT_SYNC_TYPE_ID) ItemKind.NOTE else ItemKind.entries.firstOrNull { it.syncTypeID == id }
 
-val Item.syncTypeID: String get() = if (kind == ItemKind.NOTE && content.look != null) ELEMENT_SYNC_TYPE_ID else kind.syncTypeID
+val Item.syncTypeID: String
+    get() = when {
+        kind != ItemKind.NOTE || content.look == null -> kind.syncTypeID
+        content.fontSize != null -> SCALED_TEXT_SYNC_TYPE_ID
+        else -> ELEMENT_SYNC_TYPE_ID
+    }
 
 /**
  * Structural sync records that are not cards (WIRE.md «Manifest and records»): the board row of a board document and

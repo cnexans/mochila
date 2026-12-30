@@ -267,6 +267,25 @@ internal object PureFunctions {
                     ),
                 )
             }
+            "text.constants" -> JsonValue.Obj(
+                mapOf(
+                    "defaultFontSize" to JsonValue.Number(TextScale.DEFAULT_FONT_SIZE), "minFontSize" to JsonValue.Number(TextScale.MIN_FONT_SIZE),
+                    "maxFontSize" to JsonValue.Number(TextScale.MAX_FONT_SIZE), "minWidth" to JsonValue.Number(TextScale.MIN_WIDTH),
+                    "maxWidth" to JsonValue.Number(TextScale.MAX_WIDTH),
+                ),
+            )
+            "text.validated" -> TextScale.validated(v.doubleValue ?: Double.NaN)?.let { JsonValue.Number(it) } ?: JsonValue.Null
+            "text.sanitized" -> TextScale.sanitized(v["fontSize"]?.doubleValue, v["look"]?.stringValue)?.let { JsonValue.Number(it) } ?: JsonValue.Null
+            "text.width" -> JsonValue.Number(TextScale.width(v["w"]?.doubleValue ?: 0.0, v["fontSize"]?.doubleValue))
+            "text.scaled" -> {
+                val r = TextScale.scaled(
+                    v["w"]?.doubleValue ?: 0.0, v["h"]?.doubleValue ?: 0.0, v["fontSize"]?.doubleValue,
+                    v["toW"]?.doubleValue ?: 0.0, v["toH"]?.doubleValue ?: 0.0,
+                )
+                JsonValue.Obj(
+                    mapOf("w" to JsonValue.Number(r.width), "fontSize" to (r.fontSize?.let { JsonValue.Number(it) } ?: JsonValue.Null), "factor" to JsonValue.Number(r.factor)),
+                )
+            }
             "connection.route" -> connectionRoute(v)?.let(::routeJson) ?: JsonValue.Null
             "connection.preset" -> {
                 val preset = ConnectionPreset.from(v["preset"]?.stringValue) ?: throw LienzoException.invalid("bad preset")
