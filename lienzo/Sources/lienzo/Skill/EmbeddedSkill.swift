@@ -49,6 +49,11 @@ arrives as a `.lienzo` file that `lienzo import <file>.lienzo` adds as a new cop
    You may make a board stricter (`board permission <b> confirm`) but only the user can relax it, also by undo:
    undoing or discarding a batch that made a board stricter fails with `readonly`.
 10. If you made a mistake, `lienzo undo <batch>` with the batch id from your write's output.
+11. **Folders** only organize the user's sidebar: a folder holds boards and other folders and has no canvas (no
+    cards). They are not part of board paths (`/Lecturas` stays `/Lecturas` inside any folder) and are addressed in
+    their own namespace (`/Investigación/Papers`, id, or title) by `folder …` and `mv --folder`. A board in a folder
+    has no board card; a board inside a board keeps its card on the parent. Create, move or delete folders only when
+    the user asks: `folder rm` deletes every folder and board inside it (undoable as one batch).
 
 ## References
 
@@ -63,8 +68,9 @@ stderr; exit 2 invalid, 3 not_found, 4 ambiguous (candidates listed), 5 readonly
 where everything changed later: nothing was undone). Search snippets mark matches as `⟦term⟧`.
 
 ```bash
-lienzo boards                                   # all boards, tree order, card counts
-lienzo tree [/Path] [--depth 2]                 # hierarchy; ↗ = reference cards
+lienzo boards                                   # all boards, tree order, card counts (+ folderId of top-level boards)
+lienzo folders                                  # folders, tree order: path, folderCount, boardCount
+lienzo tree [/Path] [--depth 2]                 # hierarchy (text: folders first, as in the sidebar); ↗ = reference cards
 lienzo show /Path --format md [--depth 1]       # read a board (outline with ids)
 lienzo ls /Path                                 # cards: id, kind, title, connections, column
 lienzo cat <card>                               # one card + neighbors
@@ -76,6 +82,11 @@ lienzo path <from> <to>                         # shortest route between two car
 lienzo ls /                                     # the root boards (same as `boards` depth 0)
 
 lienzo board new "Title" [--parent /Path]       # root board, or child board + its card in the parent
+lienzo board new "Title" --folder /Folder/Path  # top-level board inside a folder (no board card)
+lienzo folder new "Title" [--parent /Folder]    # folder at the root or inside another folder
+lienzo folder rename /Folder "New title"
+lienzo folder mv /Folder --parent </Other|/>    # cycles rejected (exit 6)
+lienzo folder rm /Folder                        # folder + its folders + their boards (undoable, one batch)
 lienzo board rename /Path "New title"
 lienzo board rm /Path                           # board + sub-boards + their cards (undoable)
 lienzo board permission /Path confirm           # free | confirm | readonly (agents may only tighten)
@@ -101,7 +112,8 @@ lienzo move <cards…> --near <card> | --to x,y | --by dx,dy | --in <column> | -
 lienzo connect <from> <to> --label "causes"
 lienzo disconnect <connectionId> | <from> <to>
 lienzo rm <cards…>                              # card connections go too
-lienzo mv <board> --parent </Path|/>            # reparent (cycles rejected)
+lienzo mv <board> --parent </Path|/>            # reparent (cycles rejected); '/' = root, outside any folder
+lienzo mv <board> --folder /Folder              # into a folder (top-level, its board card leaves the parent)
 lienzo layout /Path --mode tree [--items …]     # grid | tree | cluster
 lienzo apply /Path -f plan.json [--dry-run] [--no-fetch]  # atomic multi-op plan (see below); link previews are
                                                 # fetched after the ops and land in the same batch

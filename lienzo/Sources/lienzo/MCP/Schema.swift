@@ -54,6 +54,7 @@ enum Schema {
 
     static let boardRef = "Board reference: path like \"/Research/Launch Q1\" (titles from the root, case-insensitive), board id, unique id prefix (>= 4 chars), unique board title, or lienzo://b/<id> deep link."
     static let cardRef = "Card reference: card id, unique id prefix, \"<board>#<card title or id>\", lienzo://b/<board>#<card> deep link, or (where a board is implied) a card title on that board."
+    static let folderRef = "Folder reference: folder path like \"/Research/Papers\" (folder titles from the root, case-insensitive; folders are not part of board paths), folder id, unique id prefix (>= 4 chars), or unique folder title."
     static let nodeRef = "Board or card reference (path, id, id prefix, title, <board>#<card>, or lienzo:// deep link)."
     static let colors = ["white", "yellow", "green", "blue", "red", "purple", "default"]
     static let colorHint = "Card color. Conventions: yellow = idea, green = decision, red = risk, purple = question; default/null = plain."

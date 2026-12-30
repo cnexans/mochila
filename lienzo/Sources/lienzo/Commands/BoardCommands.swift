@@ -30,13 +30,15 @@ struct BoardCommand: ParsableCommand {
         @Argument(help: "Board title (single line, no '/').") var title: String
         @Option(help: ArgumentHelp("Parent board (path, id, title or lienzo:// link). Omit or '/' for a root board.", valueName: "board"))
         var parent: String?
+        @Option(help: ArgumentHelp("Folder for a new top-level board (folder path /A/B, id or title). Not with --parent.", valueName: "folder"))
+        var folder: String?
         @OptionGroup var placement: PlacementOptions
         @OptionGroup var common: CommonOptions
         @OptionGroup var output: FormatOptions
 
         func run() throws {
             let ctx = CLIContext(common, output)
-            ctx.emit(try ctx.service().createBoard(title: title, parent: parent, input: try placement.cardInput()))
+            ctx.emit(try ctx.service().createBoard(title: title, parent: parent, folder: folder, input: try placement.cardInput()))
         }
     }
 
@@ -100,17 +102,95 @@ struct BoardCommand: ParsableCommand {
 struct MvCommand: ParsableCommand {
     static let configuration = CommandConfiguration(
         commandName: "mv",
-        abstract: "Reparent a board (its card moves to the new parent). Rejects cycles.")
+        abstract: "Move a board into another board (its card moves to the new parent), into a folder, or to the root. Rejects cycles.")
 
     @Argument(help: "Board to move.") var board: String
-    @Option(help: ArgumentHelp("New parent board, or '/' to make it a root board.", valueName: "board|/"))
-    var parent: String
+    @Option(help: ArgumentHelp("New parent board, or '/' for the root (outside any folder).", valueName: "board|/"))
+    var parent: String?
+    @Option(help: ArgumentHelp("Folder to put the board in (folder path /A/B, id or title); it becomes a top-level board.", valueName: "folder"))
+    var folder: String?
     @OptionGroup var common: CommonOptions
     @OptionGroup var output: FormatOptions
 
     func run() throws {
         let ctx = CLIContext(common, output)
-        ctx.emit(try ctx.service().moveBoard(board, parent: parent))
+        ctx.emit(try ctx.service().moveBoard(board, parent: parent, folder: folder))
+    }
+}
+
+struct FoldersCommand: ParsableCommand {
+    static let configuration = CommandConfiguration(
+        commandName: "folders",
+        abstract: "List all folders in tree order with their board and folder counts.")
+
+    @OptionGroup var common: CommonOptions
+    @OptionGroup var output: FormatOptions
+
+    func run() throws {
+        let ctx = CLIContext(common, output)
+        ctx.emit(try ctx.service().folders())
+    }
+}
+
+struct FolderCommand: ParsableCommand {
+    static let configuration = CommandConfiguration(
+        commandName: "folder",
+        abstract: "Create, rename, move and delete folders (sidebar containers of boards; they have no canvas).",
+        subcommands: [New.self, Rename.self, Move.self, Remove.self])
+
+    struct New: ParsableCommand {
+        static let configuration = CommandConfiguration(commandName: "new", abstract: "Create a folder (at the root, or inside --parent).")
+        @Argument(help: "Folder title (single line, no '/').") var title: String
+        @Option(help: ArgumentHelp("Parent folder (folder path /A/B, id or title). Omit or '/' for the root.", valueName: "folder"))
+        var parent: String?
+        @OptionGroup var common: CommonOptions
+        @OptionGroup var output: FormatOptions
+
+        func run() throws {
+            let ctx = CLIContext(common, output)
+            ctx.emit(try ctx.service().createFolder(title: title, parent: parent))
+        }
+    }
+
+    struct Rename: ParsableCommand {
+        static let configuration = CommandConfiguration(commandName: "rename", abstract: "Rename a folder.")
+        @Argument(help: "Folder reference (folder path /A/B, id or title).") var folder: String
+        @Argument(help: "New title.") var title: String
+        @OptionGroup var common: CommonOptions
+        @OptionGroup var output: FormatOptions
+
+        func run() throws {
+            let ctx = CLIContext(common, output)
+            ctx.emit(try ctx.service().renameFolder(folder, title: title))
+        }
+    }
+
+    struct Move: ParsableCommand {
+        static let configuration = CommandConfiguration(commandName: "mv", abstract: "Move a folder into another folder, or to the root. Rejects cycles.")
+        @Argument(help: "Folder reference (folder path /A/B, id or title).") var folder: String
+        @Option(help: ArgumentHelp("New parent folder, or '/' for the root.", valueName: "folder|/"))
+        var parent: String
+        @OptionGroup var common: CommonOptions
+        @OptionGroup var output: FormatOptions
+
+        func run() throws {
+            let ctx = CLIContext(common, output)
+            ctx.emit(try ctx.service().moveFolder(folder, parent: parent))
+        }
+    }
+
+    struct Remove: ParsableCommand {
+        static let configuration = CommandConfiguration(
+            commandName: "rm",
+            abstract: "Delete a folder with the folders and boards inside it (soft delete; undoable with 'lienzo undo' or 'lienzo trash restore').")
+        @Argument(help: "Folder reference (folder path /A/B, id or title).") var folder: String
+        @OptionGroup var common: CommonOptions
+        @OptionGroup var output: FormatOptions
+
+        func run() throws {
+            let ctx = CLIContext(common, output)
+            ctx.emit(try ctx.service().deleteFolder(folder))
+        }
     }
 }
 
