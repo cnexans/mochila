@@ -12,6 +12,10 @@ const INVALID_MESSAGES: [string, string][] = [
   ["board titles cannot contain '/'", 'Los títulos de tablero no pueden contener «/»'],
   ['board title cannot be empty', 'El título del tablero no puede estar vacío'],
   ['board titles must be a single line', 'El título del tablero debe tener una sola línea'],
+  ["folder titles cannot contain '/'", 'Los nombres de carpeta no pueden contener «/»'],
+  ['folder title cannot be empty', 'El nombre de la carpeta no puede estar vacío'],
+  ['folder titles must be a single line', 'El nombre de la carpeta debe tener una sola línea'],
+  ['a board inside another board cannot be in a folder', 'Un sub-tablero no puede estar en una carpeta'],
   ['not a YouTube URL', 'No es una URL de YouTube'],
   ['invalid URL', 'La URL no es válida'],
   ['not a valid URL', 'La URL no es válida'],
@@ -59,12 +63,15 @@ export function userMessage(error: unknown): string {
     case 'invalid': return invalidMessage(m)
     case 'not_found':
       if (m.startsWith('board')) return 'El tablero ya no existe'
+      if (m.startsWith('folder')) return 'La carpeta ya no existe'
       if (m.startsWith('batch')) return 'El lote ya no existe'
       if (m.startsWith('asset')) return 'No se encontró la imagen en la biblioteca'
       return 'El elemento ya no existe'
     case 'ambiguous': return 'La referencia es ambigua: hay varios elementos con ese nombre'
     case 'readonly': return 'Este tablero es de sólo lectura para agentes'
-    case 'cycle': return 'No se puede mover un tablero dentro de sí mismo ni de uno de sus sub-tableros'
+    case 'cycle':
+      if (m.startsWith('cannot move folder')) return 'No se puede mover una carpeta dentro de sí misma ni de una de sus carpetas'
+      return 'No se puede mover un tablero dentro de sí mismo ni de uno de sus sub-tableros'
     case 'io': return 'No se pudo leer o escribir el archivo'
     case 'database': return 'Error de la base de datos de la biblioteca'
     case 'network': return 'No se pudo descargar el contenido'

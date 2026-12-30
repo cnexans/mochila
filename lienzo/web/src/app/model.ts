@@ -3,7 +3,7 @@
 import { batch, computed, signal } from '@preact/signals'
 import * as core from '../core'
 import type {
-  Board, BoardListEntry, Connection, Item, ItemColor, LienzoStore, Writer, WriteResult,
+  Board, BoardListEntry, Connection, FolderListEntry, Item, ItemColor, LienzoStore, Writer, WriteResult,
 } from '../core'
 import {
   CanvasLayout, CardMetrics, COLUMN_INSET, MIN_COLUMN_HEIGHT, PLACEMENT_PADDING, R, VP, freeOrigin,
@@ -20,6 +20,8 @@ import type {
   PaletteMode, PendingCard, RefCardInfo, ResizeState, StatusMessage, URLPromptKind, UndoEntry, WikiAutocompleteState,
 } from './state'
 import { userMessage } from './errors'
+import { buildLibraryTree, checkLibraryMove, cycleMessage, folderDeletionCounts, folderDeletionText } from './ui/libraryTree'
+import type { LibraryNode, LibraryRef } from './ui/libraryTree'
 
 const USER = 'user'
 const NUDGE_SAVE_DELAY = 400
@@ -38,6 +40,11 @@ export class AppModel {
   // MARK: Library
   readonly boardList = signal<BoardListEntry[]>([])
   readonly boardsById = computed(() => new Map(this.boardList.value.map((e) => [e.board.id, e])))
+  /** Sidebar folders (schema v4), tree order. */
+  readonly folderList = signal<FolderListEntry[]>([])
+  readonly foldersById = computed(() => new Map(this.folderList.value.map((e) => [e.folder.id, e])))
+  /** Folders and boards as the sidebar shows them (`libraryTree.ts`). */
+  readonly libraryTree = computed<LibraryNode[]>(() => buildLibraryTree(this.folderList.value, this.boardList.value))
   readonly undoEntries = signal<UndoEntry[]>([])
   readonly redoEntries = signal<UndoEntry[]>([])
   readonly agentEdits = signal<Map<string, AgentEdit>>(new Map())
@@ -101,6 +108,12 @@ export class AppModel {
   readonly showsElements = signal(false)
   readonly urlPrompt = signal<URLPromptKind | null>(null)
   readonly sidebarRenamingId = signal<string | null>(null)
+  /** Folder whose sidebar row shows the rename field. */
+  readonly folderRenamingId = signal<string | null>(null)
+  /** The «Mover a…» picker of a board or folder. */
+  readonly moveDialog = signal<LibraryRef | null>(null)
+  /** Folder the sidebar should open (a folder just created or something just moved into it). */
+  readonly revealFolderId = signal<string | null>(null)
   readonly sidebarVisible = signal(true)
   readonly inspector = signal<InspectorTab | null>(null)
   readonly palette = signal<{ mode: PaletteMode; query: string } | null>(null)
@@ -158,6 +171,7 @@ export class AppModel {
   refreshBoardList(): void {
     try {
       this.boardList.value = this.store.boardList()
+      this.folderList.value = this.store.folderList()
       this.pendingBatchCount.value = core.batches(this.store, 'pending', null, null, 500).length
     } catch (e) {
       console.error(e)
@@ -166,6 +180,10 @@ export class AppModel {
 
   entry(boardId: string): BoardListEntry | null {
     return this.boardsById.value.get(boardId) ?? null
+  }
+
+  folderEntry(folderId: string): FolderListEntry | null {
+    return this.foldersById.value.get(folderId) ?? null
   }
 
   get hasBoard(): boolean {
@@ -1284,11 +1302,14 @@ export class AppModel {
     return result?.value.board.title ?? null
   }
 
-  createBoard(parentId: string | null): void {
+  /** A new board under `parentId`, or (top-level) in `folderId`; opened with its name ready to edit. */
+  createBoard(parentId: string | null, folderId: string | null = null): void {
     this.commitEditing()
-    const title = this.uniqueBoardTitle('Nuevo tablero', parentId)
-    const result = this.perform('Nuevo tablero', (w) => core.createBoard(w, title, parentId))
+    const title = this.uniqueBoardTitle('Nuevo tablero', parentId, parentId == null ? folderId : null)
+    const result = this.perform('Nuevo tablero', (w) =>
+      core.createBoard(w, title, parentId, PLACE_AUTO, 'free', null, parentId == null ? folderId : null))
     if (!result) return
+    if (folderId != null && parentId == null) this.revealFolderId.value = folderId
     this.navigate(result.value.board.id)
     this.sidebarVisible.value = true
     this.sidebarRenamingId.value = result.value.board.id
@@ -1317,10 +1338,76 @@ export class AppModel {
     }
   }
 
+  /** Moves a board under `parentId`, or to the root (outside any folder) when null. */
   moveBoard(id: string, parentId: string | null): void {
-    const board = this.entry(id)?.board
-    if (!board || board.parentId === parentId || id === parentId) return
-    this.perform('Mover tablero', (w) => core.moveBoard(w, id, parentId))
+    this.moveLibraryItem({ kind: 'board', id }, parentId == null ? null : { kind: 'board', id: parentId })
+  }
+
+  /**
+   * Moves a board or folder into a folder, a board (boards only) or the root (null), in one undoable step. A move into
+   * itself or something inside it is refused with «No se puede mover «X» dentro de sí mismo»; one that changes
+   * nothing does nothing. True when it moved.
+   */
+  moveLibraryItem(item: LibraryRef, target: LibraryRef | null): boolean {
+    const title = item.kind === 'board' ? this.entry(item.id)?.board.title : this.folderEntry(item.id)?.folder.title
+    if (title == null) return false
+    if (target != null && (target.kind === 'board' ? !this.entry(target.id) : !this.folderEntry(target.id))) return false
+    switch (checkLibraryMove(this.libraryTree.value, item, target)) {
+      case 'same': return false
+      case 'cycle':
+        this.show(cycleMessage(title), 'error')
+        return false
+      case 'invalid':
+        this.show('Una carpeta no puede ir dentro de un tablero', 'error')
+        return false
+      case 'ok': break
+    }
+    this.commitEditing()
+    const result = item.kind === 'board'
+      ? this.perform('Mover tablero', (w) => core.moveBoardTo(w, item.id, target == null
+        ? core.BoardDestination.root
+        : target.kind === 'folder' ? core.BoardDestination.folder(target.id) : core.BoardDestination.board(target.id)))
+      : this.perform('Mover carpeta', (w) => core.moveFolder(w, item.id, target?.id ?? null))
+    if (!result) return false
+    if (target?.kind === 'folder') this.revealFolderId.value = target.id
+    return true
+  }
+
+  // MARK: - Folders
+
+  /** A new folder at the root or inside `parentId`, with its name ready to edit. */
+  createFolder(parentId: string | null = null): void {
+    this.commitEditing()
+    const siblings = new Set(this.folderList.value
+      .filter((e) => (e.folder.parentId ?? null) === parentId).map((e) => e.folder.title.toLowerCase()))
+    let title = 'Nueva carpeta'
+    for (let n = 2; siblings.has(title.toLowerCase()); n++) title = `Nueva carpeta ${n}`
+    const result = this.perform('Nueva carpeta', (w) => core.createFolder(w, title, parentId))
+    if (!result) return
+    if (parentId != null) this.revealFolderId.value = parentId
+    this.sidebarVisible.value = true
+    this.folderRenamingId.value = result.value.id
+  }
+
+  renameFolder(id: string, raw: string): void {
+    const title = raw.trim()
+    const folder = this.folderEntry(id)?.folder
+    if (!folder || title.length === 0 || title === folder.title) return
+    this.perform('Renombrar carpeta', (w) => core.renameFolder(w, id, title))
+  }
+
+  /** Asks («Se eliminarán 2 carpetas, 3 tableros y 12 tarjetas»), then deletes a folder with everything inside. */
+  requestDeleteFolder(id: string): void {
+    const entry = this.folderEntry(id)
+    if (!entry) return
+    const counts = folderDeletionCounts(this.store, id)
+    this.confirm.value = {
+      title: `¿Eliminar la carpeta «${entry.folder.title}»?`,
+      message: `${folderDeletionText(counts)}. Puedes deshacerlo con Deshacer o recuperarla de la Papelera.`,
+      confirmLabel: 'Eliminar',
+      destructive: true,
+      onConfirm: () => { this.perform('Eliminar carpeta', (w) => core.deleteFolder(w, id)) },
+    }
   }
 
   linkCreationHeight(url: string): number {
@@ -1376,8 +1463,12 @@ export class AppModel {
     })
   }
 
-  uniqueBoardTitle(base: string, parentId: string | null): string {
-    const siblings = new Set(this.boardList.value.filter((e) => e.board.parentId === parentId).map((e) => e.board.title.toLowerCase()))
+  uniqueBoardTitle(base: string, parentId: string | null, folderId: string | null = null): string {
+    const live = this.foldersById.value
+    const folderOf = (b: Board) => (b.folderId != null && live.has(b.folderId) ? b.folderId : null)
+    const siblings = new Set(this.boardList.value
+      .filter((e) => e.board.parentId === parentId && (parentId != null || folderOf(e.board) === folderId))
+      .map((e) => e.board.title.toLowerCase()))
     if (!siblings.has(base.toLowerCase())) return base
     let n = 2
     while (siblings.has(`${base} ${n}`.toLowerCase())) n += 1
