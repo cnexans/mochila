@@ -48,12 +48,14 @@ private sealed class UndoStep {
     data class BoardStep(val current: Board, val target: Board?) : UndoStep()
     data class ItemStep(val current: Item, val target: Item?) : UndoStep()
     data class ConnectionStep(val current: Connection, val target: Connection?) : UndoStep()
+    data class FolderStep(val current: Folder, val target: Folder?) : UndoStep()
 
     val key: EntityRef
         get() = when (this) {
             is BoardStep -> EntityRef(EntityType.BOARD, current.id)
             is ItemStep -> EntityRef(EntityType.ITEM, current.id)
             is ConnectionStep -> EntityRef(EntityType.CONNECTION, current.id)
+            is FolderStep -> EntityRef(EntityType.FOLDER, current.id)
         }
 
     val removes: Boolean
@@ -61,7 +63,11 @@ private sealed class UndoStep {
             is BoardStep -> target == null || target.deleted
             is ItemStep -> target == null || target.deleted
             is ConnectionStep -> target == null || target.deleted
+            is FolderStep -> target == null || target.deleted
         }
+
+    /** Folder id when this step removes a live folder. */
+    val removesFolder: String? get() = if (this is FolderStep && !current.deleted && removes) current.id else null
 
     val removesBoard: String? get() = if (this is BoardStep && !current.deleted && removes) current.id else null
     val removesItem: String? get() = if (this is ItemStep && !current.deleted && removes) current.id else null
@@ -69,6 +75,7 @@ private sealed class UndoStep {
     /** Order within restores / removals (see `applyOrder`). */
     val phaseRank: Int
         get() = when (this) {
+            is FolderStep -> if (removes) 4 else -1
             is BoardStep -> if (removes) 3 else 0
             is ItemStep -> if (removes) (if (current.kind == ItemKind.COLUMN) 2 else 1) else (if (current.kind == ItemKind.COLUMN) 1 else 2)
             is ConnectionStep -> if (removes) 0 else 3
@@ -223,6 +230,12 @@ private fun Writer.undo(target: Batch): UndoReport {
                 val c = conflict(key, expected, current?.version, current?.updatedBy)
                 if (c != null && !UndoState.same(current, decodeOrNull(lastChange.after, Connection::fromJson))) { conflicts.add(c); continue }
             }
+            EntityType.FOLDER -> {
+                val current = store.folder(key.id, includeDeleted = true)
+                step = current?.let { UndoStep.FolderStep(it, decodeOrNull(firstChange.before, Folder::fromJson)) }
+                val c = conflict(key, expected, current?.version, current?.updatedBy)
+                if (c != null && !UndoState.same(current, decodeOrNull(lastChange.after, Folder::fromJson))) { conflicts.add(c); continue }
+            }
         }
         step?.let { steps.add(it) }
     }
@@ -260,6 +273,34 @@ private fun Writer.undo(target: Batch): UndoReport {
             changed = true
         }
     }
+    // Folders this undo would remove but that hold boards or folders staying in them stay too.
+    val removedFolders = steps.mapNotNullTo(HashSet()) { it.removesFolder }
+    val boardFolder = HashMap<String, String?>()
+    val folderParent = HashMap<String, String?>()
+    for (step in steps) {
+        if (step is UndoStep.BoardStep && step.target != null && !step.target.deleted) {
+            boardFolder[step.current.id] = if (step.target.parentId == null) step.target.folderId else null
+        }
+        if (step is UndoStep.FolderStep && step.target != null && !step.target.deleted) folderParent[step.current.id] = step.target.parentId
+    }
+    changed = true
+    while (changed) {
+        changed = false
+        for (folderId in removedFolders.sorted()) {
+            val liveBoards = store.boardsInFolder(folderId).map { it.id }.filter { id ->
+                val dest = if (boardFolder.containsKey(id)) boardFolder[id] else folderId
+                id !in removedBoards && dest == folderId
+            }
+            val liveFolders = store.childFolders(folderId).map { it.id }.filter { id ->
+                val dest = if (folderParent.containsKey(id)) folderParent[id] else folderId
+                id !in removedFolders && dest == folderId
+            }
+            if (liveBoards.isEmpty() && liveFolders.isEmpty()) continue
+            removedFolders.remove(folderId)
+            kept[folderId] = "the folder holds ${liveBoards.size} board(s) and ${liveFolders.size} folder(s) added after the batch"
+            changed = true
+        }
+    }
 
     // Pass 3: apply, phase by phase (`applyOrder`). Every row is re-read right before it is written.
     val restored = ArrayList<EntityRef>()
@@ -277,7 +318,7 @@ private fun Writer.undo(target: Batch): UndoReport {
                 val current = store.board(key.id, includeDeleted = true) ?: continue
                 val snapshot = step.target
                 if (snapshot != null && !snapshot.deleted) {
-                    val n = snapshot.copy(version = current.version)
+                    var n = snapshot.copy(version = current.version)
                     val p = n.parentId
                     if (p != null) {
                         val descendants = store.descendantIds(n.id)
@@ -290,6 +331,9 @@ private fun Writer.undo(target: Batch): UndoReport {
                             continue
                         }
                     }
+                    // A folder that is gone leaves the board at the root.
+                    val f = n.folderId
+                    if (n.parentId == null && f != null && store.folder(f) == null) n = n.copy(folderId = null)
                     commit(n, current)
                 } else if (!current.deleted) {
                     if (store.items(current.id).isNotEmpty() || store.children(current.id).isNotEmpty()) {
@@ -328,6 +372,34 @@ private fun Writer.undo(target: Batch): UndoReport {
                     }
                 }
             }
+            is UndoStep.FolderStep -> {
+                val current = store.folder(key.id, includeDeleted = true) ?: continue
+                val snapshot = step.target
+                if (snapshot != null && !snapshot.deleted) {
+                    val n = snapshot.copy(version = current.version)
+                    val p = n.parentId
+                    if (p != null) {
+                        val inside = store.folderDescendantIds(n.id)
+                        if (p == n.id || p in inside) {
+                            conflicts.add(undoConflict(key, expected, "restoring the parent would create a cycle"))
+                            continue
+                        }
+                        if (store.folder(p) == null) {
+                            conflicts.add(undoConflict(key, expected, "its parent folder no longer exists"))
+                            continue
+                        }
+                    }
+                    commit(n, current)
+                } else if (!current.deleted) {
+                    if (store.boardsInFolder(current.id).isNotEmpty() || store.childFolders(current.id).isNotEmpty()) {
+                        conflicts.add(undoConflict(key, expected, "the folder holds work added after the batch"))
+                        continue
+                    }
+                    val n = (snapshot?.copy(version = current.version) ?: current.copy())
+                    n.deleted = true
+                    commit(n, current)
+                }
+            }
             is UndoStep.ConnectionStep -> {
                 val current = store.connection(key.id, includeDeleted = true) ?: continue
                 val snapshot = step.target
@@ -362,17 +434,23 @@ private fun Writer.undo(target: Batch): UndoReport {
  */
 private fun applyOrder(steps: List<UndoStep>): List<UndoStep> {
     val parentOf = HashMap<String, String>()
+    val folderParentOf = HashMap<String, String>()
     for (step in steps) {
-        if (step !is UndoStep.BoardStep) continue
-        val p = if (step.removes) step.current.parentId else step.target?.parentId
-        if (p != null) parentOf[step.current.id] = p
+        if (step is UndoStep.BoardStep) {
+            val p = if (step.removes) step.current.parentId else step.target?.parentId
+            if (p != null) parentOf[step.current.id] = p
+        }
+        if (step is UndoStep.FolderStep) {
+            val p = if (step.removes) step.current.parentId else step.target?.parentId
+            if (p != null) folderParentOf[step.current.id] = p
+        }
     }
-    fun depth(id: String): Int {
+    fun depth(id: String, parents: Map<String, String>): Int {
         var d = 0
         var node = id
         val seen = hashSetOf(id)
         while (true) {
-            val p = parentOf[node] ?: break
+            val p = parents[node] ?: break
             if (!seen.add(p)) break
             d++
             node = p
@@ -382,7 +460,10 @@ private fun applyOrder(steps: List<UndoStep>): List<UndoStep> {
     data class Keyed(val step: UndoStep, val key: List<Int>)
     val keyed = steps.mapIndexed { index, step ->
         var boardDepth = 0
-        if (step is UndoStep.BoardStep) boardDepth = if (step.removes) -depth(step.current.id) else depth(step.current.id)
+        if (step is UndoStep.BoardStep) boardDepth = if (step.removes) -depth(step.current.id, parentOf) else depth(step.current.id, parentOf)
+        if (step is UndoStep.FolderStep) {
+            boardDepth = if (step.removes) -depth(step.current.id, folderParentOf) else depth(step.current.id, folderParentOf)
+        }
         Keyed(step, listOf(if (step.removes) 1 else 0, step.phaseRank, boardDepth, index))
     }
     return keyed.sortedWith { a, b ->
@@ -400,6 +481,7 @@ private fun Writer.undoConflict(key: EntityRef, expected: Int, reason: String): 
         EntityType.BOARD -> store.board(key.id, includeDeleted = true)?.let { Pair(it.version, it.updatedBy) }
         EntityType.ITEM -> store.item(key.id, includeDeleted = true)?.let { Pair(it.version, it.updatedBy) }
         EntityType.CONNECTION -> store.connection(key.id, includeDeleted = true)?.let { Pair(it.version, it.updatedBy) }
+        EntityType.FOLDER -> store.folder(key.id, includeDeleted = true)?.let { Pair(it.version, it.updatedBy) }
     }
     return UndoConflict(key.entity, key.id, expected, row?.first, row?.second, reason)
 }
@@ -462,6 +544,12 @@ internal object UndoState {
     }
 
     fun same(current: Connection?, after: Connection?): Boolean {
+        if (current == null || after == null) return false
+        return after.copy(version = current.version, updatedAt = current.updatedAt, updatedBy = current.updatedBy,
+            createdAt = current.createdAt) == current
+    }
+
+    fun same(current: Folder?, after: Folder?): Boolean {
         if (current == null || after == null) return false
         return after.copy(version = current.version, updatedAt = current.updatedAt, updatedBy = current.updatedBy,
             createdAt = current.createdAt) == current

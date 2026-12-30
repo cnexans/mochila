@@ -8,6 +8,8 @@ import dev.lienzo.core.Some
 import dev.lienzo.core.batches
 import dev.lienzo.core.updateConnection
 import dev.lienzo.core.moveBoard
+import dev.lienzo.core.BoardDestination
+import dev.lienzo.core.createFolder
 import dev.lienzo.core.createBoard
 import dev.lienzo.core.syncPendingBoards
 import dev.lienzo.core.setPermission
@@ -152,6 +154,24 @@ class ApplyTest {
             assertFalse(Actor.isAgent(batch.actor))
             assertTrue(b.store.items(local).any { (it.content.text ?: "").contains("desde el otro dispositivo $k") })
         }
+    }
+
+    /** Folders are local (docs/SPEC.md «Folders», Sync): a received board keeps the folder it has here; a new one lands at the root. */
+    @Test
+    fun aReceivedBoardKeepsTheFolderItHasOnThisDevice() = Replica().use { b ->
+        val folderA = a.store.write(Actor.USER) { it.createFolder("Carpeta A") }.value
+        val board = a.store.write(Actor.USER) { it.createBoard("Organizado", folderId = folderA.id) }.value.board
+        val d = a.adapter.ids.logicalOrCreate(LienzoSyncIds.Kind.BOARD, board.id)
+        assertEquals(SyncApplyOutcome.APPLIED, b.apply(a.export(d, rev, author, setOf(d)), a.adapter))
+        val local = b.adapter.ids.local(LienzoSyncIds.Kind.BOARD, d)!!
+        assertNull("the sender's folder does not travel", b.store.board(local)?.folderId)
+        val folderB = b.store.write(Actor.USER) { it.createFolder("Carpeta B") }.value
+        b.store.write(Actor.USER) { it.moveBoard(local, BoardDestination.InFolder(folderB.id)) }
+        a.store.write(Actor.USER) { it.addItem(board.id, NewItem.note("desde el otro dispositivo")) }
+        val next = a.adapter.export(d, WireUuid.random(), listOf(rev), author, SyncVisibility(setOf(d)))
+        assertEquals(SyncApplyOutcome.APPLIED, b.apply(next, a.adapter))
+        assertEquals(folderB.id, b.store.board(local)?.folderId)
+        assertTrue(b.store.items(local).any { (it.content.text ?: "").contains("desde el otro dispositivo") })
     }
 
     /** Security review round 2: a received image bomb is rejected with INVALID_OBJECT before it is stored. */

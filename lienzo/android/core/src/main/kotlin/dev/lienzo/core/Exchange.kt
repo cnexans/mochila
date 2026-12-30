@@ -125,7 +125,8 @@ fun LienzoStore.exportArchive(boardId: String, withChildren: Boolean = false, in
     val connections = ArrayList<Connection>()
     for (id in boardIds) {
         val b = board(id) ?: continue
-        boards.add(if (b.id == root.id) b.copy(parentId = null) else b)
+        // Folders are local organization: archives never carry them.
+        boards.add(if (b.id == root.id) b.copy(parentId = null, folderId = null) else b.copy(folderId = null))
         for (i in items(id)) {
             val t = i.content.linkedBoardId
             if ((i.kind == ItemKind.BOARD || i.kind == ItemKind.REF) && t != null && t !in included) {
@@ -397,6 +398,8 @@ fun Writer.importArchive(archive: LienzoArchive, parentId: String?, linkFrom: St
         val n = b.copy(
             id = map.getValue(b.id), title = sanitizeBoardTitle(b.title),
             parentId = if (b.id == archive.root) parentId else map[archiveParent[b.id] ?: archive.root],
+            // A folder named by a crafted archive means nothing here (folders are local).
+            folderId = null,
             deleted = false, createdAt = createdAt(boardIndex[b.id]), version = 0,
         )
         commit(n, null)

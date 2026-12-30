@@ -46,6 +46,7 @@ object Formatting {
                 EntityType.BOARD -> if (n == 1) "tablero" else "tableros"
                 EntityType.ITEM -> if (n == 1) "tarjeta" else "tarjetas"
                 EntityType.CONNECTION -> if (n == 1) "conexión" else "conexiones"
+                EntityType.FOLDER -> if (n == 1) "carpeta" else "carpetas"
             }
             val feminine = entity != EntityType.BOARD
             val verb = when (op) {

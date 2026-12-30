@@ -499,7 +499,7 @@ internal object ConformanceDump {
             )
         }
         val columns = LinkedHashMap<String, JsonValue>()
-        for (table in listOf("boards", "items", "connections", "assets", "batches", "changes", "links")) {
+        for (table in listOf("boards", "items", "connections", "assets", "batches", "changes", "links", "folders")) {
             columns[table] = JsonValue.Arr(db.query("PRAGMA table_info($table)").map { r ->
                 JsonValue.Obj(
                     mapOf(
@@ -528,7 +528,7 @@ internal object ConformanceDump {
 
     fun library(store: LienzoStore): JsonValue {
         val db = store.db
-        return jsonObject(
+        val dump = jsonObject(
             "boards" to db.query("SELECT $BOARD_COLUMNS FROM boards ORDER BY rowid").map { strip(boardFromRow(it).toJson()) },
             "items" to db.query("SELECT $ITEM_COLUMNS FROM items ORDER BY rowid").map { strip(itemFromRow(it).toJson()) },
             "connections" to db.query("SELECT $CONNECTION_COLUMNS FROM connections ORDER BY rowid").map { strip(connectionFromRow(it).toJson()) },
@@ -546,6 +546,10 @@ internal object ConformanceDump {
                 jsonObject("boardId" to (r.string("board_id") ?: ""), "title" to (r.string("title") ?: ""))
             },
         )
+        // Only libraries that ever had a folder list them, so older goldens stay as they were.
+        val folders = db.query("SELECT $FOLDER_COLUMNS FROM folders ORDER BY rowid").map { strip(folderFromRow(it).toJson()) }
+        if (folders.isEmpty()) return dump
+        return JsonValue.Obj(LinkedHashMap(dump.fields).apply { put("folders", JsonValue.Arr(folders)) })
     }
 }
 
@@ -643,6 +647,15 @@ internal class ScenarioRun(home: File, private val root: File) : AutoCloseable {
 
     private fun actor(s: JsonValue) = s["actor"]?.stringValue ?: Actor.USER
 
+    /** A trash entry without its random id and timestamps. */
+    private fun trashJson(e: TrashEntry): JsonValue = JsonValue.Obj(
+        mapOf(
+            "entity" to JsonValue.Str(e.entity.raw), "entityId" to JsonValue.Str(e.entityId), "boardId" to JsonValue.Str(e.boardId),
+            "parentId" to JsonValue.of(e.parentId), "cardId" to JsonValue.of(e.cardId), "title" to JsonValue.Str(e.title),
+            "batchId" to JsonValue.Str(e.batchId), "actor" to JsonValue.Str(e.actor), "restored" to JsonValue.Bool(e.restoredAt != null),
+        ),
+    )
+
     private fun str(s: JsonValue, key: String): String? {
         val v = s[key] ?: return null
         if (v.isNull) return null
@@ -674,8 +687,11 @@ internal class ScenarioRun(home: File, private val root: File) : AutoCloseable {
             }
             "createBoard" -> {
                 val parent = store.resolveParent(str(s, "parent"))
+                val folder = str(s, "folder")?.let { store.resolveFolder(it) }
                 val permission = BoardPermission.from(str(s, "permission") ?: "free") ?: BoardPermission.FREE
-                val r = store.write(actor, intent) { it.createBoard(req(s, "title"), parent?.id, permission = permission) }.value
+                val r = store.write(actor, intent) {
+                    it.createBoard(req(s, "title"), parent?.id, permission = permission, folderId = folder?.id)
+                }.value
                 str(s, "as")?.let { label ->
                     stepLabels[label] = r.board.id
                     r.card?.let { stepLabels[label + "_card"] = it.id }
@@ -697,8 +713,42 @@ internal class ScenarioRun(home: File, private val root: File) : AutoCloseable {
             }
             "moveBoard" -> {
                 val b = store.resolveBoard(req(s, "board"))
-                val parent = store.resolveParent(str(s, "parent"))
-                write { it.moveBoard(b.id, parent?.id) }
+                // `folder` (a folder reference) or `root: true` use moveBoard with a destination; otherwise `parent`.
+                val f = str(s, "folder")
+                if (f != null) {
+                    val folder = store.resolveFolder(f)
+                    write { it.moveBoard(b.id, BoardDestination.InFolder(folder.id)) }
+                } else if (s["root"]?.boolValue == true) {
+                    write { it.moveBoard(b.id, BoardDestination.Root) }
+                } else {
+                    val parent = store.resolveParent(str(s, "parent"))
+                    write { it.moveBoard(b.id, parent?.id) }
+                }
+            }
+            "createFolder" -> {
+                val parent = store.resolveFolderParent(str(s, "parent"))
+                val f = store.write(actor, intent) { it.createFolder(req(s, "title"), parent?.id) }.value
+                str(s, "as")?.let { stepLabels[it] = f.id }
+                f.toJson()
+            }
+            "renameFolder" -> {
+                val f = store.resolveFolder(req(s, "folder"))
+                write { it.renameFolder(f.id, req(s, "title")) }
+            }
+            "moveFolder" -> {
+                val f = store.resolveFolder(req(s, "folder"))
+                val parent = store.resolveFolderParent(str(s, "parent"))
+                write { it.moveFolder(f.id, parent?.id) }
+            }
+            "deleteFolder" -> {
+                val f = store.resolveFolder(req(s, "folder"))
+                write { it.deleteFolder(f.id) }
+            }
+            "trashList" -> JsonValue.Arr(store.trashList().map(::trashJson))
+            "restoreTrash" -> {
+                val id = req(s, "entity")
+                val entry = store.trashEntryForEntity(id) ?: throw LienzoException.notFound("trash entry", id)
+                trashJson(store.write(actor, intent) { it.restoreTrash(entry.id) }.value)
             }
             "edit" -> {
                 val id = resolveId(req(s, "item"))
@@ -926,6 +976,8 @@ internal class ScenarioRun(home: File, private val root: File) : AutoCloseable {
             }
             "previewItems" -> toJsonValue(store.previewItems(store.resolveBoard(req(s, "board")).id, (s["limit"]?.doubleValue ?: 10.0).toInt()))!!
             "children" -> JsonValue.Arr(store.children(store.resolveBoard(req(s, "board")).id).map { jsonObject("id" to it.id, "title" to it.title) })
+            "folderList" -> toJsonValue(store.folderList())!!
+            "resolveFolder" -> store.resolveFolder(req(s, "ref")).toJson()
             "rootBoards" -> JsonValue.Arr(store.rootBoards().map { jsonObject("id" to it.id, "title" to it.title) })
             "snapshot" -> ConformanceDump.library(store)
             "boardSnapshot" -> store.snapshot(store.resolveBoard(req(s, "board")).id).toJson()
@@ -1020,7 +1072,7 @@ internal class ScenarioRun(home: File, private val root: File) : AutoCloseable {
             lastSeq = maxOf(lastSeq, row.int("seq") ?: 0)
             val id = row.string("entity_id") ?: continue
             if (id in names) continue
-            val prefix = mapOf("board" to "B", "item" to "I", "connection" to "C")[row.string("entity") ?: ""] ?: "X"
+            val prefix = mapOf("board" to "B", "item" to "I", "connection" to "C", "folder" to "F")[row.string("entity") ?: ""] ?: "X"
             name(id, prefix)
         }
         for (row in store.db.query("SELECT rowid AS r, id FROM batches WHERE rowid > ? ORDER BY rowid", lastBatchRow)) {

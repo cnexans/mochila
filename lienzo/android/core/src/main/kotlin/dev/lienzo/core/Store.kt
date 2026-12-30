@@ -115,7 +115,8 @@ data class SearchHit(
     }
 }
 
-internal const val BOARD_COLUMNS = "id, title, parent_id, permission, created_at, updated_at, updated_by, version, deleted"
+internal const val BOARD_COLUMNS = "id, title, parent_id, permission, created_at, updated_at, updated_by, version, deleted, folder_id"
+internal const val FOLDER_COLUMNS = "id, title, parent_id, created_at, updated_at, updated_by, version, deleted"
 internal const val ITEM_COLUMNS =
     "id, board_id, kind, x, y, w, h, z, color, parent_item_id, sort_index, content, created_at, updated_at, updated_by, version, deleted"
 internal const val CONNECTION_COLUMNS =
@@ -123,7 +124,13 @@ internal const val CONNECTION_COLUMNS =
 
 internal fun boardFromRow(r: SqlRow) = Board(
     id = r.string("id") ?: "", title = r.string("title") ?: "", parentId = r.string("parent_id"),
-    permission = BoardPermission.from(r.string("permission")) ?: BoardPermission.FREE,
+    permission = BoardPermission.from(r.string("permission")) ?: BoardPermission.FREE, folderId = r.string("folder_id"),
+    createdAt = r.date("created_at"), updatedAt = r.date("updated_at"), updatedBy = r.string("updated_by") ?: "",
+    version = r.int("version") ?: 1, deleted = r.bool("deleted"),
+)
+
+internal fun folderFromRow(r: SqlRow) = Folder(
+    id = r.string("id") ?: "", title = r.string("title") ?: "", parentId = r.string("parent_id"),
     createdAt = r.date("created_at"), updatedAt = r.date("updated_at"), updatedBy = r.string("updated_by") ?: "",
     version = r.int("version") ?: 1, deleted = r.bool("deleted"),
 )

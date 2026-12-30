@@ -15,7 +15,7 @@ data class TrashEntry(
     val restoredAt: Double?,
     val purgedAt: Double?,
 ) {
-    enum class Entity(val raw: String) { BOARD("board"), ITEM("item") }
+    enum class Entity(val raw: String) { BOARD("board"), ITEM("item"), FOLDER("folder") }
 }
 
 private fun Writer.connectionRow(id: String): Connection? =
@@ -29,8 +29,10 @@ internal fun Writer.recordTrash() {
     val boards = ArrayList<Board>()
     val items = ArrayList<Item>()
     val connections = ArrayList<Connection>()
+    val folders = ArrayList<Folder>()
     for ((entity, id) in deleted) {
         when (entity) {
+            EntityType.FOLDER -> store.folder(id, includeDeleted = true)?.takeIf { it.deleted }?.let(folders::add)
             EntityType.BOARD -> store.board(id, includeDeleted = true)?.takeIf { it.deleted }?.let(boards::add)
             EntityType.ITEM -> store.item(id, includeDeleted = true)?.takeIf { it.deleted }?.let(items::add)
             EntityType.CONNECTION -> connectionRow(id)?.takeIf { it.deleted }?.let(connections::add)
@@ -48,12 +50,38 @@ internal fun Writer.recordTrash() {
         }
         return current
     }
+    val deletedFolders = folders.map { it.id }.toSet()
+    fun topFolder(id: String): String? {
+        if (id !in deletedFolders) return null
+        var current = id
+        val seen = hashSetOf(id)
+        while (true) {
+            val p = folders.firstOrNull { it.id == current }?.parentId ?: break
+            if (p !in deletedFolders || !seen.add(p)) break
+            current = p
+        }
+        return current
+    }
     class Entry(val id: String, val entity: TrashEntry.Entity, val entityId: String, val boardId: String, val parentId: String?, val cardId: String?, val title: String)
     val entries = ArrayList<Entry>()
     val members = LinkedHashMap<String, MutableList<Pair<EntityType, String>>>()
     val entryOfRoot = HashMap<String, String>()
+    // A folder deleted with its parent folder belongs to the parent's entry; so does a top-level board in it.
+    val entryOfFolder = HashMap<String, String>()
+    for (f in folders) {
+        if (topFolder(f.id) != f.id) continue
+        val tid = IdGenerator.make()
+        entries.add(Entry(tid, TrashEntry.Entity.FOLDER, f.id, f.id, f.parentId, null, f.title))
+        entryOfFolder[f.id] = tid
+    }
+    for (f in folders) topFolder(f.id)?.let { entryOfFolder[it] }?.let { members.getOrPut(it) { ArrayList() }.add(EntityType.FOLDER to f.id) }
     for (b in boards) {
         if (topBoard(b.id) != b.id) continue
+        val inFolder = b.folderId?.takeIf { b.parentId == null }?.let { topFolder(it) }?.let { entryOfFolder[it] }
+        if (inFolder != null) {
+            entryOfRoot[b.id] = inFolder
+            continue
+        }
         val tid = IdGenerator.make()
         val card = items.firstOrNull { it.kind == ItemKind.BOARD && it.content.linkedBoardId == b.id && it.boardId == b.parentId }
         entries.add(Entry(tid, TrashEntry.Entity.BOARD, b.id, b.id, b.parentId, card?.id, b.title))
@@ -113,6 +141,29 @@ fun Writer.restoreTrash(trashId: String): TrashEntry {
     }
     maintenance {
         when (entry.entity) {
+            TrashEntry.Entity.FOLDER -> {
+                val parentLive = entry.parentId?.let { store.folder(it) } != null
+                val all = memberIds.filter { it.first == EntityType.FOLDER }.mapNotNull { store.folder(it.second, includeDeleted = true) }
+                for (f in all.filter { it.id == entry.entityId } + all.filter { it.id != entry.entityId }) {
+                    if (!f.deleted) continue
+                    var n = f.copy(deleted = false)
+                    if (f.id == entry.entityId) n = n.copy(parentId = if (parentLive) entry.parentId else null)
+                    commit(n, f)
+                }
+                val boardRows = memberIds.filter { it.first == EntityType.BOARD }.mapNotNull { store.board(it.second, includeDeleted = true) }
+                // Top-level boards first, then the boards inside them.
+                val boards = boardRows.filter { it.parentId == null } + boardRows.filter { it.parentId != null }
+                for (b in boards) {
+                    if (!b.deleted) continue
+                    var n = b.copy(deleted = false)
+                    n.parentId?.let { p -> if (store.board(p) == null) n = n.copy(parentId = null) }
+                    val f = n.folderId
+                    if (n.parentId == null && f != null && store.folder(f) == null) n = n.copy(folderId = null)
+                    commit(n, b)
+                }
+                restoreItems(memberIds, emptySet())
+                for (b in boards) reindexChildLink(b.id)
+            }
             TrashEntry.Entity.BOARD -> {
                 val parentLive = entry.parentId?.let { store.board(it) } != null
                 val all = memberIds.filter { it.first == EntityType.BOARD }.mapNotNull { store.board(it.second, includeDeleted = true) }
@@ -120,7 +171,12 @@ fun Writer.restoreTrash(trashId: String): TrashEntry {
                 for (b in boards) {
                     if (!b.deleted) continue
                     var n = b.copy(deleted = false)
-                    if (b.id == entry.entityId) n = n.copy(parentId = if (parentLive) entry.parentId else null)
+                    if (b.id == entry.entityId) {
+                        n = n.copy(parentId = if (parentLive) entry.parentId else null)
+                        // Back in its folder when that folder is live, else at the root.
+                        val f = n.folderId
+                        if (n.parentId == null && f != null && store.folder(f) == null) n = n.copy(folderId = null)
+                    }
                     commit(n, b)
                 }
                 restoreItems(memberIds, if (parentLive) emptySet() else setOfNotNull(entry.cardId))
@@ -178,7 +234,11 @@ private const val TRASH_COLUMNS = "id, entity, entity_id, board_id, parent_id, c
 
 private fun trashEntryFromRow(r: SqlRow) = TrashEntry(
     id = r.string("id").orEmpty(),
-    entity = if (r.string("entity") == "board") TrashEntry.Entity.BOARD else TrashEntry.Entity.ITEM,
+    entity = when (r.string("entity")) {
+        "board" -> TrashEntry.Entity.BOARD
+        "folder" -> TrashEntry.Entity.FOLDER
+        else -> TrashEntry.Entity.ITEM
+    },
     entityId = r.string("entity_id").orEmpty(), boardId = r.string("board_id").orEmpty(), parentId = r.string("parent_id"),
     cardId = r.string("card_id"), title = r.string("title").orEmpty(), batchId = r.string("batch_id").orEmpty(),
     actor = r.string("actor").orEmpty(), deletedAt = r.double("deleted_at") ?: 0.0, restoredAt = r.double("restored_at"),
@@ -191,7 +251,8 @@ fun LienzoStore.trashList(): List<TrashEntry> = db.query(
     SELECT $TRASH_COLUMNS FROM trash t
     WHERE restored_at IS NULL AND purged_at IS NULL
       AND ((entity = 'board' AND EXISTS (SELECT 1 FROM boards b WHERE b.id = t.entity_id AND b.deleted = 1))
-        OR (entity = 'item' AND EXISTS (SELECT 1 FROM items i WHERE i.id = t.entity_id AND i.deleted = 1)))
+        OR (entity = 'item' AND EXISTS (SELECT 1 FROM items i WHERE i.id = t.entity_id AND i.deleted = 1))
+        OR (entity = 'folder' AND EXISTS (SELECT 1 FROM folders f WHERE f.id = t.entity_id AND f.deleted = 1)))
     ORDER BY deleted_at DESC, rowid DESC
     """.trimIndent(),
 ).map(::trashEntryFromRow)
