@@ -81,11 +81,13 @@ Free text (a note with element `text`) can be made bigger or smaller, as in Exca
   until now). Only `text` elements store it: other cards refuse it and converting free text into another element drops it
   (converting back starts at 18). Everything in the text scales with it (letters, headings, line height, padding,
   `estimatedHeight`), so the height stays automatic (`h` nil) and follows the text; a stored `h` is still a minimum.
-- **Corner handle** (bottom-right) of a selected free text: scales it. Width and size move together (the larger of the
-  horizontal and vertical ratios wins), so the text keeps its line breaks; a stored height scales too. Limits: size 8…400,
-  width 40…4000 (`TextScale`). One undo step («Cambiar tamaño»).
+- **Corner handle** (bottom-right) of a selected free text: scales it, shown live. Width and size move together (the
+  direction the pointer moved most, relative to the card, sets the ratio; `TextScale.scaled` keeps the larger of the two
+  ratios it is given), so the text keeps its line breaks; a stored height scales too. Limits: size 8…400, width 40…4000
+  (`TextScale`). One undo step («Cambiar tamaño del texto»). On iPad a second finger cancels it, as every one-finger gesture.
 - **Side handle** (left edge, middle) of a selected free text: changes only the width it wraps at, keeping the right edge in
-  place (x and w change, the size does not); 40…4000 wide. The right edge keeps the connect dot. Other cards and elements
+  place (x and w change, the size does not); 40…4000 wide; one undo step («Cambiar ancho del texto»). The right edge keeps
+  the connect dot. Other cards and elements
   keep their single corner handle as before.
 - **Columns.** A text inside a column has no handles (as every card in a column) and keeps its size, wrapping at the column width.
 - **CLI / plans / MCP.** `add note --font-size n` (alone implies `--element text`; without `--w` the element width is
