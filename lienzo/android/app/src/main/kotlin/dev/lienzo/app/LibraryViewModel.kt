@@ -808,6 +808,14 @@ class LibraryViewModel @JvmOverloads constructor(
     fun resize(id: String, w: Double, h: Double?) =
         write("cambiar tamaño", body = { it.editItem(id, ItemPatch(w = w, h = if (h != null) Some(h) else null)) })
 
+    /** Corner of free text: its letters and width together; a stored height grows with them. */
+    fun resizeText(id: String, w: Double, fontSize: Double?, h: Double?) =
+        write("cambiar tamaño del texto", body = { it.editItem(id, ItemPatch(w = w, h = if (h != null) Some(h) else null, fontSize = Some(fontSize))) })
+
+    /** Left edge of free text: only the width it wraps at; the right edge stays. */
+    fun rewrapText(id: String, x: Double, w: Double) =
+        write("cambiar ancho del texto", body = { it.editItem(id, ItemPatch(x = x, w = w)) })
+
     fun moveIntoColumn(id: String, columnId: String, index: Int?) =
         write("mover a la columna", body = { it.moveItems(listOf(id), MoveTarget.IntoColumn(columnId, index)) })
 

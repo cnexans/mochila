@@ -75,6 +75,14 @@ val ElementLook.textStyle: TextStyle
         else -> CardText.copy(fontSize = 13.sp, lineHeight = 17.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center)
     }
 
+/** [textStyle] of free text drawn at another size ([fontScale]: `Item.fontScale`); other looks ignore it. */
+fun ElementLook.textStyle(fontScale: Double): TextStyle {
+    val base = textStyle
+    if (this != ElementLook.TEXT || fontScale == 1.0) return base
+    val k = fontScale.toFloat()
+    return base.copy(fontSize = base.fontSize * k, lineHeight = base.lineHeight * k)
+}
+
 /** Padding of the text inside its box (the values `ElementLook.estimatedHeight` counts with). */
 private val ElementLook.textPadding
     get() = when (this) {
@@ -141,9 +149,10 @@ fun ElementIconView(name: String, color: Color, modifier: Modifier = Modifier) {
  * [minHeight] (dp; null = the look's own for its width). Shapes centre their content in the visible body.
  */
 @Composable
-fun ElementBody(look: ElementLook, icon: String?, iconColor: Color, minHeight: Double?, content: @Composable () -> Unit) {
+fun ElementBody(look: ElementLook, icon: String?, iconColor: Color, minHeight: Double?, fontScale: Double = 1.0, content: @Composable () -> Unit) {
+    val k = if (look == ElementLook.TEXT) fontScale else 1.0
     Column(
-        Modifier.elementLayout(look, minHeight).padding(look.textPadding),
+        Modifier.elementLayout(look, minHeight, k).padding(look.textPadding * k.toFloat()),
         horizontalAlignment = if (look.isShape) Alignment.CenterHorizontally else Alignment.Start,
     ) {
         if (icon != null && ElementIcon.path(icon) != null) {
@@ -156,12 +165,12 @@ fun ElementBody(look: ElementLook, icon: String?, iconColor: Color, minHeight: D
 
 private val ICON_HEIGHT = 32.dp
 
-private fun Modifier.elementLayout(look: ElementLook, minHeight: Double?) = layout { measurable, constraints ->
+private fun Modifier.elementLayout(look: ElementLook, minHeight: Double?, fontScale: Double) = layout { measurable, constraints ->
     val w = constraints.maxWidth
     val inner = (w * look.textWidth).roundToInt()
     val p = measurable.measure(Constraints(minWidth = inner, maxWidth = inner))
     val dp = density.toDouble()
-    val h = max((minHeight ?: look.minHeight(w / dp)) * dp, ceil(p.height / look.textHeight)).roundToInt()
+    val h = max((minHeight ?: look.minHeight(w / dp, fontScale)) * dp, ceil(p.height / look.textHeight)).roundToInt()
     if (!look.isShape) return@layout layout(w, h) { p.place(0, 0) }
     // The lid covers part of the box: the text goes in the middle of the rest.
     fun lid(along: Int) = min(along * 0.14, 14 * dp).roundToInt()

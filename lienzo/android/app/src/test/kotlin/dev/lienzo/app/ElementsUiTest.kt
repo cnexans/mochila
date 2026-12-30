@@ -56,4 +56,26 @@ class ElementsUiTest {
         assertEquals(182f, shape.sx, 0.01f)
         assertEquals(500f, shape.ex, 0.01f)
     }
+
+    /** Free text is drawn at its own size; the other looks keep theirs. */
+    @Test
+    fun freeTextStyleFollowsItsSize() {
+        assertEquals(ElementLook.TEXT.textStyle, ElementLook.TEXT.textStyle(1.0))
+        assertEquals(ElementLook.TEXT.textStyle.fontSize * 2f, ElementLook.TEXT.textStyle(2.0).fontSize)
+        assertEquals(ElementLook.TEXT.textStyle.lineHeight * 2f, ElementLook.TEXT.textStyle(2.0).lineHeight)
+        assertEquals(ElementLook.STICKY.textStyle, ElementLook.STICKY.textStyle(2.0))
+    }
+
+    /** The corner of free text: the direction the finger moved most sets the ratio, within the limits of TextScale. */
+    @Test
+    fun cornerDragScalesFreeText() {
+        val wider = scaledTextSize(260.0, 36.0, null, 260.0, 3.0)
+        assertEquals(520.0, wider.width, 0.0)
+        assertEquals(36.0, wider.fontSize!!, 0.0)
+        val down = scaledTextSize(260.0, 36.0, null, 2.0, 36.0)
+        assertEquals(520.0, down.width, 0.0)
+        val tiny = scaledTextSize(260.0, 36.0, 36.0, -10_000.0, 0.0)
+        assertEquals(dev.lienzo.core.TextScale.MIN_FONT_SIZE, tiny.fontSize!!, 0.5)
+        assertEquals(null, scaledTextSize(520.0, 72.0, 36.0, -260.0, 0.0).fontSize)
+    }
 }
