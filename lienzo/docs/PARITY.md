@@ -19,8 +19,9 @@ known gaps, found by reading the code of 0.3.0. Remove a row when its gap is clo
 | Paste as notes, drop content from other apps | yes | yes | no | yes |
 | Hardware keyboard shortcuts | yes | yes | no | yes |
 | Copy or cut the content of cards | no | no | no | yes |
-| «Traer al frente», moving a board to another parent | no | no | no | yes |
-| Trash with everything deleted on this device | no | no | no | yes |
+| «Traer al frente» | no | no | no | yes |
+| Drag and drop of boards and folders in the board tree (move into a folder, a board or the root) | yes | yes | no («Mover a…» covers every move) | yes |
+| Trash with everything deleted on this device (also deleted folders, one entry each) | no | no | no | yes |
 | Editing the URL of a link, picking the target of a reference | no | no | yes | no |
 | Undoing only the agent's cards of an import | no | no | yes | no |
 | Saving the image of a card | yes | yes | no | yes |
@@ -29,3 +30,5 @@ known gaps, found by reading the code of 0.3.0. Remove a row when its gap is clo
 
 - CLI and MCP server: Mac only. Share target: iPad and Android.
 - Sync between devices: not on the web, whose library lives in the browser.
+- Folders are not synced between devices on any platform, and `.lienzo` archives do not carry them (docs/SPEC.md
+  «Folders»): each device keeps its own folders, and a received or imported board lands at the root.

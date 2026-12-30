@@ -160,7 +160,8 @@ indented) with boards. Actions:
   make it a sub-board, and on the root area («Biblioteca») to take it to the root. Invalid drops are refused with the
   cycle message. Dragging a board onto the canvas still creates a `ref` card.
 Accessibility / test ids: `sidebar.folder.<id>`, `sidebar.newFolder`, `sidebar.menu.moveTo`, `moveTo.sheet`,
-`moveTo.destination.root`, `moveTo.destination.<id>`.
+`moveTo.destination.root`, `moveTo.destination.<id>` (Android keeps its `boardTree.*` naming for tree rows:
+`boardTree.folder.<id>`, `tree.newFolder`, `boardMenu.moveTo`, `folderMenu.*`; the `moveTo.*` ids are the same).
 
 **CLI / MCP.** `lienzo folders` (tree-ordered list with paths and counts), `folder new "T" [--parent <folder>]`,
 `folder rename <folder> "T"`, `folder mv <folder> --parent <folder|/>`, `folder rm <folder>`; `board new … --folder <f>`;
