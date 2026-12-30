@@ -15,11 +15,12 @@ public enum ElementLook: String, Codable, CaseIterable, Sendable {
     /// Shapes center their text and icon; sticky and text do not.
     public var isShape: Bool { self != .sticky && self != .text }
 
-    /// Height of an element whose text fits, for its width (`h == nil`).
-    public func minHeight(width w: Double) -> Double {
+    /// Height of an element whose text fits, for its width (`h == nil`). `fontScale`: `TextScale.factor` of a text
+    /// element (1 for every other look).
+    public func minHeight(width w: Double, fontScale: Double = 1) -> Double {
         switch self {
         case .sticky: return w
-        case .text: return 36
+        case .text: return 36 * fontScale
         case .pill: return 60
         case .rectangle, .parallelogram, .queue: return 84
         case .hexagon: return 96
@@ -43,13 +44,84 @@ public enum ElementLook: String, Codable, CaseIterable, Sendable {
         }
     }
 
-    /// Height estimated for a text, before it is drawn. `icon`: one goes above the text.
-    public func estimatedHeight(text: String, width w: Double, icon: Bool) -> Double {
-        let (char, line, pad): (Double, Double, Double) = self == .sticky ? (8.8, 22, 32) : self == .text ? (10.4, 27, 9) : (7.2, 18, 24)
+    /// Height estimated for a text, before it is drawn. `icon`: one goes above the text. `fontScale`: a text element
+    /// drawn at another size (`TextScale.factor`) has its letters, lines and padding scaled by it; other looks ignore it.
+    public func estimatedHeight(text: String, width w: Double, icon: Bool, fontScale: Double = 1) -> Double {
+        let k = self == .text ? fontScale : 1
+        let (char, line, pad): (Double, Double, Double) = self == .sticky ? (8.8, 22, 32) : self == .text ? (10.4 * k, 27 * k, 9 * k) : (7.2, 18, 24)
         let perLine = max(4, ((w * textArea.w - pad) / char).rounded(.down))
         let lines = MarkdownText.lines(text).reduce(0.0) { $0 + max(1, ceil(Double($1.count) / perLine)) }
         let content = pad + lines * line + (icon ? 40 : 0)
-        return max(minHeight(width: w), (content / textArea.h).rounded(.up))
+        return max(minHeight(width: w, fontScale: k), (content / textArea.h).rounded(.up))
+    }
+}
+
+/// Size of the letters of a text element (`ItemContent.fontSize`, board units at 100 % zoom; nil = `defaultFontSize`).
+/// Dragging the corner of a text element scales its letters and its width together, as in Excalidraw, so the text
+/// wraps the same way; its side handle changes only the width. Only `text` elements store a size.
+public enum TextScale {
+    public static let defaultFontSize: Double = 18
+    public static let minFontSize: Double = 8
+    public static let maxFontSize: Double = 400
+    /// Width limits of a text element while it is resized in the apps (a scaled heading may be wider than a card).
+    public static let minWidth: Double = 40
+    public static let maxWidth: Double = 4000
+
+    /// How much bigger than the default the letters are drawn (1 = default).
+    public static func factor(_ fontSize: Double?) -> Double { (fontSize ?? defaultFontSize) / defaultFontSize }
+
+    /// One decimal: what is stored.
+    static func rounded(_ v: Double) -> Double { (v * 10).rounded() / 10 }
+
+    /// The stored form of a size given by the user or an agent: rounded to 0.1, nil for the default. Throws `invalid`
+    /// outside `minFontSize`…`maxFontSize`.
+    public static func validated(_ v: Double) throws -> Double? {
+        guard v.isFinite, v >= minFontSize, v <= maxFontSize else {
+            throw LienzoError(.invalid, "fontSize must be between \(Int(minFontSize)) and \(Int(maxFontSize)) (got \(v))",
+                              hint: "the default is \(Int(defaultFontSize)); 'default' resets it")
+        }
+        let r = rounded(v)
+        return r == defaultFontSize ? nil : r
+    }
+
+    /// The size a card read from an archive or another device keeps: clamped into range and rounded, nil for the
+    /// default, for a value that is not finite, and for a note that is not a text element.
+    public static func sanitized(_ v: Double?, look: String?) -> Double? {
+        guard let v, v.isFinite, look == ElementLook.text.rawValue else { return nil }
+        let r = rounded(min(max(v, minFontSize), maxFontSize))
+        return r == defaultFontSize ? nil : r
+    }
+
+    /// Width of a new text element of `preset` width whose letters are `fontSize` (unvalidated): the preset width
+    /// scaled with the letters, so it wraps where a default-size one would; whole units, within `minWidth`…`maxWidth`.
+    public static func width(_ presetWidth: Double, fontSize: Double?) -> Double {
+        guard let fontSize, fontSize.isFinite, fontSize > 0 else { return presetWidth }
+        return min(max((presetWidth * factor(fontSize)).rounded(), minWidth), maxWidth)
+    }
+
+    /// Result of dragging the corner of a text element.
+    public struct Scaled: Hashable, Sendable {
+        /// New width (whole units).
+        public var width: Double
+        /// New size; nil = the default.
+        public var fontSize: Double?
+        /// `width` over the starting width: what a stored height is multiplied by.
+        public var factor: Double
+    }
+
+    /// Corner drag of a text element that was `width` × `height` with `fontSize`, to a box of `toWidth` × `toHeight`:
+    /// the larger of both ratios wins, limited so the size stays within `minFontSize`…`maxFontSize` and the width
+    /// within `minWidth`…`maxWidth`.
+    public static func scaled(width: Double, height: Double, fontSize: Double?, toWidth: Double, toHeight: Double) -> Scaled {
+        let size = fontSize ?? defaultFontSize
+        guard width > 0, height > 0, size > 0 else { return Scaled(width: width, fontSize: fontSize, factor: 1) }
+        var k = max(toWidth / width, toHeight / height)
+        if !k.isFinite { k = 1 }
+        let lo = max(minFontSize / size, minWidth / width), hi = min(maxFontSize / size, maxWidth / width)
+        k = min(hi, max(lo, k))
+        let w = (width * k).rounded()
+        let f = rounded(min(max(size * w / width, minFontSize), maxFontSize))
+        return Scaled(width: w, fontSize: f == defaultFontSize ? nil : f, factor: w / width)
     }
 }
 
@@ -240,4 +312,7 @@ extension Item {
 
     /// The look of a note, nil for a plain note and for the other cards.
     public var look: ElementLook? { kind == .note ? content.elementLook : nil }
+
+    /// Size of the letters of a text element relative to the default (`TextScale.factor`); 1 for every other card.
+    public var fontScale: Double { look == .text ? TextScale.factor(content.fontSize) : 1 }
 }

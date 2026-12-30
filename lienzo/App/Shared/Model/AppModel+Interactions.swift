@@ -24,6 +24,7 @@ extension AppModel {
         if let resize = canvas.resize {
             if resize.id == id {
                 frame.size.width = resize.width
+                if resize.mode == .wrap, let x = resize.x { frame.origin.x = x }
                 if let item = document.item(id) {
                     if item.kind == .image, let h = item.h, item.w > 0 {
                         // Images keep their aspect ratio (the core does the same on save).
@@ -251,7 +252,9 @@ extension AppModel {
 
     /// `location` (canvas screen point) makes the width follow the pointer in world space even if the
     /// viewport pans or zooms during the gesture; without it the translation is scaled.
-    func resizeChanged(_ id: String, translation: CGSize, location: CGPoint? = nil) {
+    /// Free text: the bottom-right handle scales its letters with its width (`ResizeMode.scale`); `wrap` (its
+    /// left-edge handle) changes only the width it wraps at, keeping the right edge where it is.
+    func resizeChanged(_ id: String, translation: CGSize, location: CGPoint? = nil, wrap: Bool = false) {
         if canvas.isMultiTouch || canvas.cancelledGestureId == id { return }
         // A resize whose card vanished mid-gesture never got its onEnded: start over.
         if let stale = canvas.resize, stale.id != id { canvas.resize = nil }
@@ -261,9 +264,16 @@ extension AppModel {
             flushNudge()
             let startX = location.map { canvas.viewport.toWorld(CGPoint(x: $0.x - translation.width, y: $0.y)).x }
             canvas.resize = ResizeState(id: id, startWidth: frame.width, width: frame.width, startPointerX: startX)
-            if let look = document.item(id)?.look, look != .text {
+            let item = document.item(id)
+            if let look = item?.look, look != .text || !wrap {
                 canvas.resize?.startHeight = frame.height
                 canvas.resize?.startPointerY = location.map { canvas.viewport.toWorld(CGPoint(x: $0.x, y: $0.y - translation.height)).y }
+            }
+            if item?.look == .text {
+                canvas.resize?.mode = wrap ? .wrap : .scale
+                canvas.resize?.startFontSize = item?.content.fontSize
+                canvas.resize?.fontSize = item?.content.fontSize
+                canvas.resize?.startX = frame.minX
             }
         }
         guard var resize = canvas.resize, resize.id == id else { return }
@@ -272,6 +282,32 @@ extension AppModel {
             delta = canvas.viewport.toWorld(location).x - startX
         } else {
             delta = translation.width / canvas.viewport.scale
+        }
+        switch resize.mode {
+        case .wrap:
+            resize.width = min(CGFloat(TextScale.maxWidth), max(CGFloat(TextScale.minWidth), resize.startWidth - delta)).rounded()
+            resize.x = resize.startX + resize.startWidth - resize.width
+            canvas.resize = resize
+            return
+        case .scale:
+            let dy: CGFloat
+            if let startY = resize.startPointerY, let location {
+                dy = canvas.viewport.toWorld(location).y - startY
+            } else {
+                dy = translation.height / canvas.viewport.scale
+            }
+            let w = resize.startWidth, h = max(1, resize.startHeight ?? 1)
+            // The direction the pointer moved most in sets the ratio (both sides keep their proportion).
+            let k = abs(delta) / w >= abs(dy) / h ? (w + delta) / w : (h + dy) / h
+            let scaled = TextScale.scaled(width: Double(w), height: Double(h), fontSize: resize.startFontSize,
+                                          toWidth: Double(w * k), toHeight: Double(h * k))
+            resize.width = CGFloat(scaled.width)
+            resize.fontSize = scaled.fontSize
+            resize.factor = CGFloat(scaled.factor)
+            canvas.resize = resize
+            return
+        case .size:
+            break
         }
         let minWidth = document.item(id)?.look == nil ? CardMetrics.minWidth : CardMetrics.minElementSide
         resize.width = min(CardMetrics.maxWidth, max(minWidth, resize.startWidth + delta)).rounded()
@@ -290,15 +326,31 @@ extension AppModel {
         canvas.resize = resize
     }
 
-    func resizeEnded(_ id: String, translation: CGSize, location: CGPoint? = nil) {
+    func resizeEnded(_ id: String, translation: CGSize, location: CGPoint? = nil, wrap: Bool = false) {
         if canvas.isMultiTouch { return }
         if canvas.cancelledGestureId == id {
             canvas.cancelledGestureId = nil
             return
         }
-        resizeChanged(id, translation: translation, location: location)
+        resizeChanged(id, translation: translation, location: location, wrap: wrap)
         guard let resize = canvas.resize, resize.id == id else { return }
         defer { canvas.resize = nil }
+        switch resize.mode {
+        case .scale:
+            guard abs(resize.width - resize.startWidth) >= 1, let item = document.item(id) else { return }
+            var patch = ItemPatch(w: Double(resize.width))
+            patch.fontSize = .some(resize.fontSize)
+            // A stored height (set by an agent) grows with the letters.
+            if let h = item.h { patch.h = .some(min(Geometry.maxSize, max(1, (h * Double(resize.factor)).rounded()))) }
+            perform("Cambiar tamaño del texto") { try $0.editItem(id, patch) }
+            return
+        case .wrap:
+            guard abs(resize.width - resize.startWidth) >= 1, document.item(id) != nil else { return }
+            perform("Cambiar ancho del texto") { try $0.editItem(id, ItemPatch(x: Double(resize.x ?? resize.startX), w: Double(resize.width))) }
+            return
+        case .size:
+            break
+        }
         guard abs(resize.width - resize.startWidth) >= 1 || resize.height != nil, document.item(id) != nil else { return }
         var patch = ItemPatch(w: Double(resize.width))
         if let height = resize.height { patch.h = .some(Double(height)) }

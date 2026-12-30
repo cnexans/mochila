@@ -104,13 +104,16 @@ extension LienzoService {
         return itemOutput(r, verb: "Added")
     }
 
-    func addNote(board: String, text: String, element: String? = nil, input: CardInput) throws -> Output {
-        guard let preset = try element.map(ElementPreset.required) else {
+    /// `fontSize` without `element` adds free text (`element` text).
+    func addNote(board: String, text: String, element: String? = nil, fontSize: Double? = nil, input: CardInput) throws -> Output {
+        guard let preset = try (element ?? (fontSize != nil ? ElementLook.text.rawValue : nil)).map(ElementPreset.required) else {
             return try addCard(board: board, kind: .note, content: ItemContent(text: text), input: input)
         }
         var input = input
-        input.w = input.w ?? preset.width
-        return try addCard(board: board, kind: .note, content: preset.content(text: text), input: input)
+        input.w = input.w ?? TextScale.width(preset.width, fontSize: preset.look == .text ? fontSize : nil)
+        var content = preset.content(text: text)
+        content.fontSize = fontSize
+        return try addCard(board: board, kind: .note, content: content, input: input)
     }
 
     func addColumn(board: String, title: String, input: CardInput) throws -> Output {

@@ -12,12 +12,12 @@ import Foundation
 /// Ops:
 /// - `add`: `kind` (note|link|video|image|column|board|ref; default note), `text`, `title`, `url`,
 ///   `summary`/`imageURL`/`siteName` (link metadata), `element` (note: sticky, text, a shape or a system piece, see
-///   `ElementPreset`),
+///   `ElementPreset`), `fontSize` (text elements: size of the letters, 8…400, default 18),
 ///   `path`/`assetId` (image), `to` (ref target `<board>[#card]`), `color`, `w`, `h`, placement
 ///   (`x`+`y` or `at:[x,y]`, or `near` + `dir` right|below), `in` (column) + `index`, `board`
 ///   (other board; default plan board).
-/// - `edit`: `id`, `text`, `title`, `url`, `summary`, `element` (`note` = plain card), `color` (`default` clears), `x`, `y`, `w`, `h`
-///   (`auto` clears), `z`.
+/// - `edit`: `id`, `text`, `title`, `url`, `summary`, `element` (`note` = plain card), `fontSize` (text elements;
+///   `null`/`default` resets), `color` (`default` clears), `x`, `y`, `w`, `h` (`auto` clears), `z`.
 /// - `move`: `id` or `ids`, and one of `to:[x,y]`, `by:[dx,dy]`, `near`(+`dir`), `in`(+`index`),
 ///   `out:true`, `board` (other board).
 /// - `connect`: `from`, `to`, `label`, `color`, `style` (solid|dashed|dotted), `shape` (straight|curved|elbow).
@@ -295,7 +295,8 @@ struct PlanContext {
         }
         let placement = try placement(o, board: dest)
         let colorValue = try color(o) ?? nil
-        let element = try str(o, "element").map(ElementPreset.required)
+        // A size alone makes free text.
+        let element = try (str(o, "element") ?? (o["fontSize"].map { !$0.isNull } == true ? ElementLook.text.rawValue : nil)).map(ElementPreset.required)
         guard element == nil || kind == .note else { throw LienzoError(.invalid, "\"element\" only applies to notes (kind is \(kind.rawValue))") }
         if kind == .board {
             guard let title = str(o, "title") ?? str(o, "text") else { throw LienzoError(.invalid, "board needs a title") }
@@ -312,6 +313,7 @@ struct PlanContext {
                 content.look = element.look?.rawValue
                 content.icon = element.icon
             }
+            content.fontSize = try num(o, "fontSize")
         case .column: content.title = str(o, "title") ?? str(o, "text")
         case .link, .video:
             content.url = str(o, "url")
@@ -336,7 +338,8 @@ struct PlanContext {
             content.linkedItemId = t.item
         case .board: break
         }
-        var spec = NewItem(kind: kind, content: content, color: colorValue, w: try num(o, "w") ?? element?.width, h: try num(o, "h"),
+        var spec = NewItem(kind: kind, content: content, color: colorValue,
+                           w: try num(o, "w") ?? element.map { TextScale.width($0.width, fontSize: $0.look == .text ? content.fontSize : nil) }, h: try num(o, "h"),
                            placement: placement)
         if let col = str(o, "in") ?? str(o, "column") {
             spec.columnId = try item(col).id
@@ -369,6 +372,9 @@ struct PlanContext {
             patch.url = str(o, "url")
             patch.summary = str(o, "summary")
             patch.element = try str(o, "element").map(ElementPreset.required)
+            if let v = o["fontSize"] {
+                if v.isNull || v.stringValue?.lowercased() == "default" { patch.fontSize = .some(nil) } else { patch.fontSize = .some(try num(o, "fontSize")) }
+            }
             patch.color = try color(o)
             patch.x = try num(o, "x")
             patch.y = try num(o, "y")

@@ -56,7 +56,8 @@ docs/CORE_API.md              public API of LienzoCore (written by the core impl
 | items_fts | FTS5 over item text: note text, titles, urls, summaries (+ board titles via a separate fts or LIKE) |
 
 ### Item kinds and `content` JSON
-- `note`: `{text}` markdown. Checklists are markdown `- [ ]`. Wiki links `[[Board title]]` or `[[Board title#Card title]]`.
+- `note`: `{text, look?, icon?, fontSize?}` markdown. `look`/`icon`: drawn as an element (sticky, free text, shape, system piece).
+  `fontSize` (free text only, `look` = `text`): size of the letters in board units, 8…400, absent = 18 (see «Text sizes»). Checklists are markdown `- [ ]`. Wiki links `[[Board title]]` or `[[Board title#Card title]]`.
 - `link`: `{url, title?, summary?, imageURL?, imageAssetId?, iconAssetId?, siteName?, contentType?}`. Metadata fetched async (see "Link previews").
 - `video`: `{url, videoId, title?, imageURL?, imageAssetId?, channel?}` YouTube. Detection covers youtube.com/watch?v=, youtu.be/, /shorts/, /embed/, /live/.
 - `image`: `{assetId, title?}`; w/h from image aspect ratio.
@@ -73,6 +74,29 @@ Resolution chain (core, identical in Swift and Kotlin, pinned by the conformance
 4. PDFs (by Content-Type or `.pdf`): title from PDF metadata (unless it is junk such as a file name, the URL's own file name or "Microsoft Word - …") → first text line; first page rendered as the preview image. Decoding is bounded (a small PDF that inflates to gigabytes — a decompression bomb — is judged from its stream sizes before decoding: no render past the budget, the title/first line still used), and so is the work: a CMap creates at most 65 536 entries, a first page drawing more than 50 000 operators is not rendered, and reading and rendering each stop at the preview's deadline (at least 3 s). PDFs larger than 20 MB (the download cap) are not parsed: they get the file name as title and the site icon (a documented limit). arXiv `/pdf/<id>` and `/abs/<id>` use the abs page metadata (title, authors in summary).
 5. Bot-blocked (captcha / Cloudflare / AWS WAF challenge pages) or failed fetches: retry once with a desktop-browser User-Agent; if still nothing, title = readable form of the URL (host + last path segment, de-slugged), siteName = host. Never leave the card showing a bare URL as title when a better title can be derived.
 Images are downloaded once (size cap 5 MB, downscaled to max 1200 px) into the asset store (`imageAssetId`), so previews work offline and travel inside `.lienzo` exports; `imageURL` is kept as the source. Fetch timeout 8 s per request and 20 s per preview; pasting several URLs writes each card's preview as soon as it arrives (one undo step); a card deleted while its preview loads gets it anyway, so undoing the delete brings it back complete; a host that cannot be reached is asked only once (no retry, no favicon). `http://` URLs work in every app (App Transport Security / Android cleartext allowed). SSRF guard: unless the URL the user gave is itself on a private network (a private address or `.local` name, or a name that resolves to a private address: intranet, LAN, Tailscale), nothing a page points to (redirects, refresh, images, icons) is fetched from loopback / LAN / link-local addresses, also when a public name resolves to one; a name counts as private only when every address it resolves to is private (a public + loopback answer keeps the guard). `lienzo add image <url>` / MCP image URLs download under the same rules (5 MB cap, no compressed bodies that could inflate past it, redirects checked, recorded fixtures in tests). Images declaring more than 64 M pixels are never decoded for a preview, and an image card refuses more than 134 M pixels. A refresh whose image download fails keeps the stored image. The card is created immediately with a placeholder and updated in the same undo step when metadata arrives (agents: `--no-fetch` skips, default fetches). `lienzo refresh <card>` / MCP `refresh_link` re-fetches (a title typed by hand is kept; clear it to get the page's back); the apps offer "Actualizar vista previa" in the card menu. Pointing a card at another URL (`edit --url`, an `edit` op, MCP `update_items`, the apps' edit) clears the old page's preview, video title included, and the CLI/MCP fetch the new one in the same undo step. A removed YouTube video is titled "Video de YouTube · <id>"; a description that only repeats the title is not shown as summary.
+
+### Text sizes (added 2026-12-30)
+Free text (a note with element `text`) can be made bigger or smaller, as in Excalidraw, on Mac, iPad, Android and web.
+- **Model.** `content.fontSize` on the note (board units at 100 % zoom; 8…400, one decimal; absent = 18, the size of free text
+  until now). Only `text` elements store it: other cards refuse it and converting free text into another element drops it
+  (converting back starts at 18). Everything in the text scales with it (letters, headings, line height, padding,
+  `estimatedHeight`), so the height stays automatic (`h` nil) and follows the text; a stored `h` is still a minimum.
+- **Corner handle** (bottom-right) of a selected free text: scales it, shown live. Width and size move together (the
+  direction the pointer moved most, relative to the card, sets the ratio; `TextScale.scaled` keeps the larger of the two
+  ratios it is given), so the text keeps its line breaks; a stored height scales too. Limits: size 8…400, width 40…4000
+  (`TextScale`). One undo step («Cambiar tamaño del texto»). On iPad a second finger cancels it, as every one-finger gesture.
+- **Side handle** (left edge, middle) of a selected free text: changes only the width it wraps at, keeping the right edge in
+  place (x and w change, the size does not); 40…4000 wide; one undo step («Cambiar ancho del texto»). The right edge keeps
+  the connect dot. Other cards and elements
+  keep their single corner handle as before.
+- **Columns.** A text inside a column has no handles (as every card in a column) and keeps its size, wrapping at the column width.
+- **CLI / plans / MCP.** `add note --font-size n` (alone implies `--element text`; without `--w` the element width is
+  scaled with the size, so 48 gives 693), `edit --font-size n|default`; plans and MCP take `fontSize` (`null`/`"default"`
+  resets). A new size without `w` scales the width (and a stored height) as the corner does. `show/cat/get_item --format json`
+  report it in `content.fontSize`; `cat` text says `font size N`.
+- **Format and sync.** `.lienzo` archives and JSON exports carry it inside `content` (format version unchanged; an older
+  version reading the file draws the text at 18). Sync sends a sized text as `lienzo.note.v3` (`fontSize` as a hex real, like
+  coordinates), so a device without the feature asks to be updated («Actualización necesaria») instead of sending it back at 18.
 
 Colors (named, map to tints in UI): `white yellow green blue red purple` (+ null = default). Agent convention: yellow idea, green decision, red risk, purple question.
 
@@ -187,9 +211,9 @@ Commands:
 - `folders`, `folder new "Title" [--parent <folder>]`, `folder rename <folder> "Title"`, `folder mv <folder> --parent <folder|/>`, `folder rm <folder>` (see «Folders»).
 - `board new "Title" [--parent <board> | --folder <folder>]` (creates child board card in parent at auto position), `board rename <board> "Title"`, `board rm <board>` (soft delete board + its items), `board permission <board> free|confirm|readonly`.
 - `show <board> [--format md|json] [--depth N]` — full board read; md = readable outline grouped by columns/connections with ids; depth includes child/ref board summaries.
-- `add note <board> "text" [--at x,y | --near <item> --dir right|below] [--in <column>] [--color c] [--element e] [--w n]`
+- `add note <board> "text" [--at x,y | --near <item> --dir right|below] [--in <column>] [--color c] [--element e] [--font-size n] [--w n]`
 - `add link <board> <url> [--title t] [--no-fetch]` (YouTube URL -> video card), `add image <board> <path|url>`, `add board <board> "Title"` (child board), `add column <board> "Title"`.
-- `edit <item> [--text --title --url --element --color --w --h]`, `move <items...> (--to x,y | --by dx,dy | --near <item> [--dir] | --in <column> | --out)`.
+- `edit <item> [--text --title --url --element --font-size n|default --color --w --h]`, `move <items...> (--to x,y | --by dx,dy | --near <item> [--dir] | --in <column> | --out)`.
 - `connect <from> <to> [--label l] [--color c] [--shape straight|curved|elbow]`, `disconnect <connectionId | from to>`, `rm <ids...>` (items/connections; deleting an item also soft-deletes its connections; deleting a `board` card does NOT delete the child board unless `--with-board`).
 - `link <board> --to <target>[#item]` (creates `ref` card; position options as add), `mv <board> (--parent <board|/> | --folder <folder>)`.
 - Navigation: `tree [path] [--depth N]`, `ls <board>`, `cat <item>`, `neighbors <ref> [--depth N] [--dir in|out|both]`, `backlinks <ref>`, `path <from> <to>`.
@@ -207,7 +231,7 @@ Commands:
 ## MCP server (`lienzo mcp`)
 JSON-RPC 2.0 over stdio, newline-delimited. Implement: `initialize` (echo client protocolVersion if supported, else `2025-06-18`; serverInfo `{name:"lienzo",version}`; capabilities tools+resources), `notifications/initialized`, `ping`, `tools/list`, `tools/call`, `resources/list` (one per board, uri `lienzo://board/<id>`, mimeType text/markdown), `resources/read`. Tool errors -> result with `isError:true` and the JSON error text.
 Tools (inputSchema JSON Schema each; descriptions written for agents):
-`list_boards, read_board{board, format md|json, depth}, create_board{title,parent,folder}, list_folders, create_folder{title,parent}, rename_folder{folder,title}, move_folder{folder,parent}, delete_folder{folder}, add_items{board, items:[{kind,text,url,path,title,color,x,y,near,dir,in}], intent}, update_items{items:[{id,text,title,url,color,x,y,w,h,column}], intent}, connect{from,to,label}, disconnect{id|from,to}, delete{ids}, apply_plan{board, plan}, auto_layout{board,mode,items}, search{query,board,kind}, recent_activity{board,since,limit}, undo_batch{batch}, get_tree{path,depth}, list_items{board}, get_item{item}, neighbors{ref,depth,dir}, backlinks{ref}, find_path{from,to}, link_board{board,to}, move_board{board,parent|folder}`.
+`list_boards, read_board{board, format md|json, depth}, create_board{title,parent,folder}, list_folders, create_folder{title,parent}, rename_folder{folder,title}, move_folder{folder,parent}, delete_folder{folder}, add_items{board, items:[{kind,text,element,fontSize,url,path,title,color,x,y,near,dir,in}], intent}, update_items{items:[{id,text,element,fontSize,title,url,color,x,y,w,h,column}], intent}, connect{from,to,label}, disconnect{id|from,to}, delete{ids}, apply_plan{board, plan}, auto_layout{board,mode,items}, search{query,board,kind}, recent_activity{board,since,limit}, undo_batch{batch}, get_tree{path,depth}, list_items{board}, get_item{item}, neighbors{ref,depth,dir}, backlinks{ref}, find_path{from,to}, link_board{board,to}, move_board{board,parent|folder}`.
 
 ## Skill (`skill/lienzo/SKILL.md`)
 Frontmatter `name: lienzo`, description triggering on boards/mind maps/"organiza estas ideas"/lienzo:// links (Spanish + English). Body: workflow rules (read before write with `show --format md`; always `--intent`; place near related cards, never move user cards unless asked; use `apply` for >3 ops; use `tree`/`neighbors`/`backlinks` to navigate; split big boards into child boards and use `ref` instead of duplicating; color conventions; short titles), command cheat sheet, and three recipes: brainstorm -> map, paper/video -> reference sheet, weekly board retro. `examples/` with sample plan.json files.

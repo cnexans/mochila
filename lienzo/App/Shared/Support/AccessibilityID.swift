@@ -8,6 +8,8 @@ enum AccessibilityID {
     static func card(_ id: String) -> String { "card.\(id)" }
     static func cardConnectHandle(_ id: String) -> String { "card.\(id).connectHandle" }
     static func cardResizeHandle(_ id: String) -> String { "card.\(id).resizeHandle" }
+    /// Free text: left-edge handle that changes the width its text wraps at.
+    static func cardWrapHandle(_ id: String) -> String { "card.\(id).wrapHandle" }
     static func cardTask(_ id: String, line: Int) -> String { "card.\(id).task.\(line)" }
     /// "Claude · hace N s" badge of a card recently changed by an agent (shown with the purple outline).
     static func cardAgentBadge(_ id: String) -> String { "card.\(id).agentBadge" }

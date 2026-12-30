@@ -176,7 +176,14 @@ struct CanvasCardsLayer: View, Equatable {
             for id in tile.ids {
                 guard var item = document.item(id), let frame = app.displayFrame(id) else { continue }
                 let inColumn = layout.columnOf[id] != nil
-                if let resize = canvas.resize, resize.id == id, let height = resize.height { item.h = Double(height) }
+                if let resize = canvas.resize, resize.id == id {
+                    if let height = resize.height { item.h = Double(height) }
+                    // Free text being scaled: drawn at the size it will have.
+                    if resize.mode == .scale {
+                        item.content.fontSize = resize.fontSize
+                        if let h = item.h { item.h = h * Double(resize.factor) }
+                    }
+                }
                 cards.append(CanvasCardView(
                     item: item,
                     size: frame.size,

@@ -1,5 +1,5 @@
 // Port of LienzoCore `Plan.swift` / `Plan.kt`.
-import { ElementPreset } from './elements'
+import { ElementPreset, TextScale } from './elements'
 import { LienzoError } from './errors'
 import { Geometry } from './geometry'
 import type { Placement } from './geometry'
@@ -302,7 +302,9 @@ class PlanContext {
     if (!kind) throw LienzoError.invalid(`unknown kind '${kindRaw}'`, 'note, link, video, image, column, board, ref')
     const placement = this.placement(o, dest)
     const colorValue = this.color(o)?.value ?? null
-    const elementRaw = this.str(o, 'element')
+    // A size alone makes free text.
+    const fontSizeValue = jsonGet(o, 'fontSize')
+    const elementRaw = this.str(o, 'element') ?? (fontSizeValue != null ? 'text' : null)
     const element = elementRaw != null ? ElementPreset.required(elementRaw) : null
     if (element && kind !== 'note') throw LienzoError.invalid(`"element" only applies to notes (kind is ${kind})`)
     if (kind === 'board') {
@@ -318,6 +320,10 @@ class PlanContext {
     switch (kind) {
       case 'note':
         content = ElementPreset.content(element ?? ElementPreset.required('note'), this.str(o, 'text') ?? this.str(o, 'title') ?? '')
+        {
+          const size = this.num(o, 'fontSize')
+          if (size != null) content.fontSize = size
+        }
         break
       case 'column':
         content = contentWith({}, { title: this.str(o, 'title') ?? this.str(o, 'text') })
@@ -350,7 +356,8 @@ class PlanContext {
         break
       }
     }
-    const spec: NewItem = { kind, content, color: colorValue, w: this.num(o, 'w') ?? element?.width ?? null, h: this.num(o, 'h'), placement }
+    const width = this.num(o, 'w') ?? (element ? TextScale.width(element.width, element.look === 'text' ? content.fontSize : null) : null)
+    const spec: NewItem = { kind, content, color: colorValue, w: width, h: this.num(o, 'h'), placement }
     const col = this.str(o, 'in') ?? this.str(o, 'column')
     if (col != null) {
       spec.columnId = this.item(col).id
@@ -393,7 +400,12 @@ class PlanContext {
       const z = this.int(o, 'z')
       const elementRaw = this.str(o, 'element')
       const element = elementRaw != null ? ElementPreset.required(elementRaw) : null
-      const patch: ItemPatch = { text, title, url, summary, element, color, x, y, w, h, z }
+      const fv = jsonGet(o, 'fontSize')
+      let fontSize: Some<number | null> | null = null
+      if (fv !== undefined) {
+        fontSize = fv === null || stringValue(fv)?.toLowerCase() === 'default' ? { value: null } : { value: this.num(o, 'fontSize') }
+      }
+      const patch: ItemPatch = { text, title, url, summary, element, color, x, y, w, h, z, fontSize }
       const col = this.str(o, 'in') ?? this.str(o, 'column')
       if (col != null) {
         editItem(this.writer, it.id, patch)

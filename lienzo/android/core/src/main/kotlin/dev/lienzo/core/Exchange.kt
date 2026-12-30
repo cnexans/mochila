@@ -429,6 +429,8 @@ fun Writer.importArchive(archive: LienzoArchive, parentId: String?, linkFrom: St
         i.h?.let { h -> n.h = if (h.isFinite() && h > 0) minOf(h, Geometry.MAX_SIZE) else null }
         val noteText = i.content.text
         if (i.kind == ItemKind.NOTE && noteText != null) n.content = n.content.copy(text = remapDeepLinks(noteText, map))
+        // Only text elements have a size, kept within its range.
+        n.content = n.content.copy(fontSize = if (i.kind == ItemKind.NOTE) TextScale.sanitized(i.content.fontSize, i.content.look) else null)
         val t = i.content.linkedBoardId
         if ((i.kind == ItemKind.BOARD || i.kind == ItemKind.REF) && t != null) {
             if (t in boardIds) {

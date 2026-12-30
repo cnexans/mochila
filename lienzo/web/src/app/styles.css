@@ -147,8 +147,15 @@ button { cursor: pointer; }
 .element-text .note-body, .element-text .note-textarea { min-height: 0; padding: 0; line-height: 1.38; }
 .element.look-sticky .element-text { padding: 16px; }
 .element.look-sticky .note-body, .element.look-sticky .note-textarea { font-size: 15px; }
-.element.look-text .element-text { padding: 4px; }
-.element.look-text .note-body, .element.look-text .note-textarea { font-size: 18px; }
+.element.look-text .element-text { padding: calc(4px * var(--text-scale, 1)); }
+.element.look-text .note-body, .element.look-text .note-textarea { font-size: calc(18px * var(--text-scale, 1)); }
+/* Free text at its own size (--text-scale = TextScale.factor). */
+.element.look-text .note-body { gap: calc(4px * var(--text-scale, 1)); }
+.element.look-text .md-h1 { font-size: calc(19px * var(--text-scale, 1)); }
+.element.look-text .md-h2 { font-size: calc(16px * var(--text-scale, 1)); }
+.element.look-text .md-h3 { font-size: calc(14px * var(--text-scale, 1)); }
+.element.look-text .md-code, .element.look-text .note-body code { font-size: calc(12px * var(--text-scale, 1)); }
+.element.look-text .md-spacer { height: calc(4px * var(--text-scale, 1)); }
 .element.shape .element-text { padding: 12px; text-align: center; }
 .element.shape .note-body, .element.shape .note-textarea { font-weight: 500; text-align: center; }
 .element.shape .md-li { text-align: left; }
@@ -178,6 +185,12 @@ button { cursor: pointer; }
 }
 .resize-handle.corner { top: auto; right: -7px; bottom: -7px; width: 18px; height: 18px; cursor: nwse-resize; }
 .resize-handle.corner::after { top: 4px; left: 4px; width: 9px; height: 9px; margin: 0; border-radius: 50%; }
+/* Free text: the width it wraps at, on the left (the right edge holds the connect dot). */
+.wrap-handle { position: absolute; top: 50%; left: -7px; width: 14px; height: 36px; margin-top: -18px; cursor: ew-resize; touch-action: none; }
+.wrap-handle::after {
+  content: ''; position: absolute; top: 4px; left: 4px; width: 6px; height: 28px;
+  border-radius: 3px; background: var(--selection); border: 1.5px solid var(--card-bg);
+}
 .sticky-add {
   position: absolute; top: calc(100% + 8px); left: 50%; width: 22px; height: 22px; margin-left: -11px; padding: 0; transform-origin: top center;
   display: flex; align-items: center; justify-content: center; border: 0; border-radius: 50%; pointer-events: auto; cursor: pointer;

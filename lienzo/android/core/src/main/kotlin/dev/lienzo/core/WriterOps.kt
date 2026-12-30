@@ -74,12 +74,17 @@ data class ItemPatch(
      * element's width and an automatic height, unless the patch sets them.
      */
     val element: ElementPreset? = null,
+    /**
+     * text elements only: size of the letters ([TextScale]); `Some(null)` back to the default. Unless the patch sets them,
+     * the width and a stored height scale with the letters. A note that stops being a text element loses its size.
+     */
+    val fontSize: Some<Double?>? = null,
 ) {
     val isEmpty: Boolean
         get() = text == null && title == null && url == null && summary == null && imageURL == null && siteName == null &&
             imageAssetId == null && iconAssetId == null && contentType == null && channel == null &&
             color == null && x == null && y == null && w == null && h == null && z == null && linkedBoardId == null && linkedItemId == null &&
-            element == null
+            element == null && fontSize == null
 }
 
 /** Where [Writer.moveItems] puts cards. */
@@ -344,7 +349,13 @@ fun Writer.addItem(boardId: String, spec: NewItem): Item {
     spec.w?.let { Geometry.validateSize(it, "width") }
     h?.let { Geometry.validateSize(it, "height") }
     when (kind) {
-        ItemKind.NOTE -> content = ItemContent(text = content.text ?: "", look = content.look, icon = content.icon.takeIf { content.look != null })
+        ItemKind.NOTE -> {
+            val size = content.fontSize?.let {
+                if (content.look != ElementLook.TEXT.raw) throw LienzoException.invalid("fontSize only applies to text elements", hint = "add it with element text")
+                TextScale.validated(it)
+            }
+            content = ItemContent(text = content.text ?: "", look = content.look, icon = content.icon.takeIf { content.look != null }, fontSize = size)
+        }
         ItemKind.LINK, ItemKind.VIDEO -> {
             val raw = content.url ?: (content.videoId?.let { "https://www.youtube.com/watch?v=$it" } ?: "")
             val url = URLTools.normalize(raw) ?: throw LienzoException.invalid("a ${kind.raw} needs a valid URL (got '$raw')")
@@ -454,6 +465,25 @@ private fun Writer.applyEdit(id: String, patch: ItemPatch): Item {
             if (patch.h == null) item.h = null
         }
         item.content = item.content.copy(look = element.look?.raw, icon = element.icon)
+    }
+    if (item.kind == ItemKind.NOTE && item.content.look == ElementLook.TEXT.raw) {
+        patch.fontSize?.let { size ->
+            val old = item.content.fontSize
+            item.content = item.content.copy(fontSize = size.value?.let(TextScale::validated))
+            val k = TextScale.factor(item.content.fontSize) / TextScale.factor(old)
+            if (k != 1.0) {
+                if (patch.w == null) item.w = minOf(maxOf(swiftRound(item.w * k), 1.0), Geometry.MAX_SIZE)
+                val h = item.h
+                if (patch.h == null && h != null) item.h = minOf(maxOf(swiftRound(h * k), 1.0), Geometry.MAX_SIZE)
+            }
+        }
+    } else {
+        if (patch.fontSize?.value != null) {
+            throw LienzoException.invalid(
+                "fontSize only applies to text elements (card is ${item.element?.id ?: item.kind.raw})", hint = "turn it into text first (element text)",
+            )
+        }
+        if (item.content.fontSize != null) item.content = item.content.copy(fontSize = null)
     }
     patch.title?.let { title ->
         when (item.kind) {

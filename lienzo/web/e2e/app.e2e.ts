@@ -204,6 +204,33 @@ describe('editing', () => {
     expect([resized.w, resized.h]).toEqual([before.width - 40, before.height + 60])
   })
 
+  it('scales free text from its corner and rewraps it from its left edge', async () => {
+    await fresh()
+    await newBoard(page)
+    await page.keyboard.press('Escape')
+    await model(`(app) => { app.viewport.value = { x: 40, y: 40, scale: 1 } }`)
+    const [id] = await addElements(page, [{ element: 'text', text: '# Lanzamiento', x: 200, y: 100 }])
+    const start = (await items(page)).find((i) => i.id === id)
+    const fontOf = () => page.locator(`[data-testid="card.${id}"] .note-body`).evaluate((el) => parseFloat(getComputedStyle(el).fontSize))
+    expect(await fontOf()).toBe(18)
+    await page.getByTestId(`card.${id}`).click()
+    const corner = await center(page, `card.${id}.resize`)
+    await drag(page, corner, { x: corner.x + start.w, y: corner.y })
+    const scaled = (await items(page)).find((i) => i.id === id)
+    expect([scaled.w, scaled.content.fontSize]).toEqual([start.w * 2, 36])
+    expect(await fontOf()).toBe(36)
+    // Undone in one step.
+    await page.getByTestId('toolbar.undo').click()
+    expect((await items(page)).find((i) => i.id === id).content.fontSize).toBeUndefined()
+    await page.getByTestId('toolbar.redo').click()
+
+    await page.getByTestId(`card.${id}`).click()
+    const bar = await center(page, `card.${id}.wrap`)
+    await drag(page, bar, { x: bar.x - 100, y: bar.y + 30 })
+    const wrapped = (await items(page)).find((i) => i.id === id)
+    expect([wrapped.w, wrapped.x, wrapped.content.fontSize]).toEqual([scaled.w + 100, scaled.x - 100, 36])
+  })
+
   it('navigates into a sub-board and back, and follows wiki links', async () => {
     await fresh()
     await newBoard(page)

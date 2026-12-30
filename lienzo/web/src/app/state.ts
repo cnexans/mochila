@@ -65,6 +65,18 @@ export interface CardDragState {
 export interface ResizeState { id: string; startWidth: number; width: number; startPointerX: number
   /** Only notes with a box of their own change height; `height` is null until the pointer moves vertically. */
   startHeight: number | null; startPointerY: number; height: number | null
+  /**
+   * `size`: every card but free text. Free text: `scale` (corner) changes its letters and width together
+   * (`TextScale`), `wrap` (left-edge bar) only the width it wraps at, keeping the right edge.
+   */
+  mode?: 'size' | 'scale' | 'wrap'
+  /** `scale`: size of the letters at the start and the one shown (null = default); `factor`: how much it grew. */
+  startFontSize?: number | null
+  fontSize?: number | null
+  factor?: number
+  /** `wrap`: left edge (world) at the start and the one shown. */
+  startX?: number
+  x?: number
 }
 export interface ConnectDragState { fromId: string; pointer: Point; targetId: string | null }
 export interface MarqueeState { startWorld: Point; current: Point; baseSelection: string[] }

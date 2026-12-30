@@ -1,0 +1,182 @@
+{
+ "assets": [],
+ "boards": [
+  {
+   "createdAt": 1796585034.4,
+   "deleted": false,
+   "id": "tsroot2222",
+   "permission": "free",
+   "title": "Tamaños de texto",
+   "updatedAt": 1796585034.4,
+   "updatedBy": "user",
+   "version": 1
+  }
+ ],
+ "connections": [],
+ "exportedAt": 1796585035.0,
+ "format": "lienzo",
+ "items": [
+  {
+   "boardId": "tsroot2222",
+   "content": {
+    "fontSize": 9000,
+    "look": "text",
+    "text": "Enorme"
+   },
+   "createdAt": 1796585034.5,
+   "deleted": false,
+   "id": "tsbig22222",
+   "kind": "note",
+   "sortIndex": 0,
+   "updatedAt": 1796585034.6,
+   "updatedBy": "user",
+   "version": 1,
+   "w": 260,
+   "x": 0,
+   "y": 0,
+   "z": 1
+  },
+  {
+   "boardId": "tsroot2222",
+   "content": {
+    "fontSize": 2,
+    "look": "text",
+    "text": "Diminuto"
+   },
+   "createdAt": 1796585034.8,
+   "deleted": false,
+   "id": "tstiny2222",
+   "kind": "note",
+   "sortIndex": 0,
+   "updatedAt": 1796585034.6,
+   "updatedBy": "user",
+   "version": 1,
+   "w": 260,
+   "x": 300,
+   "y": 0,
+   "z": 1
+  },
+  {
+   "boardId": "tsroot2222",
+   "content": {
+    "fontSize": 48.04,
+    "look": "text",
+    "text": "Título"
+   },
+   "createdAt": 1796585035.1,
+   "deleted": false,
+   "h": 120,
+   "id": "tsfine2222",
+   "kind": "note",
+   "sortIndex": 0,
+   "updatedAt": 1796585034.6,
+   "updatedBy": "user",
+   "version": 1,
+   "w": 693,
+   "x": 600,
+   "y": 0,
+   "z": 1
+  },
+  {
+   "boardId": "tsroot2222",
+   "content": {
+    "fontSize": 18,
+    "look": "text",
+    "text": "Por defecto"
+   },
+   "createdAt": 1796585035.4,
+   "deleted": false,
+   "id": "tsdflt2222",
+   "kind": "note",
+   "sortIndex": 0,
+   "updatedAt": 1796585034.6,
+   "updatedBy": "user",
+   "version": 1,
+   "w": 260,
+   "x": 900,
+   "y": 0,
+   "z": 1
+  },
+  {
+   "boardId": "tsroot2222",
+   "content": {
+    "fontSize": 48,
+    "look": "sticky",
+    "text": "Adhesiva"
+   },
+   "createdAt": 1796585035.7,
+   "deleted": false,
+   "id": "tsstky2222",
+   "kind": "note",
+   "sortIndex": 0,
+   "updatedAt": 1796585034.6,
+   "updatedBy": "user",
+   "version": 1,
+   "w": 180,
+   "x": 1200,
+   "y": 0,
+   "z": 1
+  },
+  {
+   "boardId": "tsroot2222",
+   "content": {
+    "fontSize": 30,
+    "text": "Nota"
+   },
+   "createdAt": 1796585036.0,
+   "deleted": false,
+   "id": "tsplan2222",
+   "kind": "note",
+   "sortIndex": 0,
+   "updatedAt": 1796585034.6,
+   "updatedBy": "user",
+   "version": 1,
+   "w": 220,
+   "x": 1500,
+   "y": 0,
+   "z": 1
+  },
+  {
+   "boardId": "tsroot2222",
+   "content": {
+    "fontSize": 30,
+    "title": "Ejemplo",
+    "url": "https://example.com/"
+   },
+   "createdAt": 1796585036.3,
+   "deleted": false,
+   "id": "tslink2222",
+   "kind": "link",
+   "sortIndex": 0,
+   "updatedAt": 1796585034.6,
+   "updatedBy": "user",
+   "version": 1,
+   "w": 260,
+   "x": 1800,
+   "y": 0,
+   "z": 1
+  },
+  {
+   "boardId": "tsroot2222",
+   "content": {
+    "fontSize": 30,
+    "look": "banner",
+    "text": "Futuro"
+   },
+   "createdAt": 1796585036.6,
+   "deleted": false,
+   "id": "tsfutr2222",
+   "kind": "note",
+   "sortIndex": 0,
+   "updatedAt": 1796585034.6,
+   "updatedBy": "user",
+   "version": 1,
+   "w": 260,
+   "x": 2100,
+   "y": 0,
+   "z": 1
+  }
+ ],
+ "root": "tsroot2222",
+ "version": 1
+}

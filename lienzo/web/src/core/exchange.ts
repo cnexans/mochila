@@ -1,5 +1,6 @@
 // Port of LienzoCore `Exchange.swift` / `Exchange.kt` (+ the whole-buffer half of `ArchiveStream.kt`): the `.lienzo`
 // exchange format, Markdown outlines and archive import. Archives are encoded and decoded in memory.
+import { TextScale } from './elements'
 import { LienzoError } from './errors'
 import { Geometry } from './geometry'
 import type { Placement } from './geometry'
@@ -601,6 +602,8 @@ export function importArchive(
     if (i.h != null) n.h = Number.isFinite(i.h) && i.h > 0 ? Math.min(i.h, Geometry.MAX_SIZE) : null
     const noteText = i.content.text
     if (i.kind === 'note' && noteText != null) n.content = contentWith(n.content, { text: remapDeepLinks(noteText, map) })
+    // Only text elements have a size, kept within its range.
+    n.content = contentWith(n.content, { fontSize: i.kind === 'note' ? TextScale.sanitized(i.content.fontSize, i.content.look) : null })
     const t = i.content.linkedBoardId
     if ((i.kind === 'board' || i.kind === 'ref') && t != null) {
       if (boardIds.has(t)) {

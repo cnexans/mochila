@@ -176,6 +176,8 @@ public struct ItemContent: Codable, Hashable, Sendable {
     public var look: String?
     /// note: icon drawn above the text of a shape (`ElementIcon`).
     public var icon: String?
+    /// note with look `text` only: size of its letters in board units (`TextScale`, 8…400, one decimal); absent = 18.
+    public var fontSize: Double?
 
     public init(text: String? = nil, url: String? = nil, title: String? = nil, summary: String? = nil,
                 imageURL: String? = nil, siteName: String? = nil, assetId: String? = nil,
@@ -311,7 +313,7 @@ public struct Item: Codable, Identifiable, Hashable, Sendable {
         switch kind {
         case .note:
             let text = content.text ?? ""
-            if let look { return look.estimatedHeight(text: text, width: w, icon: content.icon != nil) }
+            if let look { return look.estimatedHeight(text: text, width: w, icon: content.icon != nil, fontScale: fontScale) }
             let charsPerLine = max(10, (w - 24) / 7.2)
             let lines = MarkdownText.lines(text)
                 .reduce(0.0) { $0 + max(1, ceil(Double($1.count) / charsPerLine)) }

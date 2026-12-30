@@ -16,6 +16,10 @@ class SyncTypesTest {
         assertEquals(ItemKind.NOTE, ItemKind.fromSyncTypeID("lienzo.note.v2"))
         assertEquals("lienzo.note.v1", Item(boardId = "b", kind = ItemKind.NOTE).syncTypeID)
         assertEquals("lienzo.note.v2", Item(boardId = "b", kind = ItemKind.NOTE, content = ElementPreset.required("queue").content("")).syncTypeID)
+        assertEquals(ItemKind.NOTE, ItemKind.fromSyncTypeID("lienzo.note.v3"))
+        val heading = ElementPreset.required("text").content("# Título")
+        assertEquals("lienzo.note.v2", Item(boardId = "b", kind = ItemKind.NOTE, content = heading).syncTypeID)
+        assertEquals("lienzo.note.v3", Item(boardId = "b", kind = ItemKind.NOTE, content = heading.copy(fontSize = 48.0)).syncTypeID)
         for (id in listOf("", "lienzo.unknown.v1", "lienzo.image.v2", "libreta.image.v1")) {
             assertNull(ItemKind.fromSyncTypeID(id))
         }

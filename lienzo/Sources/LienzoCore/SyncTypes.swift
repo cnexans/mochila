@@ -16,16 +16,23 @@ extension ItemKind {
     /// necesaria») instead of receiving it as plain notes and sending it back without its look.
     public static let elementSyncTypeID = "lienzo.note.v2"
 
+    /// Text elements with their own size (`content.fontSize`): versions that cannot draw the size refuse the document
+    /// instead of sending it back at the default size.
+    public static let scaledTextSyncTypeID = "lienzo.note.v3"
+
     /// Every card type this version understands, unordered.
-    public static var allSyncTypeIDs: [String] { allCases.map(\.syncTypeID) + [elementSyncTypeID] }
+    public static var allSyncTypeIDs: [String] { allCases.map(\.syncTypeID) + [elementSyncTypeID, scaledTextSyncTypeID] }
 
     public static func fromSyncTypeID(_ id: String) -> Self? {
-        id == elementSyncTypeID ? .note : allCases.first { $0.syncTypeID == id }
+        id == elementSyncTypeID || id == scaledTextSyncTypeID ? .note : allCases.first { $0.syncTypeID == id }
     }
 }
 
 extension Item {
-    public var syncTypeID: String { kind == .note && content.look != nil ? ItemKind.elementSyncTypeID : kind.syncTypeID }
+    public var syncTypeID: String {
+        guard kind == .note, content.look != nil else { return kind.syncTypeID }
+        return content.fontSize != nil ? ItemKind.scaledTextSyncTypeID : ItemKind.elementSyncTypeID
+    }
 }
 
 /// Structural sync records that are not cards (WIRE.md «Manifest and records»): the board row of a board document and

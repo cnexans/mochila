@@ -111,6 +111,8 @@ import dev.lienzo.core.ItemKind
 import dev.lienzo.core.Placement
 import dev.lienzo.core.Rect
 import dev.lienzo.core.look
+import dev.lienzo.core.fontScale
+import dev.lienzo.core.TextScale
 import dev.mochila.sync.Sha256Hex
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -183,8 +185,19 @@ class CanvasUi(
 )
 
 private data class DragState(val startVersion: Int, val offset: Offset, val active: Boolean)
-/** [height]: only for notes with a look (their minimum height); [startHeight]: when the drag began. */
-private data class ResizeState(val startVersion: Int, val width: Float, val active: Boolean, val height: Float? = null, val startHeight: Float = height ?: 0f)
+/** What a resize changes: the size of a card; the letters and width of free text together; only the width free text wraps at. */
+private enum class ResizeMode { SIZE, SCALE, WRAP }
+
+/**
+ * [height]: only for notes with a look (their minimum height); [startHeight]: when the drag began.
+ * Free text ([ResizeMode.SCALE], [ResizeMode.WRAP]): the pointer moved by ([dx], [dy]) from the start; [fontSize] and
+ * [factor] are the scaled ones; [x] the left edge while it is dragged (the right edge stays).
+ */
+private data class ResizeState(
+    val startVersion: Int, val width: Float, val active: Boolean, val height: Float? = null, val startHeight: Float = height ?: 0f,
+    val mode: ResizeMode = ResizeMode.SIZE, val startWidth: Float = width, val dx: Float = 0f, val dy: Float = 0f,
+    val startFontSize: Double? = null, val fontSize: Double? = startFontSize, val factor: Double = 1.0, val startX: Float = 0f, val x: Float? = null,
+)
 private data class CardMenuState(val itemId: String, val at: Offset)
 
 /**
@@ -231,8 +244,20 @@ fun BoardCanvas(
     fun widthOf(item: Item): Double = resizes[item.id]?.takeIf { it.active || it.startVersion == item.version }?.width?.toDouble() ?: item.w
     fun lookOf(id: String): ElementLook? = currentView.itemsById[id]?.look
     /** Stored or being dragged; the card grows past it when its text does not fit. Null: automatic. */
-    fun minHeightOf(item: Item): Double? = resizes[item.id]?.takeIf { it.active || it.startVersion == item.version }?.height?.toDouble() ?: item.h
-    fun offsetOf(item: Item): Offset = drags[item.id]?.takeIf { it.active || it.startVersion == item.version }?.offset ?: Offset.Zero
+    fun minHeightOf(item: Item): Double? {
+        val r = resizes[item.id]?.takeIf { it.active || it.startVersion == item.version }
+        if (r?.mode == ResizeMode.SCALE) return item.h?.let { it * r.factor }
+        return r?.height?.toDouble() ?: item.h
+    }
+    /** Free text being scaled is drawn at the size it will have. */
+    fun fontScaleOf(item: Item): Double =
+        resizes[item.id]?.takeIf { (it.active || it.startVersion == item.version) && it.mode == ResizeMode.SCALE }?.let { TextScale.factor(it.fontSize) } ?: item.fontScale
+    fun offsetOf(item: Item): Offset {
+        val drag = drags[item.id]?.takeIf { it.active || it.startVersion == item.version }?.offset ?: Offset.Zero
+        // The left edge of free text follows its wrap handle.
+        val wrapX = resizes[item.id]?.takeIf { (it.active || it.startVersion == item.version) && it.mode == ResizeMode.WRAP }?.x
+        return if (wrapX == null) drag else drag + Offset((wrapX - item.x).toFloat(), 0f)
+    }
 
     fun frame(item: Item, v: BoardView = currentView): Rect? {
         val parent = item.parentItemId?.let { v.itemsById[it] }
@@ -412,13 +437,29 @@ fun BoardCanvas(
             modifier.size(28.dp).pointerInput(item.id) {
                 detectDragGestures(
                     onDragStart = { 
-                        val height = if (current.look.keepsEmpty) heightOf(current).toFloat() else null
-                        resizes[current.id] = ResizeState(current.version, current.w.toFloat(), true, height)
+                        resizes[current.id] = if (current.look == ElementLook.TEXT) {
+                            ResizeState(
+                                current.version, current.w.toFloat(), true, startHeight = heightOf(current).toFloat(), mode = ResizeMode.SCALE,
+                                startFontSize = current.content.fontSize,
+                            )
+                        } else {
+                            val height = if (current.look.keepsEmpty) heightOf(current).toFloat() else null
+                            ResizeState(current.version, current.w.toFloat(), true, height)
+                        }
                     },
                     onDragCancel = { resizes.remove(current.id) },
                     onDragEnd = {
                         val r = resizes[current.id] ?: return@detectDragGestures
                         resizes[current.id] = r.copy(active = false)
+                        if (r.mode == ResizeMode.SCALE) {
+                            if (kotlin.math.abs(r.width - current.w) < 0.5) {
+                                resizes.remove(current.id)
+                            } else {
+                                vm.resizeText(current.id, r.width.toDouble(), r.fontSize, current.h?.let { swiftRounded(it * r.factor) })
+                                scheduleCleanup(current.id)
+                            }
+                            return@detectDragGestures
+                        }
                         val w = r.width.toDouble()
                         // Only a height that was dragged is stored: otherwise it stays automatic.
                         val height = r.height?.takeIf { kotlin.math.abs(it - r.startHeight) >= 4f }?.toDouble()
@@ -433,6 +474,10 @@ fun BoardCanvas(
                     onDrag = { change, amount ->
                         change.consume()
                         val r = resizes[current.id] ?: return@detectDragGestures
+                        if (r.mode == ResizeMode.SCALE) {
+                            resizes[current.id] = scaledText(r.copy(dx = r.dx + amount.x / density, dy = r.dy + amount.y / density))
+                            return@detectDragGestures
+                        }
                         resizes[current.id] = r.copy(
                             width = (r.width + amount.x / density).coerceIn(MIN_CARD_WIDTH, MAX_CARD_WIDTH),
                             height = r.height?.let { (it + amount.y / density).coerceIn(MIN_CARD_HEIGHT, MAX_CARD_WIDTH) },
@@ -443,6 +488,42 @@ fun BoardCanvas(
             contentAlignment = Alignment.Center,
         ) {
             Box(Modifier.size(12.dp).clip(CircleShape).background(colors.selection))
+        }
+    }
+
+    /** Free text: a bar on the left edge that changes only the width its text wraps at (the corner scales it); the right edge stays. */
+    @Composable
+    fun WrapHandle(item: Item, modifier: Modifier) {
+        val current by rememberUpdatedState(item)
+        Box(
+            modifier.size(width = 24.dp, height = 36.dp).pointerInput(item.id) {
+                detectDragGestures(
+                    onDragStart = {
+                        resizes[current.id] = ResizeState(current.version, current.w.toFloat(), true, mode = ResizeMode.WRAP, startX = current.x.toFloat())
+                    },
+                    onDragCancel = { resizes.remove(current.id) },
+                    onDragEnd = {
+                        val r = resizes[current.id] ?: return@detectDragGestures
+                        resizes[current.id] = r.copy(active = false)
+                        if (kotlin.math.abs(r.width - current.w) < 0.5) {
+                            resizes.remove(current.id)
+                        } else {
+                            vm.rewrapText(current.id, (r.x ?: r.startX).toDouble(), r.width.toDouble())
+                            scheduleCleanup(current.id)
+                        }
+                    },
+                    onDrag = { change, amount ->
+                        change.consume()
+                        val r = resizes[current.id] ?: return@detectDragGestures
+                        val dx = r.dx + amount.x / density
+                        val w = swiftRounded((r.startWidth - dx).toDouble().coerceIn(TextScale.MIN_WIDTH, TextScale.MAX_WIDTH)).toFloat()
+                        resizes[current.id] = r.copy(dx = dx, width = w, x = r.startX + r.startWidth - w)
+                    },
+                )
+            }.testTag("card.${item.id}.wrapHandle"),
+            contentAlignment = Alignment.Center,
+        ) {
+            Box(Modifier.size(width = 5.dp, height = 20.dp).clip(RoundedCornerShape(3.dp)).background(colors.selection))
         }
     }
 
@@ -572,7 +653,7 @@ fun BoardCanvas(
                         )
                     }
                     when (item.kind) {
-                        ItemKind.NOTE -> NoteBody(look, item, if (column == null) minHeightOf(item) else null) { body, style -> if (editing) {
+                        ItemKind.NOTE -> NoteBody(look, item, if (column == null) minHeightOf(item) else null, fontScaleOf(item)) { body, style -> if (editing) {
                             NoteEditor(
                                 itemId = item.id, initial = item.content.text ?: "", boards = boards, currentBoardId = boardId,
                                 onDone = { text ->
@@ -636,6 +717,7 @@ fun BoardCanvas(
             }
             if (selected && !editing && column == null && !controller.connecting) {
                 ResizeHandle(item, Modifier.align(Alignment.BottomEnd).offset(10.dp, 10.dp))
+                if (look == ElementLook.TEXT) WrapHandle(item, Modifier.align(Alignment.CenterStart).offset((-14).dp, 0.dp))
                 if (look == ElementLook.STICKY) {
                     Box(
                         Modifier.align(Alignment.BottomCenter).offset(y = 44.dp).size(40.dp).clip(CircleShape)
@@ -846,12 +928,31 @@ fun BoardCanvas(
 
 /** Lays out the text of a note: plain, or inside the outline of its [look] with its icon. */
 @Composable
-private fun NoteBody(look: ElementLook?, item: Item, minHeight: Double?, content: @Composable (Modifier, TextStyle) -> Unit) {
+private fun NoteBody(look: ElementLook?, item: Item, minHeight: Double?, fontScale: Double, content: @Composable (Modifier, TextStyle) -> Unit) {
     if (look == null) return content(Modifier.padding(horizontal = 14.dp, vertical = 12.dp), CardText)
     val colors = LocalLienzoColors.current
-    ElementBody(look, item.content.icon, MaterialTheme.colorScheme.onSurface, minHeight) {
-        content(Modifier, look.textStyle)
+    ElementBody(look, item.content.icon, MaterialTheme.colorScheme.onSurface, minHeight, fontScale) {
+        content(Modifier, look.textStyle(fontScale))
     }
+}
+
+/** Swift `.rounded()`: half away from zero, as the core rounds sizes. */
+private fun swiftRounded(v: Double): Double = if (v < 0) -kotlin.math.floor(-v + 0.5) else kotlin.math.floor(v + 0.5)
+
+/**
+ * Corner drag of free text ([ResizeMode.SCALE]): the direction the pointer moved most in sets the ratio, and
+ * `TextScale.scaled` keeps letters and width within their limits (shared with the core and the other apps).
+ */
+private fun scaledText(r: ResizeState): ResizeState {
+    val s = scaledTextSize(r.startWidth.toDouble(), r.startHeight.toDouble(), r.startFontSize, r.dx.toDouble(), r.dy.toDouble())
+    return r.copy(width = s.width.toFloat(), fontSize = s.fontSize, factor = s.factor)
+}
+
+/** Free text of [width] × [height] whose corner moved by ([dx], [dy]) dp. */
+internal fun scaledTextSize(width: Double, height: Double, fontSize: Double?, dx: Double, dy: Double): TextScale.Scaled {
+    val h = maxOf(1.0, height)
+    val k = if (kotlin.math.abs(dx) / width >= kotlin.math.abs(dy) / h) (width + dx) / width else (h + dy) / h
+    return TextScale.scaled(width, h, fontSize, width * k, h * k)
 }
 
 /** Unit vector from [a] to [b]. */

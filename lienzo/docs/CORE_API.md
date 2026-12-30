@@ -177,6 +177,14 @@ order in column), content, createdAt, updatedAt, updatedBy, version, deleted`.
   `ElementLook.paths(width:height:scale:)` gives the outline and the inner lines, `textArea` the share of the box for text and
   `estimatedHeight` its height; auto height is at least `minHeight(width:)` (a sticky is square). Pinned by `conformance/pure/elements.json`
   and `s21_elements`.
+- **Text sizes**: a `text` element may store `content.fontSize` (board units at 100 % zoom; `TextScale`: default 18, 8…400, one decimal,
+  the default stored as absent). No other card keeps one: `addItem` and `editItem` refuse it (`invalid`) and a note that becomes
+  another element loses it; archive imports and sync clamp it (`TextScale.sanitized`) and drop it where it does not apply.
+  `item.fontScale` (size / 18, 1 for every other card) scales the letters, line height and padding of the text in every app and in
+  `estimatedHeight` / `minHeight(width:fontScale:)`. `TextScale.scaled(width:height:fontSize:toWidth:toHeight:)` is the corner drag of
+  the apps: the larger ratio wins, width and size move together (whole units, within `TextScale.minWidth`…`maxWidth` = 40…4000) so
+  the text wraps the same. `TextScale.width(_:fontSize:)` is the width of a new text element with a size (the preset width scaled).
+  Pinned by `conformance/pure/elements.json` (`text.*`) and `s23_text_sizes`.
 - Positions are top-left in board coordinates (y grows downward). Items inside a column keep approximate canvas
   coordinates (column x + 12, stacked y) but are drawn inside the column; `Geometry.frames` excludes them.
 
@@ -381,7 +389,8 @@ JSON, updates the links index and FTS. Writes that change nothing are skipped (n
   `addColumn(to:, title:, color:, placement:)`, `addImage(to:, assetId:, title:, w:, placement:, columnId:)`,
   `addRef(to:, targetBoardId:, targetItemId:, color:, placement:)`.
 - `editItem(_ id, _ patch: ItemPatch) -> Item`. `ItemPatch` fields (nil = unchanged; double optionals: `.some(nil)` clears):
-  `text` (note only), `element` (note only: turns it into that `ElementPreset`; a new look brings the preset width and auto height
+  `text` (note only), `fontSize` (text elements only: `.some(nil)` = default; without `w`/`h` in the same patch the width and a stored
+  height are scaled with the letters), `element` (note only: turns it into that `ElementPreset`; a new look brings the preset width and auto height
   unless the patch sets them), `title` (link/video/image/column; on a **board card renames the board**; note/ref → `invalid`),
   `url` (link/video; video URL must be YouTube; changing a link URL clears title/summary/imageURL/imageAssetId/iconAssetId/contentType
   unless title given in the same patch (a video whose id changes loses title/imageAssetId/channel, the title kept only when given

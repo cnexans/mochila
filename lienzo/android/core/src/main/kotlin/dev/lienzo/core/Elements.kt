@@ -29,9 +29,9 @@ enum class ElementLook(override val raw: String) : RawEnum {
     val isShape: Boolean get() = this != STICKY && this != TEXT
 
     /** Height of an element whose text fits, for its width (`h == null`). */
-    fun minHeight(w: Double): Double = when (this) {
+    fun minHeight(w: Double, fontScale: Double = 1.0): Double = when (this) {
         STICKY -> w
-        TEXT -> 36.0
+        TEXT -> 36 * fontScale
         PILL -> 60.0
         RECTANGLE, PARALLELOGRAM, QUEUE -> 84.0
         HEXAGON -> 96.0
@@ -61,17 +61,21 @@ enum class ElementLook(override val raw: String) : RawEnum {
             else -> 1.0
         }
 
-    /** Height estimated for a text, before it is drawn. [icon]: one goes above the text. */
-    fun estimatedHeight(text: String, w: Double, icon: Boolean): Double {
+    /**
+     * Height estimated for a text, before it is drawn. [icon]: one goes above the text. [fontScale]: a text element drawn
+     * at another size ([TextScale.factor]) has its letters, lines and padding scaled by it; other looks ignore it.
+     */
+    fun estimatedHeight(text: String, w: Double, icon: Boolean, fontScale: Double = 1.0): Double {
+        val k = if (this == TEXT) fontScale else 1.0
         val (char, line, pad) = when (this) {
             STICKY -> Triple(8.8, 22.0, 32.0)
-            TEXT -> Triple(10.4, 27.0, 9.0)
+            TEXT -> Triple(10.4 * k, 27 * k, 9 * k)
             else -> Triple(7.2, 18.0, 24.0)
         }
         val perLine = max(4.0, floor((w * textWidth - pad) / char))
         val lines = text.splitLines(omittingEmpty = false).fold(0.0) { acc, l -> acc + max(1.0, ceil(l.graphemeCount() / perLine)) }
         val content = pad + lines * line + (if (icon) 40.0 else 0.0)
-        return max(minHeight(w), ceil(content / textHeight))
+        return max(minHeight(w, k), ceil(content / textHeight))
     }
 
     /** Outline to fill and stroke, and lines only stroked over it (the lid of a cylinder). [scale]: points per board unit. */
@@ -283,6 +287,69 @@ data class ElementPreset(
 
 /** The look of a note; null for the plain card, for a look this version does not know and for the other cards. */
 val Item.look: ElementLook? get() = if (kind == ItemKind.NOTE) ElementLook.from(content.look) else null
+
+/** Size of the letters of a text element relative to the default ([TextScale.factor]); 1 for every other card. */
+val Item.fontScale: Double get() = if (look == ElementLook.TEXT) TextScale.factor(content.fontSize) else 1.0
+
+/**
+ * Size of the letters of a text element (`ItemContent.fontSize`, board units at 100 % zoom; null = [DEFAULT_FONT_SIZE]).
+ * Dragging the corner of a text element scales its letters and its width together, as in Excalidraw, so the text wraps
+ * the same way; its side handle changes only the width. Only `text` elements store a size. Twin of the Swift `TextScale`.
+ */
+object TextScale {
+    const val DEFAULT_FONT_SIZE = 18.0
+    const val MIN_FONT_SIZE = 8.0
+    const val MAX_FONT_SIZE = 400.0
+    /** Width limits of a text element while it is resized in the apps (a scaled heading may be wider than a card). */
+    const val MIN_WIDTH = 40.0
+    const val MAX_WIDTH = 4000.0
+
+    /** How much bigger than the default the letters are drawn (1 = default). */
+    fun factor(fontSize: Double?): Double = (fontSize ?: DEFAULT_FONT_SIZE) / DEFAULT_FONT_SIZE
+
+    /** One decimal: what is stored. */
+    internal fun rounded(v: Double): Double = swiftRound(v * 10) / 10
+
+    /** Stored form of a size given by the user or an agent: rounded to 0.1, null for the default; `invalid` out of range. */
+    fun validated(v: Double): Double? {
+        if (!v.isFinite() || v < MIN_FONT_SIZE || v > MAX_FONT_SIZE) {
+            throw LienzoException.invalid(
+                "fontSize must be between ${MIN_FONT_SIZE.toLong()} and ${MAX_FONT_SIZE.toLong()} (got ${swiftDouble(v)})",
+                hint = "the default is ${DEFAULT_FONT_SIZE.toLong()}; 'default' resets it",
+            )
+        }
+        return rounded(v).takeIf { it != DEFAULT_FONT_SIZE }
+    }
+
+    /** Size kept by a card read from an archive or another device: clamped and rounded; null for the default, a value that is not finite or a note that is not a text element. */
+    fun sanitized(v: Double?, look: String?): Double? {
+        if (v == null || !v.isFinite() || look != ElementLook.TEXT.raw) return null
+        return rounded(min(max(v, MIN_FONT_SIZE), MAX_FONT_SIZE)).takeIf { it != DEFAULT_FONT_SIZE }
+    }
+
+    /** Width of a new text element of [presetWidth] whose letters are [fontSize]: scaled with them, whole units, within the limits. */
+    fun width(presetWidth: Double, fontSize: Double?): Double {
+        if (fontSize == null || !fontSize.isFinite() || fontSize <= 0) return presetWidth
+        return min(max(swiftRound(presetWidth * factor(fontSize)), MIN_WIDTH), MAX_WIDTH)
+    }
+
+    /** Result of dragging the corner of a text element: new [width], new [fontSize] (null = default), [factor] for a stored height. */
+    data class Scaled(val width: Double, val fontSize: Double?, val factor: Double)
+
+    /** Corner drag of a text element from [width] × [height] to [toWidth] × [toHeight]: the larger ratio, within the limits. */
+    fun scaled(width: Double, height: Double, fontSize: Double?, toWidth: Double, toHeight: Double): Scaled {
+        val size = fontSize ?: DEFAULT_FONT_SIZE
+        if (width <= 0 || height <= 0 || size <= 0) return Scaled(width, fontSize, 1.0)
+        var k = max(toWidth / width, toHeight / height)
+        if (!k.isFinite()) k = 1.0
+        val lo = max(MIN_FONT_SIZE / size, MIN_WIDTH / width)
+        val hi = min(MAX_FONT_SIZE / size, MAX_WIDTH / width)
+        k = min(hi, max(lo, k))
+        val w = swiftRound(width * k)
+        val f = rounded(min(max(size * w / width, MIN_FONT_SIZE), MAX_FONT_SIZE))
+        return Scaled(w, f.takeIf { it != DEFAULT_FONT_SIZE }, w / width)
+    }
+}
 
 /** The catalogue entry this note matches (null for other cards). */
 val Item.element: ElementPreset?

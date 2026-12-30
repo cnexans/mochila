@@ -59,7 +59,17 @@ struct ConnectDragState: Equatable {
     var targetId: String?
 }
 
-/// Resize in progress (bottom-right handle).
+/// What a resize changes.
+enum ResizeMode: Equatable {
+    /// Width (and the height of a shape): every card but free text.
+    case size
+    /// Free text, bottom-right handle: its letters and its width together (`TextScale`), as in Excalidraw.
+    case scale
+    /// Free text, left-edge handle: only the width its text wraps at; the right edge stays.
+    case wrap
+}
+
+/// Resize in progress (bottom-right handle, or the left-edge handle of free text).
 struct ResizeState: Equatable {
     var id: String
     var startWidth: CGFloat
@@ -70,6 +80,15 @@ struct ResizeState: Equatable {
     var startHeight: CGFloat?
     var height: CGFloat?
     var startPointerY: CGFloat?
+    var mode: ResizeMode = .size
+    /// `.scale`: size of the letters at the start and the one shown (nil = the default).
+    var startFontSize: Double?
+    var fontSize: Double?
+    /// `.scale`: how much the card grew (a stored height grows by it).
+    var factor: CGFloat = 1
+    /// `.wrap`: left edge (world) at the start and the one shown.
+    var startX: CGFloat = 0
+    var x: CGFloat?
 }
 
 /// Arrow-key nudges not yet saved: shown immediately, persisted as ONE batch once the keys rest.

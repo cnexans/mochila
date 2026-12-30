@@ -13,6 +13,8 @@ struct NoteCardView: View {
     var linkHits: NoteLinkHits?
     /// The element the note is drawn as: text size, padding and alignment.
     var look: ElementLook?
+    /// Free text drawn at another size (`Item.fontScale`): letters, spacing and padding grow with it.
+    var fontScale: CGFloat = 1
     let onToggleTask: (Int) -> Void
 
     static let space = "noteCard"
@@ -20,15 +22,16 @@ struct NoteCardView: View {
     var body: some View {
         let blocks = RenderedNoteCache.shared.blocks(for: text)
         let isShape = look?.isShape ?? false
-        VStack(alignment: isShape ? .center : .leading, spacing: 5) {
+        let k = fontScale
+        VStack(alignment: isShape ? .center : .leading, spacing: 5 * k) {
             ForEach(blocks) { block in
                 blockView(block)
             }
         }
         .multilineTextAlignment(isShape ? .center : .leading)
-        .padding(look?.textPadding ?? Theme.cardPadding)
+        .padding((look?.textPadding ?? Theme.cardPadding) * k)
         .frame(maxWidth: .infinity, minHeight: look == nil ? CardMetrics.minAutoHeight : nil, alignment: isShape ? .top : .topLeading)
-        .font(.system(size: look?.fontSize ?? Theme.noteFontSize, weight: isShape ? .medium : .regular))
+        .font(.system(size: (look?.fontSize ?? Theme.noteFontSize) * k, weight: isShape ? .medium : .regular))
         .textSelection(.disabled)
         .coordinateSpace(name: Self.space)
         .onChange(of: text, initial: true) { _, _ in
@@ -55,7 +58,7 @@ struct NoteCardView: View {
         switch block.kind {
         case .heading(let level):
             blockText(block)
-                .font(.system(size: (level == 1 ? 19 : level == 2 ? 16 : 14) * (look?.fontSize ?? Theme.noteFontSize) / Theme.noteFontSize, weight: level <= 2 ? .bold : .semibold))
+                .font(.system(size: (level == 1 ? 19 : level == 2 ? 16 : 14) * (look?.fontSize ?? Theme.noteFontSize) * fontScale / Theme.noteFontSize, weight: level <= 2 ? .bold : .semibold))
                 .fixedSize(horizontal: false, vertical: true)
         case .paragraph:
             blockText(block)
@@ -96,7 +99,7 @@ struct NoteCardView: View {
             }
         case .code:
             Text(block.plain)
-                .font(.system(size: Theme.noteFontSize - 1, design: .monospaced))
+                .font(.system(size: (Theme.noteFontSize - 1) * fontScale, design: .monospaced))
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(8)
                 .background(RoundedRectangle(cornerRadius: 6).fill(Color.primary.opacity(0.06)))
@@ -104,7 +107,7 @@ struct NoteCardView: View {
         case .rule:
             Rectangle().fill(Theme.cardBorder).frame(height: 1).padding(.vertical, 3)
         case .spacer:
-            Color.clear.frame(height: 4)
+            Color.clear.frame(height: 4 * fontScale)
         }
     }
 
@@ -114,7 +117,7 @@ struct NoteCardView: View {
             marker()
             content().fixedSize(horizontal: false, vertical: true)
         }
-        .padding(.leading, CGFloat(indent) * 14)
+        .padding(.leading, CGFloat(indent) * 14 * fontScale)
     }
 }
 

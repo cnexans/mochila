@@ -104,6 +104,7 @@ public struct LienzoSyncExporter {
                 if let look = c.look {
                     s("look", look)
                     s("icon", c.icon)
+                    if let size = c.fontSize { content.append(("fontSize", .string(LienzoSyncCodec.hex(size)))) }
                 }
                 s("siteName", c.siteName)
                 s("summary", c.summary)

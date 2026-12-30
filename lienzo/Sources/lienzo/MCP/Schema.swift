@@ -25,9 +25,11 @@ enum Schema {
         return .object(o)
     }
 
-    static func number(_ description: String, exclusiveMinimum: Double? = nil) -> JSONValue {
+    static func number(_ description: String, exclusiveMinimum: Double? = nil, minimum: Double? = nil, maximum: Double? = nil) -> JSONValue {
         var o: [String: JSONValue] = ["type": .string("number"), "description": .string(description)]
         if let exclusiveMinimum { o["exclusiveMinimum"] = .number(exclusiveMinimum) }
+        if let minimum { o["minimum"] = .number(minimum) }
+        if let maximum { o["maximum"] = .number(maximum) }
         return .object(o)
     }
 
@@ -58,6 +60,8 @@ enum Schema {
     static let nodeRef = "Board or card reference (path, id, id prefix, title, <board>#<card>, or lienzo:// deep link)."
     static let colors = ["white", "yellow", "green", "blue", "red", "purple", "default"]
     static let colorHint = "Card color. Conventions: yellow = idea, green = decision, red = risk, purple = question; default/null = plain."
+
+    static let fontSizeHint = "Text elements: size of the letters in px at 100 % zoom (8–400, default 18); 36–72 makes a heading."
 
     static let elementHint = "note: draw it as a sticky note, free text, a diagram shape or a system piece (queue, database, server…). Default note = plain card."
 

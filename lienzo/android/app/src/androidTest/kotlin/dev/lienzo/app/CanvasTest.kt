@@ -374,6 +374,27 @@ class CanvasTest {
         eventually(what = "wider") { s -> s.item(b)?.takeIf { it.w > w0 + 20 } }
     }
 
+    /** Free text: its corner scales the letters with the width; its left-edge bar changes only the wrap width. */
+    @Test
+    fun freeTextScalesFromItsCornerAndRewrapsFromItsLeftEdge() {
+        val text = lib.store.write(Actor.USER, "texto") { w ->
+            w.addItem(board.id, NewItem.element(ElementPreset.required("text"), "Título", null, Placement.At(0.0, 160.0))).also { w.delete(listOf(tasks, ref)) }
+        }.value
+        waitFor("card.${text.id}")
+        card(text.id).performClick()
+        waitFor("card.${text.id}.resizeHandle")
+        compose.onNodeWithTag("card.${text.id}.resizeHandle").performTouchInput { swipe(center, center + Offset(300f, 0f), 500) }
+        val scaled = eventually(what = "scaled") { s -> s.item(text.id)?.takeIf { it.content.fontSize != null } }
+        assertTrue("w ${text.w} → ${scaled.w}", scaled.w > text.w + 20)
+        assertEquals(18.0 * scaled.w / text.w, scaled.content.fontSize!!, 0.6)
+        waitFor("card.${text.id}.wrapHandle")
+        compose.onNodeWithTag("card.${text.id}.wrapHandle").performTouchInput { swipe(center, center - Offset(200f, 0f), 500) }
+        val wrapped = eventually(what = "rewrapped") { s -> s.item(text.id)?.takeIf { it.version > scaled.version } }
+        assertTrue("w ${scaled.w} → ${wrapped.w}", wrapped.w > scaled.w + 20)
+        assertEquals(scaled.x + scaled.w, wrapped.x + wrapped.w, 1.0)
+        assertEquals(scaled.content.fontSize, wrapped.content.fontSize)
+    }
+
     @Test
     fun thePlusOfAStickyAddsAnotherBelow() {
         val sticky = lib.store.write(Actor.USER, "sticky") { w ->

@@ -295,4 +295,30 @@ final class MCPTests: CLITestCase {
         _ = try mcp.callJSON("create_board", ["title": .string("Mine")])
         XCTAssertEqual(ok("activity", "--limit", "1").array.first?["batch"]?["actor"]?.stringValue, "agent:robot")
     }
+
+    /// Text elements with their own size: `fontSize` in add_items (alone it makes free text), update_items (null resets),
+    /// and the tools' schemas.
+    func test_mcp_fontSize() throws {
+        let mcp = try MCPSession(test: self)
+        defer { mcp.close() }
+        _ = try mcp.initialize()
+        let tools = try XCTUnwrap(try mcp.request("tools/list")["result"]?["tools"]?.arrayValue)
+        let update = try XCTUnwrap(tools.first { $0["name"]?.stringValue == "update_items" })
+        XCTAssertEqual(update["inputSchema"]?["properties"]?["items"]?["items"]?["properties"]?["fontSize"]?["maximum"]?.doubleValue, 400)
+        _ = try mcp.callJSON("create_board", ["title": .string("Rótulos")])
+        let added = try mcp.callJSON("add_items", ["board": .string("Rótulos"), "items": .array([
+            .object(["text": .string("# Plan"), "fontSize": .number(36), "ref": .string("h")]),
+        ])])
+        let id = try XCTUnwrap(added["refs"]?["h"]?.stringValue)
+        var card = try mcp.callJSON("get_item", ["item": .string(id)])
+        XCTAssertEqual(card["item"]?["content"]?["fontSize"]?.doubleValue, 36)
+        XCTAssertEqual(card["item"]?["content"]?["look"]?.stringValue, "text")
+        _ = try mcp.callJSON("update_items", ["items": .array([.object(["id": .string(id), "fontSize": .null])])])
+        card = try mcp.callJSON("get_item", ["item": .string(id)])
+        XCTAssertNil(card["item"]?["content"]?["fontSize"])
+        let refused = try mcp.call("update_items", ["items": .array([.object(["id": .string(id), "fontSize": .number(2)])])])
+        XCTAssertTrue(refused.isError)
+        XCTAssertTrue(refused.text.contains("fontSize must be between 8 and 400"), refused.text)
+    }
 }
+

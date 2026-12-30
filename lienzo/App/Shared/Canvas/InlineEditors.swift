@@ -96,7 +96,9 @@ private struct NoteEditorOverlay: View {
                     .frame(width: width)
                     .offset(x: origin.x, y: origin.y - iconHeight + 10 * scale)
             }
-            editor(text: text, fontSize: look.fontSize, inset: look.textPadding, centered: look.isShape, origin: origin)
+            // Free text at its own size (`Item.fontScale`).
+            editor(text: text, fontSize: look.fontSize * CGFloat(item.fontScale), inset: look.textPadding * CGFloat(item.fontScale),
+                   centered: look.isShape, origin: origin)
                 .frame(width: width, height: max(contentHeight, 1))
                 .offset(x: origin.x, y: origin.y)
         }

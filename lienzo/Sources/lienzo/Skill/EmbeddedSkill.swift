@@ -90,7 +90,7 @@ lienzo folder rm /Folder                        # folder + its folders + their b
 lienzo board rename /Path "New title"
 lienzo board rm /Path                           # board + sub-boards + their cards (undoable)
 lienzo board permission /Path confirm           # free | confirm | readonly (agents may only tighten)
-lienzo add note /Path $'Title\nbody' [--near <card> --dir below] [--color yellow] [--element sticky] [--in <column>]
+lienzo add note /Path $'Title\nbody' [--near <card> --dir below] [--color yellow] [--element sticky] [--font-size 48] [--in <column>]
 lienzo add note /Path "- [ ] task"              # checklist (text starting with '-' is fine; or: -- "- [ ] task")
 printf '%s\n' '- [ ] a' '- [ ] b' | lienzo add note /Path -   # long text from stdin
 lienzo add link /Path https://… [--title t]     # preview fetched: title, summary, image or site icon (PDF page 1,
@@ -105,7 +105,7 @@ lienzo add image /Path ./figure.png             # or an http(s) URL (≤ 5 MB, �
 lienzo add column /Path "To do"
 lienzo add board /Path "Sub-topic"              # child board
 lienzo link /Path --to "/Other#Card title"      # reference card
-lienzo edit <card> [--text …] [--title …] [--url …] [--element …] [--color …] [--w …] [--h n|auto]
+lienzo edit <card> [--text …] [--title …] [--url …] [--element …] [--font-size n|default] [--color …] [--w …] [--h n|auto]
                                                 # --url: the old preview is cleared and the new page's is fetched
                                                 # in the same batch (--no-fetch: leave it empty)
 lienzo move <cards…> --near <card> | --to x,y | --by dx,dy | --in <column> | --out | --board <b>
@@ -141,8 +141,8 @@ everything and names the op (`op #3 (connect): …`). Output: `{"batch","status"
 
 | op | fields |
 | --- | --- |
-| `add` | `kind` note\|link\|video\|image\|column\|board\|ref, `element` (notes), `text`, `title`, `url`, `path` (image), `to` (ref), `color`, `w`; placement `x`+`y` \| `near`+`dir` \| `in` (column) + `index`; `board`; `ref` (name) |
-| `edit` | `id`/`ids`, `text`, `title`, `url`, `summary`, `element`, `color`, `x`, `y`, `w`, `h`, `in` |
+| `add` | `kind` note\|link\|video\|image\|column\|board\|ref, `element` (notes), `fontSize` (free text), `text`, `title`, `url`, `path` (image), `to` (ref), `color`, `w`; placement `x`+`y` \| `near`+`dir` \| `in` (column) + `index`; `board`; `ref` (name) |
+| `edit` | `id`/`ids`, `text`, `title`, `url`, `summary`, `element`, `fontSize` (`null` = default), `color`, `x`, `y`, `w`, `h`, `in` |
 | `move` | `id`/`ids` + `to:[x,y]` \| `by:[dx,dy]` \| `near`(+`dir`) \| `in` \| `out:true` \| `board` |
 | `connect` | `from`, `to`, `label`, `color`, `style` (solid\|dashed\|dotted), `shape` (straight\|curved\|elbow) |
 | `disconnect` / `rm` | `id` (or `from`+`to`) / `id`/`ids` |
@@ -158,6 +158,9 @@ with `{"op":"layout","mode":"tree","items":["$a","$b",…]}` to arrange only you
 A note can be drawn as something else; its text, links, connections and columns work the same. `edit --element note`
 turns it back into a plain card.
 - `sticky` (sticky note, yellow unless `--color`), `text` (free text without a card, good for headings).
+  Free text can be any size: `--font-size` / `"fontSize"` (8–400, default 18; 36–72 for a heading). A size alone
+  makes free text; without `w` the width grows with the letters so it wraps the same. The user resizes it from its
+  corner. Other elements have a fixed size and refuse `fontSize`; turning free text into another element drops it.
 - Shapes: `rectangle` (step), `diamond` (decision), `pill` (start/end), `ellipse`, `parallelogram` (data), `hexagon`,
   `cylinder`, `cloud`.
 - Systems, with an icon: `queue`, `topic`, `database`, `cache`, `storage`, `warehouse`, `server`, `service`, `function`,

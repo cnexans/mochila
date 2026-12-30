@@ -128,6 +128,7 @@ struct CanvasCardView: View, Equatable {
         .overlay(alignment: .bottomLeading) { agentShownAtProbe }
         .overlay(alignment: .trailing) { connectDot }
         .overlay(alignment: .bottomTrailing) { resizeHandle }
+        .overlay(alignment: .leading) { wrapHandle }
         .overlay(alignment: .bottom) { addStickyButton }
         .gesture(moveGesture)
         .simultaneousGesture(TapGesture(count: 2).onEnded { app.cardDoubleTapped(item.id) })
@@ -152,7 +153,7 @@ struct CanvasCardView: View, Equatable {
         switch item.kind {
         case .note:
             if let look = item.look {
-                ElementTextLayout(look: look, minHeight: CGFloat(item.h ?? look.minHeight(width: Double(size.width)))) {
+                ElementTextLayout(look: look, minHeight: CGFloat(item.h ?? look.minHeight(width: Double(size.width), fontScale: item.fontScale))) {
                     VStack(spacing: -6) {
                         if look.isShape, let icon = item.content.icon {
                             ElementIconView(name: icon, size: ElementLook.iconSize).padding(.top, 10)
@@ -183,7 +184,7 @@ struct CanvasCardView: View, Equatable {
     }
 
     private func note(_ look: ElementLook?) -> some View {
-        NoteCardView(itemId: item.id, text: item.content.text ?? "", linkHits: linkHits, look: look) { line in
+        NoteCardView(itemId: item.id, text: item.content.text ?? "", linkHits: linkHits, look: look, fontScale: CGFloat(item.fontScale)) { line in
             app.toggleChecklist(itemId: item.id, line: line)
         }
     }
@@ -352,6 +353,36 @@ struct CanvasCardView: View, Equatable {
             )
             .accessibilityLabel("Cambiar tamaño")
             .accessibilityIdentifier(AccessibilityID.cardResizeHandle(item.id))
+    }
+
+    /// Free text: a bar on the left edge that changes only the width its text wraps at (the corner scales it).
+    /// On the left because the right edge holds the connect dot.
+    @ViewBuilder private var wrapHandle: some View {
+        if showsResizeHandle && item.look == .text {
+            ZoomReader(canvas: app.canvas) { scale in wrapHandle(px: 1 / scale) }
+        }
+    }
+
+    private func wrapHandle(px: CGFloat) -> some View {
+        RoundedRectangle(cornerRadius: 2 * px)
+            .fill(Theme.selection)
+            .frame(width: 4 * px, height: 18 * px)
+            .padding(.horizontal, 5 * px)
+            .padding(.vertical, 4 * px)
+            .contentShape(Rectangle())
+            .offset(x: -7 * px)
+            #if os(macOS)
+            .onHover { inside in
+                (inside ? NSCursor.resizeLeftRight : NSCursor.arrow).set()
+            }
+            #endif
+            .gesture(
+                DragGesture(minimumDistance: 0, coordinateSpace: .named(CanvasSpace.name))
+                    .onChanged { let d = canvasPoint.drag($0); app.resizeChanged(item.id, translation: d.translation, location: d.location, wrap: true) }
+                    .onEnded { let d = canvasPoint.drag($0); app.resizeEnded(item.id, translation: d.translation, location: d.location, wrap: true) }
+            )
+            .accessibilityLabel("Cambiar ancho del texto")
+            .accessibilityIdentifier(AccessibilityID.cardWrapHandle(item.id))
     }
 
     private var moveGesture: some Gesture {

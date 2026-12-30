@@ -10,6 +10,7 @@ import dev.lienzo.core.ItemColor
 import dev.lienzo.core.ItemKind
 import dev.lienzo.core.SyncStructuralType
 import dev.lienzo.core.ELEMENT_SYNC_TYPE_ID
+import dev.lienzo.core.SCALED_TEXT_SYNC_TYPE_ID
 import dev.lienzo.core.fromSyncTypeID
 import dev.mochila.sync.CanonicalJson
 import dev.mochila.sync.Sha256Hex
@@ -34,7 +35,7 @@ object LienzoSyncCodec {
     /** Present only when the connection has them: a connection without a shape encodes as it did before shapes existed. */
     val OPTIONAL_CONNECTION_KEYS = listOf("points", "shape")
     val CONTENT_KEYS = listOf(
-        "assetId", "channel", "contentType", "icon", "iconAssetId", "imageAssetId", "imageURL", "linkedBoardId", "linkedItemId",
+        "assetId", "channel", "contentType", "fontSize", "icon", "iconAssetId", "imageAssetId", "imageURL", "linkedBoardId", "linkedItemId",
         "look", "siteName", "summary", "text", "title", "titleEdited", "url", "videoId",
     )
     val ASSET_CONTENT_KEYS = listOf("assetId", "iconAssetId", "imageAssetId")
@@ -211,11 +212,14 @@ object LienzoSyncCodec {
                 v !is SyncJson.Str -> throw fail("content.$k")
                 k == "linkedBoardId" || k == "linkedItemId" -> if (WireUuid.parse(v.value) == null) throw fail("content.$k")
                 k in ASSET_CONTENT_KEYS -> if (Sha256Hex.parse(v.value) == null) throw fail("content.$k")
+                // A real, as the coordinates are.
+                k == "fontSize" -> if ((this@LienzoSyncCodec.real(v.value) ?: 0.0) <= 0.0) throw fail("content.fontSize")
             }
             content[k] = v
         }
-        // Only `lienzo.note.v2` carries a look, and always one.
-        if (("look" in content) != (type == ELEMENT_SYNC_TYPE_ID)) throw fail("content.look")
+        // Only `lienzo.note.v2` and `v3` carry a look, and always one; only `v3` carries a font size, and always one.
+        if (("look" in content) != (type == ELEMENT_SYNC_TYPE_ID || type == SCALED_TEXT_SYNC_TYPE_ID)) throw fail("content.look")
+        if (("fontSize" in content) != (type == SCALED_TEXT_SYNC_TYPE_ID)) throw fail("content.fontSize")
         if ("icon" in content && "look" !in content) throw fail("content.icon")
         val z = (m["z"] as? SyncJson.Integer)?.value ?: throw fail("z")
         if (z < Int.MIN_VALUE || z > Int.MAX_VALUE) throw fail("z")

@@ -847,10 +847,12 @@ export class AppModel {
     if (resize) {
       if (resize.id === id) {
         frame = { ...frame, width: resize.width }
+        if (resize.mode === 'wrap' && resize.x != null) frame.x = resize.x
         const item = this.item(id)
         if (item) {
           if (core.itemLook(item)) {
-            frame.height = CanvasLayout.heightOf(resize.height == null ? item : { ...item, h: resize.height }, resize.width, this.measured.get(id))
+            const shown = resize.mode === 'scale' ? this.scaledPreview(item, resize) : resize.height == null ? item : { ...item, h: resize.height }
+            frame.height = CanvasLayout.heightOf(shown, resize.width, this.measured.get(id))
           }
           const fixed = CardMetrics.fixedHeight(item, resize.width)
           if (fixed != null) frame.height = fixed
@@ -1057,7 +1059,19 @@ export class AppModel {
     this.perform('Conectar tarjetas', (w) => core.connect(w, fromId, target))
   }
 
-  resizeChanged(id: string, start: Point, location: Point): void {
+  /** Free text being scaled, as it will be: its letters at the size shown and a stored height grown with them. */
+  scaledPreview(item: Item, resize: ResizeState): Item {
+    const content: Item['content'] = { ...item.content }
+    if (resize.fontSize != null) content.fontSize = resize.fontSize
+    else delete content.fontSize
+    return { ...item, content, h: item.h == null ? null : item.h * (resize.factor ?? 1) }
+  }
+
+  /**
+   * Free text: the corner (`wrap` false) scales its letters with its width (`TextScale`, the direction the pointer
+   * moved most sets the ratio); `wrap` (its left-edge bar) changes only the width it wraps at, keeping the right edge.
+   */
+  resizeChanged(id: string, start: Point, location: Point, wrap = false): void {
     if (this.cancelledGestureId === id) return
     if (this.resize.value && this.resize.value.id !== id) this.resize.value = null
     const v = this.viewport.value
@@ -1072,9 +1086,28 @@ export class AppModel {
         id, startWidth: frame.width, width: frame.width, startPointerX: (start.x - v.x) / v.scale,
         startHeight: look && look !== 'text' ? frame.height : null, startPointerY: (start.y - v.y) / v.scale, height: null,
       }
+      if (look === 'text') {
+        this.resize.value = {
+          ...this.resize.value, mode: wrap ? 'wrap' : 'scale', startHeight: frame.height, startX: frame.x, x: frame.x,
+          startFontSize: item.content.fontSize ?? null, fontSize: item.content.fontSize ?? null, factor: 1,
+        }
+      }
     }
     const resize = this.resize.value!
     const delta = (location.x - v.x) / v.scale - resize.startPointerX
+    if (resize.mode === 'wrap') {
+      const width = Math.round(Math.min(core.TextScale.maxWidth, Math.max(core.TextScale.minWidth, resize.startWidth - delta)))
+      if (width !== resize.width) this.resize.value = { ...resize, width, x: resize.startX! + resize.startWidth - width }
+      return
+    }
+    if (resize.mode === 'scale') {
+      const dy = (location.y - v.y) / v.scale - resize.startPointerY
+      const w = resize.startWidth, h = Math.max(1, resize.startHeight ?? 1)
+      const k = Math.abs(delta) / w >= Math.abs(dy) / h ? (w + delta) / w : (h + dy) / h
+      const s = core.TextScale.scaled(w, h, resize.startFontSize, w * k, h * k)
+      if (s.width !== resize.width || s.fontSize !== resize.fontSize) this.resize.value = { ...resize, width: s.width, fontSize: s.fontSize, factor: s.factor }
+      return
+    }
     const minWidth = core.itemLook(this.item(id)) ? CardMetrics.minElementSide : CardMetrics.minWidth
     const width = Math.round(Math.min(CardMetrics.maxWidth, Math.max(minWidth, resize.startWidth + delta)))
     let height = resize.height
@@ -1088,15 +1121,27 @@ export class AppModel {
     if (width !== resize.width || height !== resize.height) this.resize.value = { ...resize, width, height }
   }
 
-  resizeEnded(id: string, start: Point, location: Point): void {
+  resizeEnded(id: string, start: Point, location: Point, wrap = false): void {
     if (this.cancelledGestureId === id) {
       this.cancelledGestureId = null
       return
     }
-    this.resizeChanged(id, start, location)
+    this.resizeChanged(id, start, location, wrap)
     const resize = this.resize.value
     if (!resize || resize.id !== id) return
     this.resize.value = null
+    if (resize.mode === 'scale') {
+      const item = this.item(id)
+      if (Math.abs(resize.width - resize.startWidth) < 1 || !item) return
+      const h = item.h == null ? null : { value: Math.min(core.Geometry.MAX_SIZE, Math.max(1, Math.round(item.h * (resize.factor ?? 1)))) }
+      this.perform('Cambiar tamaño del texto', (w) => core.editItem(w, id, { w: resize.width, h, fontSize: { value: resize.fontSize ?? null } }))
+      return
+    }
+    if (resize.mode === 'wrap') {
+      if (Math.abs(resize.width - resize.startWidth) < 1 || !this.item(id)) return
+      this.perform('Cambiar ancho del texto', (w) => core.editItem(w, id, { x: resize.x ?? resize.startX, w: resize.width }))
+      return
+    }
     if ((Math.abs(resize.width - resize.startWidth) < 1 && resize.height == null) || !this.item(id)) return
     this.perform('Cambiar tamaño', (w) => core.editItem(w, id, { w: resize.width, h: resize.height == null ? null : { value: resize.height } }))
   }

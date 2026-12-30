@@ -281,6 +281,20 @@ enum PureFunctions {
             return .object(["outline": pathJSON(p.outline), "detail": p.detail.map(pathJSON) ?? .null,
                             "minHeight": .number(look.minHeight(width: v["w"]?.doubleValue ?? 0)), "isShape": .bool(look.isShape),
                             "textArea": .array([.number(look.textArea.w), .number(look.textArea.h)])])
+        case "text.constants":
+            return .object(["defaultFontSize": .number(TextScale.defaultFontSize), "minFontSize": .number(TextScale.minFontSize),
+                            "maxFontSize": .number(TextScale.maxFontSize), "minWidth": .number(TextScale.minWidth),
+                            "maxWidth": .number(TextScale.maxWidth)])
+        case "text.validated":
+            return try TextScale.validated(v.doubleValue ?? .nan).map(JSONValue.number) ?? .null
+        case "text.sanitized":
+            return TextScale.sanitized(v["fontSize"]?.doubleValue, look: v["look"]?.stringValue).map(JSONValue.number) ?? .null
+        case "text.width":
+            return .number(TextScale.width(v["w"]?.doubleValue ?? 0, fontSize: v["fontSize"]?.doubleValue))
+        case "text.scaled":
+            let r = TextScale.scaled(width: v["w"]?.doubleValue ?? 0, height: v["h"]?.doubleValue ?? 0, fontSize: v["fontSize"]?.doubleValue,
+                                     toWidth: v["toW"]?.doubleValue ?? 0, toHeight: v["toH"]?.doubleValue ?? 0)
+            return .object(["w": .number(r.width), "fontSize": r.fontSize.map(JSONValue.number) ?? .null, "factor": .number(r.factor)])
         case "connection.route":
             return try connectionRoute(v).map(routeJSON) ?? .null
         case "connection.preset":

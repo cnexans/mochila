@@ -115,6 +115,41 @@ final class PadInteractionTests: XCTestCase {
         XCTAssertNotEqual(try h.store.item(a.id)?.x, a.x, "the next one-finger drag moves the card")
     }
 
+    /// Free text with a finger: the corner scales its letters with it, the left-edge handle changes only the wrap
+    /// width, and a second finger cancels either.
+    func testFingerScalesAndRewrapsFreeText() throws {
+        let board = try h.makeBoard()
+        let text = try h.store.write(actor: Actor.user) { w in
+            try w.addItem(to: board.id, .element(try ElementPreset.required("text"), text: "Título", placement: .at(x: 100, y: 0)))
+        }.value
+        h.app.reloadCurrentBoard()
+        let viewport = h.app.canvas.viewport
+        let corner = CGPoint(x: text.x + text.w, y: 30)
+        let grown = CGPoint(x: corner.x + text.w, y: 30)
+        h.app.touchSequenceBegan()
+        h.app.resizeChanged(text.id, translation: .zero, location: viewport.toScreen(corner))
+        h.app.resizeEnded(text.id, translation: CGSize(width: text.w * viewport.scale, height: 0), location: viewport.toScreen(grown))
+        var now = try XCTUnwrap(h.store.item(text.id))
+        XCTAssertEqual(now.w, text.w * 2, accuracy: 1)
+        XCTAssertEqual(now.content.fontSize, 36)
+
+        let left = CGPoint(x: now.x, y: 20), wider = CGPoint(x: now.x - 80, y: 20)
+        h.app.touchSequenceBegan()
+        h.app.resizeChanged(text.id, translation: .zero, location: viewport.toScreen(left), wrap: true)
+        h.app.resizeEnded(text.id, translation: CGSize(width: -80 * viewport.scale, height: 0), location: viewport.toScreen(wider), wrap: true)
+        let wrapped = try XCTUnwrap(h.store.item(text.id))
+        XCTAssertEqual(wrapped.w, now.w + 80, accuracy: 1)
+        XCTAssertEqual(wrapped.x + wrapped.w, now.x + now.w, accuracy: 1)
+        XCTAssertEqual(wrapped.content.fontSize, 36)
+        now = wrapped
+
+        h.app.touchSequenceBegan()
+        h.app.resizeChanged(text.id, translation: .zero, location: viewport.toScreen(CGPoint(x: now.x + now.w, y: 30)))
+        h.app.cancelSingleTouchGestures()
+        h.app.resizeEnded(text.id, translation: CGSize(width: 200, height: 0), location: viewport.toScreen(CGPoint(x: now.x + now.w + 200, y: 30)))
+        XCTAssertEqual(try XCTUnwrap(h.store.item(text.id)).w, now.w, "a second finger cancels the resize")
+    }
+
     func testTouchTrackerReportsTheSecondFingerButNotAPalmNextToThePencil() {
         final class Touch: UITouch {
             private let kind: UITouch.TouchType
