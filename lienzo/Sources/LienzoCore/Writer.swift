@@ -55,6 +55,9 @@ public final class Writer {
     public var tracksSyncChanges = true
     /// Entities this write soft-deleted, in order: `finish` groups them into trash entries (`recordTrash`).
     var deletedInWrite: [(entity: EntityType, id: String)] = []
+    /// While > 0, deletions are bookkeeping, not the user's (the board card a board move takes off its old parent):
+    /// they never reach the trash.
+    var untrashedDepth = 0
 
     init(store: LienzoStore, actor: String, intent: String?, continuing batchId: String? = nil) {
         self.store = store
@@ -141,7 +144,7 @@ public final class Writer {
             """, [batchId, boardId, entity.rawValue, id, op.rawValue, actor, beforeJSON, afterJSON, Date()])
         changeCount += 1
         // Undo and discard of pending work revert creations: those are not user deletions and never reach the trash.
-        if op == .delete, undoOf == nil, revertingPendingDepth == 0 { deletedInWrite.append((entity, id)) }
+        if op == .delete, undoOf == nil, revertingPendingDepth == 0, untrashedDepth == 0 { deletedInWrite.append((entity, id)) }
     }
 
     /// Writes a board row (insert or update), bumping version and recording the change.

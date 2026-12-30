@@ -118,6 +118,21 @@ final class FolderTests: LienzoTestCase {
         XCTAssertEqual(try store.integrityCheck(), "ok")
     }
 
+    func testTheBoardCardAMoveRemovesIsNotInTheTrash() throws {
+        let folder = try makeFolder("F")
+        let parent = try makeBoard("Padre")
+        let board = try makeBoard("Hijo", parent: parent.id)
+        _ = try move(board.id, .folder(folder.id))
+        XCTAssertEqual(try store.trashList(), [])
+        _ = try move(board.id, .board(parent.id))
+        _ = try move(board.id, .root)
+        XCTAssertEqual(try store.trashList(), [])
+        // Deleting the board itself still trashes it with its card, as one entry.
+        _ = try move(board.id, .board(parent.id))
+        try store.write(actor: user) { _ = try $0.deleteBoard(board.id) }
+        XCTAssertEqual(try store.trashList().map(\.entity), [.board])
+    }
+
     func testMoveBoardToParentNilKeepsTheFolderOfATopLevelBoard() throws {
         let folder = try makeFolder("F")
         let board = try store.write(actor: user) { try $0.createBoard(title: "B", folderId: folder.id) }.value.board

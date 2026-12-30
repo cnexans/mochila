@@ -172,14 +172,24 @@ extension Writer {
                 let pos = try position(w: n.w, h: n.estimatedHeight, in: parentId, placement: placement, excluding: [card.id])
                 n.x = pos.x; n.y = pos.y
                 try commit(item: n, before: card)
-                for extra in oldCards.dropFirst() { _ = try deleteItem(extra, withBoard: false) }
+                try untrashed { for extra in oldCards.dropFirst() { _ = try deleteItem(extra, withBoard: false) } }
             } else {
                 _ = try addBoardCard(for: id, in: parentId, placement: placement, color: nil)
             }
         } else {
-            for card in oldCards { _ = try deleteItem(card, withBoard: false) }
+            // The board card leaves with the move: not a deletion to restore from the trash.
+            try untrashed { for card in oldCards { _ = try deleteItem(card, withBoard: false) } }
         }
         try reindexChildLink(boardId: id)
         return moved
+    }
+}
+
+extension Writer {
+    /// Runs deletions that are bookkeeping of another change (see `untrashedDepth`).
+    func untrashed<T>(_ body: () throws -> T) rethrows -> T {
+        untrashedDepth += 1
+        defer { untrashedDepth -= 1 }
+        return try body()
     }
 }

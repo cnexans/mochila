@@ -768,28 +768,6 @@
           "parentId" : "@inv",
           "restored" : false,
           "title" : "Papers 2"
-        },
-        {
-          "actor" : "user",
-          "batchId" : "@W14",
-          "boardId" : "@lect",
-          "cardId" : null,
-          "entity" : "item",
-          "entityId" : "@I1",
-          "parentId" : null,
-          "restored" : false,
-          "title" : "board"
-        },
-        {
-          "actor" : "user",
-          "batchId" : "@W12",
-          "boardId" : "bbmain2222",
-          "cardId" : null,
-          "entity" : "item",
-          "entityId" : "@hijo_card",
-          "parentId" : null,
-          "restored" : false,
-          "title" : "board"
         }
       ],
       "step" : 41
@@ -921,28 +899,6 @@
           "parentId" : "@inv",
           "restored" : false,
           "title" : "Papers 2"
-        },
-        {
-          "actor" : "user",
-          "batchId" : "@W14",
-          "boardId" : "@lect",
-          "cardId" : null,
-          "entity" : "item",
-          "entityId" : "@I1",
-          "parentId" : null,
-          "restored" : false,
-          "title" : "board"
-        },
-        {
-          "actor" : "user",
-          "batchId" : "@W12",
-          "boardId" : "bbmain2222",
-          "cardId" : null,
-          "entity" : "item",
-          "entityId" : "@hijo_card",
-          "parentId" : null,
-          "restored" : false,
-          "title" : "board"
         }
       ],
       "step" : 45
