@@ -98,7 +98,7 @@ Free text (a note with element `text`) can be made bigger or smaller, as in Exca
   version reading the file draws the text at 18). Sync sends a sized text as `lienzo.note.v3` (`fontSize` as a hex real, like
   coordinates), so a device without the feature asks to be updated («Actualización necesaria») instead of sending it back at 18.
 
-### Templates (added 2027-01-02, web only so far)
+### Templates (added 2027-01-02)
 A bank of ready-made boards (retros, planning, ideas, diagrams, study) that a person puts on a board in one step
 ([plan](../../docs/2027/01-02-banco-de-plantillas/PLAN.md); wireframes: a private Claude artifact, not public).
 - **What a template is.** Not a new kind of data: a `.lienzo` archive (format version 1, no assets) per language. Using
@@ -119,16 +119,22 @@ A bank of ready-made boards (retros, planning, ideas, diagrams, study) that a pe
   `named(id)`, `search(query)` (every word, in either language, case and accents ignored, over title, summary, keywords,
   id and category) and `preview(id)` (the cards of the template's own board as rectangles in the unit square, for a
   small picture drawn by each app).
-- **App (web).** «Plantillas» in the toolbar and the quick palette opens the gallery: categories («Sugeridas» first),
-  search, language (Español / English, remembered; English by default only in an English browser), a picture of every
-  template, and «Usar en este tablero» / «Crear un tablero nuevo» (Enter and a double click use it on this board). An
-  empty board offers the featured templates under its hint: one click fills it. After using one the view shows what
-  was added and a message says «Plantilla «X» añadida». Test ids: `toolbar.templates`, `templates.panel`,
-  `templates.search`, `templates.language`, `templates.category.<id>`, `template.<id>`, `templates.detail`,
-  `templates.useHere`, `templates.useNew`, `canvas.templates`, `canvas.template.<id>`, `canvas.templates.all`.
-- **Not yet.** The Swift and Kotlin cores, the Mac, iPad and Android apps, the CLI and MCP (`docs/PARITY.md`); the
-  templates that need zones (matrices and canvases), «Guardar como plantilla» and the conformance corpus for
-  `useTemplate` (plan stages L1 to L5).
+- **Apps.** «Plantillas» opens the gallery: categories («Sugeridas» first, with their counts), search, the language
+  of the words (Español / English, remembered; English at first only on a device or browser in English), a picture of
+  every template, and «Usar en este tablero» / «Crear un tablero nuevo» (titled as the template, with a number when a
+  top-level board already has that title). An empty board offers the featured templates: one tap fills it. After using
+  one the view shows what was added and a message says «Plantilla «X» añadida»; one undo removes it.
+  - **Web:** toolbar and quick palette; the featured ones sit under the hint of the empty board. Enter and a double
+    click use the chosen template on this board.
+  - **Mac and iPad:** toolbar (a popover), the «Archivo» menu (⇧⌘P) and the quick palette; the featured ones are a row
+    near the bottom of the empty canvas, apart from the hint, so a double click in the middle still makes a note.
+  - **Android:** «Plantillas» in «Nueva tarjeta» (a sheet); the featured ones are in the middle of the empty board.
+  Ids for tests, the same on every platform: `toolbar.templates`, `templates.panel` (Android: `templates`),
+  `templates.search` (Android: `templates.query`), `templates.language` (Android: `templates.language.<es|en>`),
+  `templates.category.<id>`, `template.<id>`, `templates.useHere`, `templates.useNew`, `canvas.templates`,
+  `canvas.template.<id>`, `canvas.templates.all`.
+- **Not yet.** The CLI and MCP (`docs/PARITY.md`); the templates that need zones (matrices and canvases), «Guardar
+  como plantilla» and the conformance corpus for `useTemplate` (plan stages L1 to L5).
 
 Colors (named, map to tints in UI): `white yellow green blue red purple` (+ null = default). Agent convention: yellow idea, green decision, red risk, purple question.
 

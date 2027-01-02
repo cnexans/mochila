@@ -1,6 +1,6 @@
 # Banco de plantillas · Lienzo y Libreta
 
-Plan · 2027-01-02 · en curso: primera entrega en la web de Lienzo ([estado](#estado))
+Plan · 2027-01-02 · en curso: Lienzo tiene el banco en web, Mac, iPad y Android ([estado](#estado))
 
 Carlos pidió un banco de plantillas: agendas, calendarios y papeles como GoodNotes, y tableros de retro, planificación
 y demás como Miro y Whimsical. La parte de GoodNotes va en **Libreta** y la de Miro y Whimsical en **Lienzo**
@@ -230,20 +230,26 @@ Abiertas:
 
 ## Estado
 
-2027-01-02, primera entrega (rama `claude/intelligent-archimedes-nddmur`):
+2027-01-02 (rama `claude/intelligent-archimedes-nddmur`, PR #11). Lienzo tiene el banco en las cuatro plataformas:
 
-- **Hecho en la web de Lienzo:** las 27 plantillas sin Zona en español e inglés (`lienzo/templates/`), el generador
-  `lienzo/scripts/generate-templates.py`, el núcleo TypeScript (`Templates`, `useTemplate`, `importArchive` con `into`),
-  la galería «Plantillas» y las sugeridas en el tablero vacío, con pruebas de núcleo y de navegador. Detalle en
-  `lienzo/docs/SPEC.md` «Templates».
+- **Contenido y generador:** las 27 plantillas sin Zona en español e inglés (`lienzo/templates/`) y
+  `lienzo/scripts/generate-templates.py`, que escribe el catálogo de los tres núcleos.
+- **Núcleos:** `Templates`, `useTemplate` e `importArchive` con `into` en TypeScript, Swift y Kotlin, con las mismas
+  pruebas en los tres.
+- **Apps:** galería «Plantillas» y plantillas sugeridas en el tablero vacío en la web, Mac, iPad y Android. Detalle
+  en `lienzo/docs/SPEC.md` «Templates».
 - **Cambios respecto del diseño de arriba:** el generador es un script de Python que escribe los archivos `.lienzo`
   directamente (sin pasar por la CLI) y los incrusta en el código de cada núcleo, en vez de dejar un `.lienzo` suelto
   por plantilla; la miniatura la dibuja cada app con `Templates.preview`, sin SVG generados; y sobre un tablero con
   contenido la plantilla cae debajo de lo que hay, alineada a la izquierda, como ya hace la importación de Markdown.
-- **Bloqueado en el entorno donde se hizo:** no había Swift ni Android SDK, así que los núcleos Swift y Kotlin, la CLI,
-  el MCP y las apps de Mac, iPad y Android no se tocaron. La brecha está en `lienzo/docs/PARITY.md`.
-- **Sigue:** portar el núcleo a Swift y Kotlin con el corpus de conformidad para `useTemplate`, CLI y MCP, las tres
-  apps nativas, y después L3 (Zona). Libreta no se empezó.
+- **Qué se pudo comprobar donde se hizo** (un contenedor Linux, sin Mac): la web entera; el núcleo Kotlin y la app
+  Android compilados, con sus pruebas de JVM; el núcleo Swift compilado en Linux con sustitutos locales de CryptoKit
+  y SQLite3, con sus pruebas de plantillas. **Sin comprobar:** el código SwiftUI de Mac y iPad y sus pruebas
+  (`TemplateUITests.swift`) no se compilaron, y la prueba instrumentada de Android
+  (`templatesSheetPutsATemplateBelowTheCardsOfTheBoard`) no se corrió por falta de emulador. Hay que correr
+  `make e2e` o `scripts/review-step.sh full` en una Mac antes de sacar el PR de borrador.
+- **Sigue:** CLI y MCP (`lienzo templates`, `template use`), casos de `useTemplate` en el corpus de conformidad, L3
+  (Zona y sus 12 plantillas) y L4 («Guardar como plantilla»). Libreta no se empezó.
 
 ## Fuentes
 
