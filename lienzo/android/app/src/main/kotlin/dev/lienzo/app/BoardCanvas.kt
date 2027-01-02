@@ -168,6 +168,14 @@ class CanvasController(val boardId: String) {
         viewport = Viewport.fit(bounds, size.width, size.height, density)
         initialized = true
     }
+
+    /** Shows those cards of `items` (the ones a template just added). */
+    fun fit(items: List<Item>, ids: Set<String>) {
+        val frames = Geometry.frames(items)
+        val bounds = Rect.boundingBox(frames.filterKeys { it in ids }.values.toList()) ?: return
+        viewport = Viewport.fit(bounds, size.width, size.height, density)
+        initialized = true
+    }
 }
 
 /** Screen-level actions the canvas asks for (dialogs, intents, clipboard). */

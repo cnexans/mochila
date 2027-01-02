@@ -37,6 +37,7 @@ import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.outlined.AccountTree
+import androidx.compose.material.icons.outlined.AutoAwesomeMosaic
 import androidx.compose.material.icons.outlined.Category
 import androidx.compose.material.icons.outlined.CreateNewFolder
 import androidx.compose.material.icons.outlined.ContentPaste
@@ -110,6 +111,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.lienzo.core.BoardDestination
 import dev.lienzo.core.BoardListEntry
 import dev.lienzo.core.FolderListEntry
@@ -117,6 +119,8 @@ import dev.lienzo.core.Connection
 import dev.lienzo.core.ConnectionRoute
 import dev.lienzo.core.Item
 import dev.lienzo.core.ItemKind
+import dev.lienzo.core.TemplateLanguage
+import dev.lienzo.core.TemplatePreset
 import dev.lienzo.core.URLTools
 import dev.lienzo.core.WikiLinkResolution
 import kotlinx.coroutines.launch
@@ -146,6 +150,8 @@ private sealed class Overlay {
 
     /** «Elementos»: a new one, or the look of `convert`. */
     data class Elements(val convert: Item? = null) : Overlay()
+    /** «Plantillas»: the template bank. */
+    object Templates : Overlay()
     object NewRootBoard : Overlay()
     data class NewChildBoard(val parentId: String, val onCanvas: Boolean) : Overlay()
     data class RenameBoard(val entry: BoardListEntry) : Overlay()
@@ -254,6 +260,15 @@ fun LienzoApp(state: LibraryState, vm: LibraryViewModel, host: AppHost) {
         )
     }
 
+    val templateLanguage by vm.templateLanguage.collectAsStateWithLifecycle()
+    // A template on this board: show what it added. On a new board the view model opens it (and the canvas fits it).
+    val useTemplate = { preset: TemplatePreset, newBoard: Boolean ->
+        vm.useTemplate(preset, newBoard) { use ->
+            tab = Tab.CANVAS
+            if (!use.createdBoard) vm.state.value.board?.let { v -> controller?.fit(v.items, use.result.idMap.values.toSet()) }
+        }
+    }
+
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val expanded = maxWidth >= 840.dp
         val medium = maxWidth >= 600.dp
@@ -263,6 +278,7 @@ fun LienzoApp(state: LibraryState, vm: LibraryViewModel, host: AppHost) {
                 showMenuButton = !expanded, showBottomBar = !medium, extendedFab = medium,
                 onTab = { tab = it }, onMenu = { scope.launch { drawer.open() } }, onSearch = { searching = true },
                 onOverlay = { overlay = it }, onOpenBoard = ::openBoard, treeActions = treeActions, canvasUi = canvasUi,
+                templateLanguage = templateLanguage, onUseTemplate = useTemplate,
             )
         }
         if (expanded) {
@@ -312,6 +328,7 @@ fun LienzoApp(state: LibraryState, vm: LibraryViewModel, host: AppHost) {
                 when (kind) {
                     NewCardKind.NOTE -> vm.addNoteNear("", cx, cy) { item -> controller?.selectedId = item.id; controller?.editingId = item.id }
                     NewCardKind.ELEMENT -> overlay = Overlay.Elements()
+                    NewCardKind.TEMPLATE -> overlay = Overlay.Templates
                     NewCardKind.LINK -> overlay = Overlay.NewLink
                     NewCardKind.IMAGE -> host.pickImages(cx, cy)
                     NewCardKind.COLUMN -> overlay = Overlay.NewColumn
@@ -331,6 +348,13 @@ fun LienzoApp(state: LibraryState, vm: LibraryViewModel, host: AppHost) {
             val (cx, cy) = center()
             if (o.convert != null) vm.convert(o.convert.id, preset)
             else vm.addElementNear(preset, cx, cy) { item -> controller?.selectedId = item.id; controller?.editingId = item.id }
+        }
+        Overlay.Templates -> TemplateSheet(
+            language = templateLanguage, canUseHere = view != null && tab == Tab.CANVAS, onLanguage = vm::setTemplateLanguage,
+            onDismiss = { overlay = null },
+        ) { preset, newBoard ->
+            overlay = null
+            useTemplate(preset, newBoard)
         }
         Overlay.NewRootBoard -> TextPromptDialog("Nuevo tablero", "Título", confirm = "Crear", validate = UserErrors::isValidBoardTitle,
             problem = UserErrors::boardTitleProblem, onDismiss = { overlay = null }) {
@@ -533,6 +557,8 @@ private fun MainScaffold(
     onSearch: () -> Unit,
     onOverlay: (Overlay) -> Unit,
     onOpenBoard: (String, String?) -> Unit,
+    templateLanguage: TemplateLanguage,
+    onUseTemplate: (TemplatePreset, Boolean) -> Unit,
     treeActions: BoardTreeActions,
     canvasUi: CanvasUi,
 ) {
@@ -638,6 +664,12 @@ private fun MainScaffold(
                             syncScope.launch { SyncServices.service().perform(dev.mochila.sync.SyncServiceAction.EditSelection(peer)) }
                         },
                     )
+                    if (view.items.isEmpty() && controller.editingId == null && !controller.connecting) {
+                        EmptyBoardTemplates(
+                            templateLanguage, onUse = { onUseTemplate(it, false) }, onAll = { onOverlay(Overlay.Templates) },
+                            modifier = Modifier.align(Alignment.Center),
+                        )
+                    }
                     // Banners sit at the bottom (the FAB hides while connecting) so they never cover the cards to tap.
                     Column(
                         Modifier.align(Alignment.BottomCenter).padding(bottom = 16.dp),
@@ -752,6 +784,7 @@ private fun MenuEntry(text: String, icon: ImageVector, tag: String, destructive:
 enum class NewCardKind(val label: String, val icon: ImageVector, val tag: String) {
     NOTE("Nota", Icons.AutoMirrored.Outlined.StickyNote2, "note"),
     ELEMENT("Elementos", Icons.Outlined.Category, "elements"),
+    TEMPLATE("Plantillas", Icons.Outlined.AutoAwesomeMosaic, "templates"),
     LINK("Enlace o video", Icons.Outlined.Link, "link"),
     IMAGE("Imagen", Icons.Outlined.Image, "image"),
     COLUMN("Columna", Icons.Outlined.ViewColumn, "column"),

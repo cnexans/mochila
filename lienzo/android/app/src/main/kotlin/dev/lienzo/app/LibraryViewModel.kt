@@ -28,6 +28,11 @@ import dev.lienzo.core.ConnectionPoint
 import dev.lienzo.core.ConnectionShape
 import dev.lienzo.core.DeepLink
 import dev.lienzo.core.ElementPreset
+import dev.lienzo.core.TemplateLanguage
+import dev.lienzo.core.TemplatePreset
+import dev.lienzo.core.TemplateTarget
+import dev.lienzo.core.TemplateUse
+import dev.lienzo.core.useTemplate
 import dev.lienzo.core.Item
 import dev.lienzo.core.ItemColor
 import dev.lienzo.core.ItemKind
@@ -560,6 +565,40 @@ class LibraryViewModel @JvmOverloads constructor(
         val b = board() ?: return
         val spec = NewItem.element(ElementPreset.required("sticky"), "", item.color, Placement.Near(item.id, PlacementDirection.BELOW))
         write("nuevo elemento", body = { it.addItem(b, spec.copy(w = item.w, h = item.h)) }) { then?.invoke(it) }
+    }
+
+    // MARK: - Templates
+
+    private val _templateLanguage = MutableStateFlow(
+        TemplateLanguage.from(LibraryConfig.templateLanguage(application)) ?: TemplateGallery.defaultLanguage(),
+    )
+    /** Language of the words of the templates (docs/SPEC.md «Templates»); the choice is remembered. */
+    val templateLanguage: StateFlow<TemplateLanguage> = _templateLanguage.asStateFlow()
+
+    fun setTemplateLanguage(language: TemplateLanguage) {
+        _templateLanguage.value = language
+        LibraryConfig.setTemplateLanguage(getApplication(), language.raw)
+    }
+
+    /**
+     * Puts a template on the open board (below what it holds) or on a new top-level board, as one batch the snackbar
+     * undoes. `then` gets what was written once the screen shows it.
+     */
+    fun useTemplate(preset: TemplatePreset, newBoard: Boolean, then: ((TemplateUse) -> Unit)? = null) {
+        val language = _templateLanguage.value
+        val title = preset.title[language]
+        val target = if (newBoard) {
+            TemplateTarget.NewBoard(TemplateGallery.uniqueTitle(title, _state.value.boards))
+        } else {
+            TemplateTarget.OnBoard(board() ?: return)
+        }
+        write(
+            "plantilla «$title»", "No se pudo usar la plantilla", undoMessage = { _: TemplateUse -> "Plantilla «$title» añadida" },
+            body = { it.useTemplate(preset.id, language, target) },
+        ) { use ->
+            if (use.createdBoard) openBoard(use.boardId)
+            then?.invoke(use)
+        }
     }
 
     fun convert(id: String, preset: ElementPreset) = write("convertir", body = { it.editItem(id, ItemPatch(element = preset)) })

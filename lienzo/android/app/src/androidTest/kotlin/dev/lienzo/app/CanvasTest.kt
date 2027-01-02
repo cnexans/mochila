@@ -432,6 +432,25 @@ class CanvasTest {
     }
 
     @Test
+    fun templatesSheetPutsATemplateBelowTheCardsOfTheBoard() {
+        val before = lib.store.items(board.id)
+        compose.onNodeWithTag("fab.newCard").performClick()
+        compose.onNodeWithTag("newCard.templates").performClick()
+        waitFor("templates")
+        compose.onNodeWithTag("templates.language.en").performClick()
+        compose.onNodeWithTag("templates.query").performTextInput("mapa mental")
+        waitFor("template.mind-map")
+        compose.onNodeWithTag("template.mind-map").performClick()
+        compose.onNodeWithTag("templates.useHere").performClick()
+        val idea = eventually(what = "mind map") { s -> s.items(board.id).firstOrNull { it.content.text == "Main idea" } }
+        val after = lib.store.items(board.id)
+        assertEquals(before.size + 13, after.size)
+        assertEquals(before.map { listOf(it.id, it.x, it.y) }, after.filter { c -> before.any { it.id == c.id } }.map { listOf(it.id, it.x, it.y) })
+        val bottom = Geometry.frames(before).values.maxOf { it.maxY }
+        assertTrue(idea.y > bottom)
+    }
+
+    @Test
     fun newCardSheetAddsAVideoFromAYouTubeUrl() {
         compose.onNodeWithTag("fab.newCard").performClick()
         compose.onNodeWithTag("newCard.link").performClick()
