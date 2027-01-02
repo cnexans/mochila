@@ -80,7 +80,7 @@ enum CoverNames {
 }
 
 /// The new-notebook sheet (docs/mockups/NewNotebook): live preview, title, 16 covers + color + own photo,
-/// 10 templates, 4 paper colors, size and orientation. Also used for «Cambiar portada» (`coverOnly`).
+/// 16 templates in sections, 4 paper colors, size and orientation. Also used for «Cambiar portada» (`coverOnly`).
 struct NewNotebookView: View {
     @State var draft: NotebookDraft
     let store: LibretaStore?
@@ -310,12 +310,16 @@ struct NewNotebookView: View {
 
     private var paperColumn: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text("Plantilla · 10").scaledFont(13, weight: .semibold, relativeTo: .subheadline).padding(.bottom, 10)
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 5), spacing: 12) {
-                ForEach(PaperTemplate.allCases, id: \.self) { t in
-                    templateChoice(t)
-                }
-            }
+            Text("Plantilla · \(PaperTemplate.allCases.count)").scaledFont(13, weight: .semibold, relativeTo: .subheadline).padding(.bottom, 10)
+            #if os(macOS)
+            // The sheet does not scroll on the Mac: the templates do, so color, size and orientation stay in sight.
+            ScrollView { templateGrid.padding(4) }
+                .frame(minHeight: 180, maxHeight: 470)
+                .layoutPriority(1)  // before the trailing spacer
+                .padding(-4)
+            #else
+            templateGrid
+            #endif
             Text("Color de hoja").scaledFont(13, weight: .semibold, relativeTo: .subheadline).padding(.top, 20).padding(.bottom, 10)
             HStack(spacing: 14) {
                 ForEach(PaperColor.allCases, id: \.self) { c in
@@ -370,6 +374,10 @@ struct NewNotebookView: View {
         .frame(width: Self.paperColumnWidth)
     }
 
+    private var templateGrid: some View {
+        PaperGroupGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 5), rowSpacing: 12) { templateChoice($0) }
+    }
+
     private func templateChoice(_ t: PaperTemplate) -> some View {
         let selected = draft.template == t
         let paper = PaperSpec(template: t, color: draft.paperColor, size: .a4)
@@ -405,6 +413,12 @@ struct NewNotebookView: View {
         case .cornell: return "Cornell"
         case .staff: return "Pentagrama"
         case .isometric: return "Isométrica"
+        case .flashcards: return "Fichas de estudio"
+        case .columns2: return "Dos columnas"
+        case .columns3: return "Tres columnas"
+        case .legalPad: return "Bloc legal"
+        case .calligraphy: return "Caligrafía"
+        case .guitarTab: return "Tablatura de guitarra"
         }
     }
 
