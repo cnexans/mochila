@@ -196,7 +196,7 @@ Rows that may not fit (review round 3; checked at 360 dp, the narrowest phone wi
   Template previews on black paper are drawn on white (thin dark rules vanish at thumbnail size and the ten looked
   alike), in both places.
 - Template previews (review round 4) follow the Apple apps' swatch rule (`PaperSwatch`, SPEC «Paper swatches»): the
-  top-left third of the page (whole for «Lisa» and «Cornell», and for the new-notebook sheet's large preview), lines
+  top-left third of the page (whole for `PaperSwatch.WHOLE_PAGE_TEMPLATES`: «Lisa», «Cornell», «Fichas», columns; and for the new-notebook sheet's large preview), lines
   ≥ 0.75 dp, dots ≥ 0.8 dp, line colors a quarter further from the paper: «Punteada», «Isométrica» and the grids no
   longer look like «Lisa».
 - Page thumbnails reserve their page's shape before the bitmap arrives (review round 4), so the pages sheet measures
@@ -326,7 +326,7 @@ orientation, side button, eraser tool type, hover; fingers and two-finger pinche
 | `TextTest` | CA7 (Markdown + inline/display math typeset on the device; TeX error message under the box while typing and after the source once rendered), the keyboard insets (canvas ends at the text bar, the bar at the keyboard, the box stays visible) |
 | `HandwritingTest` | CA7 «Escritura a texto»: the mode with the pen (text on the ink's baseline, size from the x-height, one undo restores the ink), the consent dialog and «Ahora no», «Descargar» offline («Sin conexión…», «Reintentar», «Cancelar», no traffic), ML Kit reading the three Hershey phrases (≥ 90 %, no traffic while recognizing; the model is downloaded once — skipped without network), lasso «Convertir a texto» |
 | `ReviewFixesTest` | review round 1: reopened notebooks show current tiles, exports from dialogs (share, cancel), the side rail on large screens, palm/long-press/next stroke, palm taps never undo, a finger tap with «Texto», edge strokes vs Back, rotation keeps the page, a low text box keeps the keyboard, vector PDF of a PDF, incremental wet ink that matches the committed ink, «Formas» shapes, drag-to-reorder thumbnails, whole cover captions |
-| `PaperTest` | CA11 (the 320 paper combinations render from core geometry; paper change of a page / the notebook keeps content in place) |
+| `PaperTest` | CA11 (the 512 paper combinations render from core geometry; paper change of a page / the notebook keeps content in place) |
 | `CrossPlatformTest` | CA10 (the CLI's `.libreta` opened as a `content://` document imports identically and is exported back; a notebook made on the device is exported through the share sheet), PDF and PNG export |
 | `NoNetworkTest` | CA15 (INTERNET only for the model download; no transport backend for ML Kit's logging; a whole session — ink, text with math, exports, PDF import, the handwriting tool without consent — makes zero bytes of traffic) |
 | `ConformanceOnDeviceTest` | CA3 on the device: the whole corpus (every directory of `conformance/`, handwriting included; a build-time list makes a new directory fail until it runs here) with Android's ICU/SQLite/codecs and MathJax in the device's JavaScript engine (byte-equal SVG) |

@@ -66,7 +66,9 @@ extentStable}`, `AffineTransform {identity, translation, scale, rotation, concat
 ## Model — `Model/`
 
 - `PaperSpec {template, color, size, orientation, margin, width, height}` — `PaperTemplate` (blank, ruled-narrow,
-  ruled-medium, ruled-wide, grid-5, grid-10, dots, cornell, staff, isometric), `PaperColor` (white, organic, yellow,
+  ruled-medium, ruled-wide, grid-5, grid-10, dots, cornell, staff, isometric, flashcards, columns-2, columns-3,
+  legal-pad, calligraphy, guitar-tab; `isSecondGeneration` for the last six), `PaperGroup` (essentials, writing, music: the
+  pickers' sections, `displayName` and `templates`), `PaperColor` (white, organic, yellow,
   black), `PaperSize` (a4, letter, a5, legal, custom), `PaperOrientation`. `.default` = ruled-medium / organic / A4
   portrait / no margin. Standard sizes fix width/height (landscape swaps); custom keeps them (orientation derived).
   `init(json:)` validates (`papel: …` errors), `json`, `with(...)`, `pageSize`.
@@ -268,7 +270,7 @@ collects unreferenced assets).
   ser PNG o JPEG sin rotación y de hasta 4096 px de lado», «… no se puede abrir», «… es demasiado grande»): archives are
   never re-encoded. All assets are checked before any is stored.
 - `importNotebook(_ data:, folderId:, preservingIds: false) -> ArchiveImportResult {notebook, pageCount,
-  elementCount, assetCount, idMap}` — validates everything before writing (format, version ≤ 1, caps: 1 GiB, 10 000
+  elementCount, assetCount, idMap}` — validates everything before writing (format, version 1 or 3, caps: 1 GiB, 10 000
   pages, 1 000 000 elements, 10 000 assets, 500 MB per asset; every page/element/asset; sha256 of every asset;
   referenced assets present in the file or already in the library), then writes in one transaction: a new notebook
   (last in its folder) with new ids, keeping page and element timestamps. `preservingIds` keeps the file's ids and
@@ -578,13 +580,15 @@ same list. Coordinates are y-down points, the page's top-left at (0, 0).
   `RenderOptions.visibleRect`) only lines and dots that reach it are produced. Dot lattices (`dots`, `isometric`) keep
   every f-th row and column, f the smallest that leaves ≤ `maxDots` (100 000) dots on the page (standard sizes are far
   below it), so a 14 400 pt custom page builds a bounded list; `displayList(for:)`, `lineWidth(for:)`, `lineColor(for:colors:)`, `ruleSpacing(_:)`,
+  `allowsMargin(_:)` (ruled papers only),
   `Metrics` (mm), `pointsPerMillimeter`, `kappa`, `circlePath`, `appendCircle`.
 - Geometry in mm × 72/25.4: ruled rules at 25 mm + k·spacing (6 / 7.1 / 8.7 mm) while ≤ H − 12 mm, margin line at
   x = 25 mm; grids centered on the page (grid-10: 5 mm lines, every other one minor); dots r 0.35 pt on the centered
   5 mm lattice; Cornell header 25 mm, summary H − 50 mm, cue column 63 mm (no rules); staff 10 staves portrait /
   6 landscape (5 lines 2 mm apart, 20/15 mm top/bottom, 15 mm sides); isometric dots with rows 5·√3/2 mm apart,
   odd rows shifted half a step. Widths: rule 0.5, margin 0.75, grid 0.4, gridMinor 0.25 (lines color at alpha 128),
-  staff 0.5, cornell 0.75. Pinned by `conformance/paper/` (all 320 combinations hashed).
+  staff 0.5, cornell 0.75. Pinned by `conformance/paper/` (all 512 combinations hashed: the 320 of the first ten templates in one case, the other 192 in another).
+  Geometry of the second-generation papers: docs/SPEC.md «Paper».
 
 ### Covers — `Covers/CoverRenderer.swift` (implemented)
 

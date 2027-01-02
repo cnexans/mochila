@@ -159,7 +159,7 @@ Recognition engines (on-device only, never a cloud API):
 
 ## Paper (templates and colors, geometry from the core)
 
-10 templates × 4 colors × 4 sizes × 2 orientations; changing paper never moves content. Geometry (mm converted to pt):
+16 templates × 4 colors × 4 sizes × 2 orientations; changing paper never moves content. Geometry (mm converted to pt):
 
 | template | geometry |
 | --- | --- |
@@ -171,6 +171,23 @@ Recognition engines (on-device only, never a cloud API):
 | `cornell` | cue column 63 mm, summary area bottom 50 mm, header 25 mm |
 | `staff` | 10 five-line staves per portrait page (line gap 2 mm), evenly distributed |
 | `isometric` | dots on a triangular lattice, 5 mm spacing |
+| `flashcards` «Fichas» | cut lines for 2 × 4 cards (portrait) or 3 × 3 (landscape); a heading line 14 mm below each card's top, inset 6 mm |
+| `columns-2` / `columns-3` | the rules of `ruled-medium`, with 1 / 2 column lines at equal widths from y = 25 mm to the foot |
+| `legal-pad` «Bloc legal» | the rules of `ruled-wide`, with a double margin line at 31.75 and 33.25 mm, full height |
+| `calligraphy` «Caligrafía» | groups every 28 mm from y = 20 mm: ascender, waist (+9 mm), baseline (+6), descender (+9), with 35° slant guides every 10 mm; 15 mm side margins |
+| `guitar-tab` «Tablatura» | 8 six-line systems portrait, 5 landscape (line gap 3 mm), distributed like `staff` |
+
+The pickers group them (`PaperGroup`): **Esenciales** (`blank`, `ruled-*`, `grid-*`, `dots`, `isometric`, `flashcards`),
+**Escritura** (`cornell`, `columns-*`, `legal-pad`, `calligraphy`) and **Música** (`staff`, `guitar-tab`). No paper has text
+yet. The optional margin line is for `ruled-*` only. Typed and converted text snaps to the rules of `ruled-*`, `columns-*`
+and `legal-pad`.
+
+**Papers and earlier versions.** The last six are second-generation (2027-01): earlier versions cannot draw them, and no
+version turns an unknown template into blank paper. A `.libreta` whose default paper or a page uses one is written as
+version 3 (any other, still version 1; version 2 was never released and is refused), so an earlier Libreta says «El archivo
+.libreta es de una versión más nueva (3)». In sync, those notebooks and pages travel as `libreta.notebook.v2` and
+`libreta.page.v2`: an earlier version refuses only that notebook, with «Actualización necesaria», and receives it after the
+update. A library is not portable backwards: an older app or CLI that opens one holding such papers fails to read them.
 
 | color | paper | lines | margin | default ink |
 | --- | --- | --- | --- | --- |
@@ -231,7 +248,7 @@ rejects malformed input with Spanish errors; size caps like Lienzo's archive imp
   sort (modified, created, name), search (titles, typed text, PDF text; results with page thumbnails, open at page), "+ Nueva"
   (libreta, carpeta, importar PDF, importar .libreta), context menu (renombrar, cambiar portada, duplicar, mover, exportar,
   favorita, eliminar).
-- New notebook sheet: live preview (cover + first page), title, 16 covers + color + photo, template (10), paper color (4),
+- New notebook sheet: live preview (cover + first page), title, 16 covers + color + photo, template (16, in sections), paper color (4),
   size (A4, Carta, A5, Legal), orientation. Default: classic green cover, ruled-medium, organic, A4 portrait.
 - Editor: top bar (volver, título, "Página n de N", deshacer, rehacer, miniaturas, buscar, añadir página, exportar, más);
   tool bar (mano, bolígrafo, pluma, lápiz, marcador, resaltador, goma, lazo, escritura a texto, formas, texto, fórmula, imagen) + contextual row
@@ -273,7 +290,7 @@ rejects malformed input with Spanish errors; size caps like Lienzo's archive imp
 8. Images insert, move, scale, rotate, crop; persist; travel inside `.libreta`.
 9. A 100-page PDF imports in < 10 s on the Mac, is annotated, and exports to PDF with vector annotations and selectable text.
 10. A `.libreta` exported on one platform imports identically on the other two (assets included).
-11. All 320 paper combinations render from core geometry; changing paper of a page or a whole notebook keeps content in place.
+11. All 512 paper combinations render from core geometry; changing paper of a page or a whole notebook keeps content in place.
 12. Performance: a page with 2000 strokes pans/zooms with p95 frame ≤ 33 ms; a 300-page notebook opens in < 1 s; wet ink on the
     next frame (informational probe in `make perf-ui`).
 13. Library: folders, move, rename, duplicate, favorites, trash with restore, search over titles, text and PDF text.
@@ -692,7 +709,8 @@ comments in `Sources/LibretaCore/{Render,Paper,Covers,Math,PDF}/` and docs/CORE_
 - **Paper**: line widths rule 0.5 pt, margin 0.75, grid 0.4, grid-10 subdivision 0.25 at half alpha, staff 0.5,
   Cornell 0.75. Grids and dot lattices are centered on the page. Cornell has only its three dividing lines (no rules,
   as in the mockup). Staff: 10 staves portrait, 6 landscape, between 20 mm (top) and 15 mm (bottom), 15 mm side
-  margins. Isometric: dots in rows 5·√3/2 mm apart, odd rows shifted 2.5 mm.
+  margins. Column, legal and card heading lines use the margin role; card cuts and the calligraphy baseline, the
+  Cornell one. Isometric: dots in rows 5·√3/2 mm apart, odd rows shifted 2.5 mm.
 - **Covers**: every vector design but `classic-*` has 4 color variants (the first is the default; any other color is
   accepted). Elastic band only on `classic-*`, stitching on `leather`. Titles use the cover color on classic and
   leather covers (darkened while too light to read on the cream label), #2A2A2A elsewhere. `gradient` is 64 bands at
@@ -1125,7 +1143,7 @@ so; both cores follow them and `conformance/` pins them.
   focuses its field and shows the keyboard.
 - **System bars follow a theme change** made while the app runs (`uiMode` is handled without recreating the activity).
 - **Paper swatches** (amends round 3's Android previews): every template preview follows the Apple apps' rule
-  («Paper swatches»: the top-left third of the page except «Lisa» and «Cornell», lines ≥ 0.75 dp, dots ≥ 0.8 dp,
+  («Paper swatches»: the top-left third of the page except «Lisa», «Cornell», «Fichas» and the columns, lines ≥ 0.75 dp, dots ≥ 0.8 dp,
   lines a quarter further from the paper's color); the new-notebook sheet's large preview keeps the whole page with
   the same minimums. Previews on black paper are still drawn on white.
 - **Handwriting model offline**: after «Descargar», without internet nothing is requested; the row says «Sin conexión:
@@ -1213,7 +1231,7 @@ so; both cores follow them and `conformance/` pins them.
 - **iPad keyboard**: the canvas runs under the on-screen keyboard and keeps the text box being typed, with its TeX
   error note, 16 pt above the keyboard's «Listo» bar; the zoom and hint chips hide while typing.
 - **Paper swatches** (template pickers, previews) are the core's geometry drawn legibly: small ones show the top-left
-  third of the page (whole page for «Lisa» and «Cornell»), with lines ≥ 0.75 pt and dots ≥ 0.8 pt on screen.
+  third of the page (whole page for «Lisa», «Cornell», «Fichas» and the columns), with lines ≥ 0.75 pt and dots ≥ 0.8 pt on screen.
 - **Wording**: hints are worded per platform (Mac «Hacé clic…», iPad «Tocá…», «Escribí con el Apple Pencil…»);
   instructions use voseo, as Android; accessibility hints describe the result in the third person («Abre la
   libreta»), VoiceOver's convention.

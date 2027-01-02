@@ -5,6 +5,7 @@ import CryptoKit
 ///
 /// ```
 /// {"assets":[{"data","id","mime"}…],"elements":[…],"format":"libreta","notebook":{…},"pages":[…],"version":1}
+/// (version 3 when a paper is a second-generation template: `LibretaVersion.exchange(for:)`)
 /// ```
 /// Written with `CanonicalJSON` (sorted keys, no whitespace, fixed number format), so exporting the same notebook
 /// gives the same bytes on every platform. Order: pages by sort key (then id), elements by page order then z key

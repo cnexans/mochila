@@ -249,7 +249,20 @@ Abiertas:
   (`templatesSheetPutsATemplateBelowTheCardsOfTheBoard`) no se corrió por falta de emulador. Hay que correr
   `make e2e` o `scripts/review-step.sh full` en una Mac antes de sacar el PR de borrador.
 - **Sigue:** CLI y MCP (`lienzo templates`, `template use`), casos de `useTemplate` en el corpus de conformidad, L3
-  (Zona y sus 12 plantillas) y L4 («Guardar como plantilla»). Libreta no se empezó.
+  (Zona y sus 12 plantillas) y L4 («Guardar como plantilla»).
+
+Libreta, etapa B1 (2027-01-02):
+
+- **Hecho:** seis papeles sin texto (fichas, 2 y 3 columnas, bloc legal, caligrafía y tablatura de guitarra) en los dos
+  núcleos y la CLI, con casos nuevos en el corpus de conformidad, y el selector agrupado en Mac, iPad y Android:
+  Esenciales, Escritura y Música. «Estudio» y «Agenda» aparecen cuando tengan papeles (B2 y B3).
+- **Papel desconocido:** ninguna versión lo convertía en papel en blanco: rechazaba el archivo o el registro, pero sin
+  decir que hacía falta actualizar. Ahora un `.libreta` con papeles nuevos lleva la versión 3 y la sincronización usa
+  `libreta.notebook.v2` y `libreta.page.v2`; las versiones anteriores piden actualizar. Detalle en
+  `libreta/docs/SPEC.md` «Paper».
+- **Sin comprobar:** las pruebas de interfaz de Mac, iPad y Android no se corrieron (las de iPad y Android necesitan
+  simulador o emulador), y el selector agrupado no se vio en pantalla.
+- **Sigue:** B2 (papeles con rótulos), B3 (agendas) y B4 («Mis plantillas»), con sus preguntas abiertas de arriba.
 
 ## Fuentes
 
