@@ -98,6 +98,38 @@ Free text (a note with element `text`) can be made bigger or smaller, as in Exca
   version reading the file draws the text at 18). Sync sends a sized text as `lienzo.note.v3` (`fontSize` as a hex real, like
   coordinates), so a device without the feature asks to be updated («Actualización necesaria») instead of sending it back at 18.
 
+### Templates (added 2027-01-02, web only so far)
+A bank of ready-made boards (retros, planning, ideas, diagrams, study) that a person puts on a board in one step
+([plan](../../docs/2027/01-02-banco-de-plantillas/PLAN.md); wireframes: a private Claude artifact, not public).
+- **What a template is.** Not a new kind of data: a `.lienzo` archive (format version 1, no assets) per language. Using
+  one imports it, so the board gets ordinary cards, columns, connections and sub-boards that sync, export and are
+  edited by agents like any other. Nothing records that a card came from a template.
+- **Sources.** `templates/catalog.json` (categories, order, featured) and one `templates/src/<id>.json` per template,
+  with every text in Spanish and English (`{es, en}`). `scripts/generate-templates.py` checks them (both languages,
+  known elements and colors, connections between cards of the same board) and writes the generated catalogue of each
+  core (`--check` tells whether it is current). Ids are derived from the template id, so the two languages of a
+  template have the same ids and differ in words only. No template draws one card over another (tested).
+- **Using one.** `useTemplate(id, language, target)` in one write (one batch, one undo step):
+  - on a **new board**: the archive's root becomes a top-level board titled as the template (made unique by the app);
+  - on a **board that exists**: the root's cards land on it, left-aligned with its content and 80 below it (at the
+    origin when the board is empty), stacked above its cards; cards already there are not touched. The template's
+    sub-boards become sub-boards of that board. This is `importArchive` with `into` (which creates no root board, no
+    board card and no reference card). Agents need write permission on the board (`readonly` refuses).
+- **Catalogue.** `Templates`: `categories()` (only those with templates), `all()`, `featured()`, `inCategory(id)`,
+  `named(id)`, `search(query)` (every word, in either language, case and accents ignored, over title, summary, keywords,
+  id and category) and `preview(id)` (the cards of the template's own board as rectangles in the unit square, for a
+  small picture drawn by each app).
+- **App (web).** «Plantillas» in the toolbar and the quick palette opens the gallery: categories («Sugeridas» first),
+  search, language (Español / English, remembered; English by default only in an English browser), a picture of every
+  template, and «Usar en este tablero» / «Crear un tablero nuevo» (Enter and a double click use it on this board). An
+  empty board offers the featured templates under its hint: one click fills it. After using one the view shows what
+  was added and a message says «Plantilla «X» añadida». Test ids: `toolbar.templates`, `templates.panel`,
+  `templates.search`, `templates.language`, `templates.category.<id>`, `template.<id>`, `templates.detail`,
+  `templates.useHere`, `templates.useNew`, `canvas.templates`, `canvas.template.<id>`, `canvas.templates.all`.
+- **Not yet.** The Swift and Kotlin cores, the Mac, iPad and Android apps, the CLI and MCP (`docs/PARITY.md`); the
+  templates that need zones (matrices and canvases), «Guardar como plantilla» and the conformance corpus for
+  `useTemplate` (plan stages L1 to L5).
+
 Colors (named, map to tints in UI): `white yellow green blue red purple` (+ null = default). Agent convention: yellow idea, green decision, red risk, purple question.
 
 ## Actors, batches, notifications

@@ -25,6 +25,7 @@ known gaps, found by reading the code of 0.3.0. Remove a row when its gap is clo
 | Editing the URL of a link, picking the target of a reference | no | no | yes | no |
 | Undoing only the agent's cards of an import | no | no | yes | no |
 | Saving the image of a card | yes | yes | no | yes |
+| Template bank («Plantillas»: gallery, templates on an empty board) | no (needs the Swift core port) | no (needs the Swift core port) | no (needs the Kotlin core port) | yes |
 
 ## Not possible or decided
 

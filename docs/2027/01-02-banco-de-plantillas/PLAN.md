@@ -1,11 +1,11 @@
 # Banco de plantillas · Lienzo y Libreta
 
-Plan · 2027-01-02 · propuesta, nada implementado todavía
+Plan · 2027-01-02 · en curso: primera entrega en la web de Lienzo ([estado](#estado))
 
 Carlos pidió un banco de plantillas: agendas, calendarios y papeles como GoodNotes, y tableros de retro, planificación
-y demás como Miro y Whimsical. La app estilo GoodNotes del repo es **Libreta** y la de tableros es **Lienzo**, así que
-el plan cubre las dos con una misma idea de producto y dos implementaciones. Si la parte de GoodNotes era solo para
-Lienzo, la sección de Libreta se descarta sin afectar al resto.
+y demás como Miro y Whimsical. La parte de GoodNotes va en **Libreta** y la de Miro y Whimsical en **Lienzo**
+(confirmado por Carlos el 2027-01-02), con una misma idea de producto y dos implementaciones. Los wireframes de las
+dos apps están en un artefacto privado de Claude.
 
 ## La idea en una línea
 
@@ -213,14 +213,37 @@ L1 → L2 da plantillas en Lienzo sin tocar el modelo y es lo más rápido de ve
 9. Cada papel nuevo se dibuja en los 4 colores, 4 tamaños y 2 orientaciones, y exporta a PDF vectorial.
 10. Cambiar el papel de una página de agenda no mueve lo escrito.
 
-## Decisiones para Carlos
+## Decisiones
 
-1. **¿La parte de GoodNotes va en Libreta?** El plan asume que sí.
-2. **¿Agendas con enlaces en Libreta?** Hoy están fuera de alcance por decisión escrita.
-3. **¿Zona como elemento nuevo**, o arrancar solo con las 27 plantillas que no la necesitan y decidir después?
-4. **Idioma del contenido:** solo español, como la interfaz, o también inglés.
-5. **¿Mis plantillas se sincronizan entre dispositivos?** El plan dice que no en la primera versión.
-6. **Stickers en Libreta:** quedan fuera; es lo tercero más vendido en GoodNotes, por si querés retomarlo.
+Resueltas por Carlos el 2027-01-02:
+
+1. La parte de GoodNotes va en Libreta; la de Miro y Whimsical, en Lienzo.
+2. El contenido de las plantillas va en español y en inglés. En Lienzo cada plantilla lleva los dos idiomas y la
+   galería deja elegir; en Libreta los rótulos de los papeles y de la agenda se eligen igual.
+
+Abiertas:
+
+1. **¿Agendas con enlaces en Libreta?** Hoy están fuera de alcance por decisión escrita en `libreta/docs/SPEC.md`.
+2. **¿Zona como elemento nuevo en Lienzo?** Las 27 plantillas entregadas no la necesitan; las otras 12 sí.
+3. **¿Mis plantillas se sincronizan entre dispositivos?** El plan dice que no en la primera versión.
+4. **Stickers en Libreta:** quedan fuera; es lo tercero más vendido en GoodNotes, por si querés retomarlo.
+
+## Estado
+
+2027-01-02, primera entrega (rama `claude/intelligent-archimedes-nddmur`):
+
+- **Hecho en la web de Lienzo:** las 27 plantillas sin Zona en español e inglés (`lienzo/templates/`), el generador
+  `lienzo/scripts/generate-templates.py`, el núcleo TypeScript (`Templates`, `useTemplate`, `importArchive` con `into`),
+  la galería «Plantillas» y las sugeridas en el tablero vacío, con pruebas de núcleo y de navegador. Detalle en
+  `lienzo/docs/SPEC.md` «Templates».
+- **Cambios respecto del diseño de arriba:** el generador es un script de Python que escribe los archivos `.lienzo`
+  directamente (sin pasar por la CLI) y los incrusta en el código de cada núcleo, en vez de dejar un `.lienzo` suelto
+  por plantilla; la miniatura la dibuja cada app con `Templates.preview`, sin SVG generados; y sobre un tablero con
+  contenido la plantilla cae debajo de lo que hay, alineada a la izquierda, como ya hace la importación de Markdown.
+- **Bloqueado en el entorno donde se hizo:** no había Swift ni Android SDK, así que los núcleos Swift y Kotlin, la CLI,
+  el MCP y las apps de Mac, iPad y Android no se tocaron. La brecha está en `lienzo/docs/PARITY.md`.
+- **Sigue:** portar el núcleo a Swift y Kotlin con el corpus de conformidad para `useTemplate`, CLI y MCP, las tres
+  apps nativas, y después L3 (Zona). Libreta no se empezó.
 
 ## Fuentes
 
