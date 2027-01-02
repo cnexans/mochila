@@ -244,10 +244,11 @@ Abiertas:
   contenido la plantilla cae debajo de lo que hay, alineada a la izquierda, como ya hace la importación de Markdown.
 - **Qué se pudo comprobar donde se hizo** (un contenedor Linux, sin Mac): la web entera; el núcleo Kotlin y la app
   Android compilados, con sus pruebas de JVM; el núcleo Swift compilado en Linux con sustitutos locales de CryptoKit
-  y SQLite3, con sus pruebas de plantillas. **Sin comprobar:** el código SwiftUI de Mac y iPad y sus pruebas
-  (`TemplateUITests.swift`) no se compilaron, y la prueba instrumentada de Android
-  (`templatesSheetPutsATemplateBelowTheCardsOfTheBoard`) no se corrió por falta de emulador. Hay que correr
-  `make e2e` o `scripts/review-step.sh full` en una Mac antes de sacar el PR de borrador.
+  y SQLite3, con sus pruebas de plantillas.
+- **Comprobado después en una Mac** (2027-01-02): las apps de Mac y iPad compilan sin cambios; pasan las pruebas del
+  núcleo, la CLI y el MCP (420) y las de lógica de la app de Mac, con las cinco de `TemplateUITests`. Lienzo está
+  instalado en la Mac y el iPad de Carlos. **Sin correr:** las pruebas de interfaz de Mac, las de iPad (Carlos pidió no
+  usar el simulador) y la instrumentada de Android (`templatesSheetPutsATemplateBelowTheCardsOfTheBoard`).
 - **Sigue:** CLI y MCP (`lienzo templates`, `template use`), casos de `useTemplate` en el corpus de conformidad, L3
   (Zona y sus 12 plantillas) y L4 («Guardar como plantilla»).
 
@@ -262,7 +263,7 @@ Libreta, etapa B1 (2027-01-02):
   `libreta/docs/SPEC.md` «Paper».
 - **Sin comprobar:** las pruebas de interfaz de Mac, iPad y Android no se corrieron (las de iPad y Android necesitan
   simulador o emulador), y el selector agrupado no se vio en pantalla.
-- **Sigue:** B2 (papeles con rótulos), B3 (agendas) y B4 («Mis plantillas»), con sus preguntas abiertas de arriba.
+- **Sigue:** B2 (papeles con rótulos), B3 (agendas), B4 (enlaces y pestañas) y B5 («Mis plantillas»), con sus preguntas abiertas de arriba.
 
 ## Fuentes
 
