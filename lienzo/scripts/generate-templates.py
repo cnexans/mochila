@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generates the template bank for the cores from `templates/` (today the web core; see docs/PARITY.md).
+"""Generates the template bank of the three cores (Swift, Kotlin, TypeScript) from `templates/`.
 
     scripts/generate-templates.py          write the generated files
     scripts/generate-templates.py --check  fail when they are out of date
@@ -178,9 +178,35 @@ def main():
                "    archive: {"] + [f"      {lang}: {s(t['archive'][lang])}," for lang in LANGUAGES] + ["    },", "  },"]
     ts += ["]", ""]
 
+    # Kotlin and Swift: the same escapes serve both (`$` and `\(` were refused above).
+    q = lambda v: '"' + v.replace("\\", "\\\\").replace('"', '\\"').replace("\n", "\\n") + '"'
+    both = lambda v: ", ".join(q(v[lang]) for lang in LANGUAGES)
+
+    kt = [f"// {NOTE}", "package dev.lienzo.core", "",
+          "internal val GENERATED_TEMPLATE_CATEGORIES: List<TemplateCategory> = listOf("]
+    kt += [f"    TemplateCategory({q(c['id'])}, LocalizedText({both(c['title'])}))," for c in categories]
+    kt += [")", "", "internal val GENERATED_TEMPLATES: List<TemplatePreset> = listOf("]
+    for t in templates:
+        kt += ["    TemplatePreset(", f"        {q(t['id'])}, {q(t['category'])}, {'true' if t['featured'] else 'false'},",
+               f"        LocalizedText({both(t['title'])}),", f"        LocalizedText({both(t['summary'])}),",
+               f"        LocalizedText({both(t['keywords'])}),", "        LocalizedText("] + \
+              [f"            {q(t['archive'][lang])}," for lang in LANGUAGES] + ["        ),", "    ),"]
+    kt += [")", ""]
+
+    sw = [f"// {NOTE}", "", "let generatedTemplateCategories: [TemplateCategory] = ["]
+    sw += [f"    TemplateCategory(id: {q(c['id'])}, title: LocalizedText({both(c['title'])}))," for c in categories]
+    sw += ["]", "", "let generatedTemplates: [TemplatePreset] = ["]
+    for t in templates:
+        sw += ["    TemplatePreset(", f"        id: {q(t['id'])}, category: {q(t['category'])}, featured: {'true' if t['featured'] else 'false'},",
+               f"        title: LocalizedText({both(t['title'])}),", f"        summary: LocalizedText({both(t['summary'])}),",
+               f"        keywords: LocalizedText({both(t['keywords'])}),", "        archive: LocalizedText("] + \
+              [f"            {q(t['archive'][lang])}" + ("," if lang != LANGUAGES[-1] else "") for lang in LANGUAGES] + ["        )", "    ),"]
+    sw += ["]", ""]
+
     stale = []
-    # The Swift and Kotlin cores get their own generated file with their port (docs/PARITY.md).
-    for path, lines in [("web/src/core/templatesGenerated.ts", ts)]:
+    for path, lines in [("web/src/core/templatesGenerated.ts", ts),
+                        ("android/core/src/main/kotlin/dev/lienzo/core/TemplatesGenerated.kt", kt),
+                        ("Sources/LienzoCore/TemplatesGenerated.swift", sw)]:
         file, out = ROOT / path, "\n".join(lines)
         if not file.exists() or file.read_text() != out:
             stale.append(path)
