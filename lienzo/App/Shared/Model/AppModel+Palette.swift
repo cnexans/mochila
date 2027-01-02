@@ -40,6 +40,7 @@ enum PaletteCommand: Equatable {
     case newColumn
     case newElement(String)
     case showElements
+    case showTemplates
     case newChildBoard(title: String?)
     case addLink(url: String?)
     case addVideo
@@ -164,6 +165,7 @@ extension AppModel {
         case .newColumn: createColumn()
         case .newElement(let id): if let preset = ElementPreset.named(id) { createElement(preset) }
         case .showElements: showsElements = true
+        case .showTemplates: showsTemplates = true
         case .newChildBoard(let title):
             if let title, !title.isEmpty { createChildBoardCard(title: title) } else { createChildBoardCard() }
         case .addLink(let url):
@@ -236,6 +238,7 @@ extension AppModel {
         var commands: [(String, String, PaletteCommand, Bool)] = [
             ("note.text", "Nueva nota", .newNote(text: nil), boardOpen),
             ("square.on.circle", "Elementos…", .showElements, boardOpen),
+            ("rectangle.3.group", "Plantillas…", .showTemplates, true),
             ("rectangle.split.3x1", "Nueva columna", .newColumn, boardOpen),
             ("square.grid.2x2", "Nuevo sub-tablero", .newChildBoard(title: nil), boardOpen),
             ("link", "Añadir enlace…", .addLink(url: nil), boardOpen),

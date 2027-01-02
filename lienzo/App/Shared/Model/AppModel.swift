@@ -41,6 +41,10 @@ final class AppModel {
     var urlPrompt: URLPromptKind?
     /// The «Elementos» panel is open.
     var showsElements = false
+    /// The «Plantillas» panel is open.
+    var showsTemplates = false
+    /// Language of the words of the templates (the choice is remembered).
+    var templateLanguage = AppModel.storedTemplateLanguage()
     /// Board waiting for delete confirmation (sidebar).
     var boardPendingDeletion: Board?
     /// Board being renamed in the sidebar.

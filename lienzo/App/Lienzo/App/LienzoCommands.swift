@@ -20,6 +20,8 @@ struct LienzoCommands: Commands {
             Button("Elementos…") { app.showsElements = true }
                 .keyboardShortcut("e", modifiers: [.command, .shift])
                 .disabled(!app.hasBoard)
+            Button("Plantillas…") { app.showsTemplates = true }
+                .keyboardShortcut("p", modifiers: [.command, .shift])
             Button("Nueva columna") { app.createColumn() }
                 .disabled(!app.hasBoard)
             Button("Añadir enlace…") { app.urlPrompt = .link }

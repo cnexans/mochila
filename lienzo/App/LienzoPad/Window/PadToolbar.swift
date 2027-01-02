@@ -29,6 +29,7 @@ struct PadToolbar: ToolbarContent {
                 .disabled(!app.hasBoard)
             ElementsToolbarButton()
                 .disabled(!app.hasBoard)
+            TemplatesToolbarButton()
             Button { app.urlPrompt = .link } label: { Label("Enlace", systemImage: "link") }
                 .accessibilityIdentifier(AccessibilityID.toolbarNewLink)
                 .disabled(!app.hasBoard)
