@@ -1,0 +1,113 @@
+{
+  "id": "okr",
+  "category": "planning",
+  "title": {
+    "es": "OKR",
+    "en": "OKR"
+  },
+  "summary": {
+    "es": "Un objetivo y sus resultados clave",
+    "en": "One objective and its key results"
+  },
+  "keywords": {
+    "es": "okr objetivos resultados clave metas",
+    "en": "okr objectives key results goals"
+  },
+  "items": [
+    {
+      "ref": "o",
+      "text": {
+        "es": "Objetivo\nLo que queremos lograr este trimestre…",
+        "en": "Objective\nWhat we want to achieve this quarter…"
+      },
+      "x": 300,
+      "y": 0,
+      "element": "sticky",
+      "color": "yellow",
+      "w": 240
+    },
+    {
+      "ref": "k1",
+      "text": {
+        "es": "Resultado clave 1\nDe … a …",
+        "en": "Key result 1\nFrom … to …"
+      },
+      "x": 0,
+      "y": 300,
+      "color": "green"
+    },
+    {
+      "ref": "k2",
+      "text": {
+        "es": "Resultado clave 2\nDe … a …",
+        "en": "Key result 2\nFrom … to …"
+      },
+      "x": 310,
+      "y": 300,
+      "color": "green"
+    },
+    {
+      "ref": "k3",
+      "text": {
+        "es": "Resultado clave 3\nDe … a …",
+        "en": "Key result 3\nFrom … to …"
+      },
+      "x": 620,
+      "y": 300,
+      "color": "green"
+    },
+    {
+      "ref": "i1",
+      "text": {
+        "es": "Iniciativas\n- [ ] …\n- [ ] …",
+        "en": "Initiatives\n- [ ] …\n- [ ] …"
+      },
+      "x": 0,
+      "y": 480
+    },
+    {
+      "ref": "i2",
+      "text": {
+        "es": "Iniciativas\n- [ ] …\n- [ ] …",
+        "en": "Initiatives\n- [ ] …\n- [ ] …"
+      },
+      "x": 310,
+      "y": 480
+    },
+    {
+      "ref": "i3",
+      "text": {
+        "es": "Iniciativas\n- [ ] …\n- [ ] …",
+        "en": "Initiatives\n- [ ] …\n- [ ] …"
+      },
+      "x": 620,
+      "y": 480
+    }
+  ],
+  "connections": [
+    {
+      "from": "o",
+      "to": "k1"
+    },
+    {
+      "from": "o",
+      "to": "k2"
+    },
+    {
+      "from": "o",
+      "to": "k3"
+    },
+    {
+      "from": "k1",
+      "to": "i1"
+    },
+    {
+      "from": "k2",
+      "to": "i2"
+    },
+    {
+      "from": "k3",
+      "to": "i3"
+    }
+  ]
+}

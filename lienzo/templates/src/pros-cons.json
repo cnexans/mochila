@@ -1,0 +1,99 @@
+{
+  "id": "pros-cons",
+  "category": "prioritize",
+  "title": {
+    "es": "Pros y contras",
+    "en": "Pros and cons"
+  },
+  "summary": {
+    "es": "Dos columnas para tomar una decisión",
+    "en": "Two columns to make a decision"
+  },
+  "keywords": {
+    "es": "decisión pros contras ventajas desventajas",
+    "en": "decision pros cons advantages disadvantages"
+  },
+  "items": [
+    {
+      "ref": "q",
+      "text": {
+        "es": "La decisión: …",
+        "en": "The decision: …"
+      },
+      "x": 0,
+      "y": 0,
+      "element": "text",
+      "w": 560,
+      "fontSize": 32
+    },
+    {
+      "ref": "c1",
+      "kind": "column",
+      "x": 0,
+      "y": 110,
+      "w": 260,
+      "title": {
+        "es": "A favor",
+        "en": "Pros"
+      }
+    },
+    {
+      "in": "c1",
+      "text": {
+        "es": "Una razón a favor…",
+        "en": "A reason for it…"
+      },
+      "color": "green",
+      "element": "sticky"
+    },
+    {
+      "in": "c1",
+      "text": {
+        "es": "Otra razón a favor…",
+        "en": "Another reason for it…"
+      },
+      "color": "green",
+      "element": "sticky"
+    },
+    {
+      "ref": "c2",
+      "kind": "column",
+      "x": 300,
+      "y": 110,
+      "w": 260,
+      "title": {
+        "es": "En contra",
+        "en": "Cons"
+      }
+    },
+    {
+      "in": "c2",
+      "text": {
+        "es": "Una razón en contra…",
+        "en": "A reason against it…"
+      },
+      "color": "red",
+      "element": "sticky"
+    },
+    {
+      "in": "c2",
+      "text": {
+        "es": "Otra razón en contra…",
+        "en": "Another reason against it…"
+      },
+      "color": "red",
+      "element": "sticky"
+    },
+    {
+      "ref": "d",
+      "text": {
+        "es": "Decisión\nLo que elegimos y por qué…",
+        "en": "Decision\nWhat we chose and why…"
+      },
+      "x": 620,
+      "y": 110,
+      "color": "yellow",
+      "w": 240
+    }
+  ]
+}

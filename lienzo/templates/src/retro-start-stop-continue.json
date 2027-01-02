@@ -1,0 +1,105 @@
+{
+  "id": "retro-start-stop-continue",
+  "category": "retros",
+  "title": {
+    "es": "Empezar / Parar / Seguir",
+    "en": "Start / Stop / Continue"
+  },
+  "summary": {
+    "es": "Tres columnas para decidir rápido qué cambiar",
+    "en": "Three columns to decide quickly what to change"
+  },
+  "keywords": {
+    "es": "retro retrospectiva equipo sprint",
+    "en": "retro retrospective team sprint"
+  },
+  "items": [
+    {
+      "ref": "c1",
+      "kind": "column",
+      "x": 0,
+      "y": 0,
+      "w": 260,
+      "title": {
+        "es": "Empezar",
+        "en": "Start"
+      }
+    },
+    {
+      "in": "c1",
+      "text": {
+        "es": "Algo que deberíamos empezar a hacer…",
+        "en": "Something we should start doing…"
+      },
+      "color": "green",
+      "element": "sticky"
+    },
+    {
+      "in": "c1",
+      "text": {
+        "es": "Una idea que vale la pena probar…",
+        "en": "An idea worth trying…"
+      },
+      "color": "green",
+      "element": "sticky"
+    },
+    {
+      "ref": "c2",
+      "kind": "column",
+      "x": 300,
+      "y": 0,
+      "w": 260,
+      "title": {
+        "es": "Parar",
+        "en": "Stop"
+      }
+    },
+    {
+      "in": "c2",
+      "text": {
+        "es": "Algo que no nos está sirviendo…",
+        "en": "Something that is not helping us…"
+      },
+      "color": "red",
+      "element": "sticky"
+    },
+    {
+      "in": "c2",
+      "text": {
+        "es": "Algo que nos hace perder tiempo…",
+        "en": "Something that wastes our time…"
+      },
+      "color": "red",
+      "element": "sticky"
+    },
+    {
+      "ref": "c3",
+      "kind": "column",
+      "x": 600,
+      "y": 0,
+      "w": 260,
+      "title": {
+        "es": "Seguir",
+        "en": "Continue"
+      }
+    },
+    {
+      "in": "c3",
+      "text": {
+        "es": "Algo que funciona y queremos mantener…",
+        "en": "Something that works and we want to keep…"
+      },
+      "color": "blue",
+      "element": "sticky"
+    },
+    {
+      "in": "c3",
+      "text": {
+        "es": "Una costumbre que nos ayuda…",
+        "en": "A habit that helps us…"
+      },
+      "color": "blue",
+      "element": "sticky"
+    }
+  ]
+}

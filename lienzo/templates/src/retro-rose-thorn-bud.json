@@ -1,0 +1,96 @@
+{
+  "id": "retro-rose-thorn-bud",
+  "category": "retros",
+  "title": {
+    "es": "Rosa, espina, brote",
+    "en": "Rose, thorn, bud"
+  },
+  "summary": {
+    "es": "Lo bueno, lo difícil y lo que asoma",
+    "en": "The good, the hard and what is emerging"
+  },
+  "keywords": {
+    "es": "retro retrospectiva rosa espina capullo",
+    "en": "retro retrospective rose thorn bud"
+  },
+  "items": [
+    {
+      "ref": "c1",
+      "kind": "column",
+      "x": 0,
+      "y": 0,
+      "w": 260,
+      "title": {
+        "es": "Rosa",
+        "en": "Rose"
+      }
+    },
+    {
+      "in": "c1",
+      "text": {
+        "es": "Algo que salió bien…",
+        "en": "Something that went well…"
+      },
+      "color": "green",
+      "element": "sticky"
+    },
+    {
+      "in": "c1",
+      "text": {
+        "es": "Un logro del que estoy orgulloso…",
+        "en": "Something I am proud of…"
+      },
+      "color": "green",
+      "element": "sticky"
+    },
+    {
+      "ref": "c2",
+      "kind": "column",
+      "x": 300,
+      "y": 0,
+      "w": 260,
+      "title": {
+        "es": "Espina",
+        "en": "Thorn"
+      }
+    },
+    {
+      "in": "c2",
+      "text": {
+        "es": "Algo que fue difícil…",
+        "en": "Something that was hard…"
+      },
+      "color": "red",
+      "element": "sticky"
+    },
+    {
+      "ref": "c3",
+      "kind": "column",
+      "x": 600,
+      "y": 0,
+      "w": 260,
+      "title": {
+        "es": "Brote",
+        "en": "Bud"
+      }
+    },
+    {
+      "in": "c3",
+      "text": {
+        "es": "Una oportunidad que recién aparece…",
+        "en": "An opportunity that is just showing up…"
+      },
+      "color": "yellow",
+      "element": "sticky"
+    },
+    {
+      "in": "c3",
+      "text": {
+        "es": "Una idea para explorar…",
+        "en": "An idea to explore…"
+      },
+      "color": "yellow",
+      "element": "sticky"
+    }
+  ]
+}

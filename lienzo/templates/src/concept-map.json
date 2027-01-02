@@ -1,0 +1,135 @@
+{
+  "id": "concept-map",
+  "category": "ideas",
+  "title": {
+    "es": "Mapa conceptual",
+    "en": "Concept map"
+  },
+  "summary": {
+    "es": "Conceptos unidos por frases que los relacionan",
+    "en": "Concepts joined by the phrases that relate them"
+  },
+  "keywords": {
+    "es": "mapa conceptual conceptos relaciones estudio",
+    "en": "concept map concepts relations study"
+  },
+  "items": [
+    {
+      "ref": "a",
+      "text": {
+        "es": "Concepto principal",
+        "en": "Main concept"
+      },
+      "x": 320,
+      "y": 0,
+      "element": "ellipse",
+      "color": "yellow",
+      "w": 220
+    },
+    {
+      "ref": "b",
+      "text": {
+        "es": "Concepto",
+        "en": "Concept"
+      },
+      "x": 0,
+      "y": 220,
+      "element": "ellipse",
+      "color": "blue"
+    },
+    {
+      "ref": "d",
+      "text": {
+        "es": "Concepto",
+        "en": "Concept"
+      },
+      "x": 340,
+      "y": 220,
+      "element": "ellipse",
+      "color": "blue"
+    },
+    {
+      "ref": "e",
+      "text": {
+        "es": "Concepto",
+        "en": "Concept"
+      },
+      "x": 680,
+      "y": 220,
+      "element": "ellipse",
+      "color": "blue"
+    },
+    {
+      "ref": "f",
+      "text": {
+        "es": "Ejemplo",
+        "en": "Example"
+      },
+      "x": 0,
+      "y": 440,
+      "element": "ellipse",
+      "color": "green"
+    },
+    {
+      "ref": "g",
+      "text": {
+        "es": "Ejemplo",
+        "en": "Example"
+      },
+      "x": 680,
+      "y": 440,
+      "element": "ellipse",
+      "color": "green"
+    }
+  ],
+  "connections": [
+    {
+      "from": "a",
+      "to": "b",
+      "label": {
+        "es": "incluye",
+        "en": "includes"
+      }
+    },
+    {
+      "from": "a",
+      "to": "d",
+      "label": {
+        "es": "se divide en",
+        "en": "is divided into"
+      }
+    },
+    {
+      "from": "a",
+      "to": "e",
+      "label": {
+        "es": "depende de",
+        "en": "depends on"
+      }
+    },
+    {
+      "from": "b",
+      "to": "f",
+      "label": {
+        "es": "por ejemplo",
+        "en": "for example"
+      }
+    },
+    {
+      "from": "e",
+      "to": "g",
+      "label": {
+        "es": "por ejemplo",
+        "en": "for example"
+      }
+    },
+    {
+      "from": "b",
+      "to": "d",
+      "label": {
+        "es": "se relaciona con",
+        "en": "relates to"
+      }
+    }
+  ]
+}

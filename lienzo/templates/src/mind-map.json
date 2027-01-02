@@ -1,0 +1,224 @@
+{
+  "id": "mind-map",
+  "category": "ideas",
+  "title": {
+    "es": "Mapa mental",
+    "en": "Mind map"
+  },
+  "summary": {
+    "es": "Una idea al centro y sus ramas",
+    "en": "One idea in the middle and its branches"
+  },
+  "keywords": {
+    "es": "mapa mental ideas ramas lluvia",
+    "en": "mind map ideas branches"
+  },
+  "items": [
+    {
+      "ref": "c",
+      "text": {
+        "es": "Idea central",
+        "en": "Main idea"
+      },
+      "x": 520,
+      "y": 260,
+      "element": "pill",
+      "color": "yellow",
+      "w": 220
+    },
+    {
+      "ref": "b1",
+      "text": {
+        "es": "Rama 1",
+        "en": "Branch 1"
+      },
+      "x": 240,
+      "y": 100,
+      "element": "pill",
+      "color": "blue"
+    },
+    {
+      "ref": "b2",
+      "text": {
+        "es": "Rama 2",
+        "en": "Branch 2"
+      },
+      "x": 240,
+      "y": 420,
+      "element": "pill",
+      "color": "green"
+    },
+    {
+      "ref": "b3",
+      "text": {
+        "es": "Rama 3",
+        "en": "Branch 3"
+      },
+      "x": 840,
+      "y": 100,
+      "element": "pill",
+      "color": "red"
+    },
+    {
+      "ref": "b4",
+      "text": {
+        "es": "Rama 4",
+        "en": "Branch 4"
+      },
+      "x": 840,
+      "y": 420,
+      "element": "pill",
+      "color": "purple"
+    },
+    {
+      "ref": "l1",
+      "text": {
+        "es": "Detalle…",
+        "en": "Detail…"
+      },
+      "x": 0,
+      "y": 40,
+      "element": "text",
+      "w": 180
+    },
+    {
+      "ref": "l2",
+      "text": {
+        "es": "Detalle…",
+        "en": "Detail…"
+      },
+      "x": 0,
+      "y": 150,
+      "element": "text",
+      "w": 180
+    },
+    {
+      "ref": "l3",
+      "text": {
+        "es": "Detalle…",
+        "en": "Detail…"
+      },
+      "x": 0,
+      "y": 370,
+      "element": "text",
+      "w": 180
+    },
+    {
+      "ref": "l4",
+      "text": {
+        "es": "Detalle…",
+        "en": "Detail…"
+      },
+      "x": 0,
+      "y": 480,
+      "element": "text",
+      "w": 180
+    },
+    {
+      "ref": "l5",
+      "text": {
+        "es": "Detalle…",
+        "en": "Detail…"
+      },
+      "x": 1080,
+      "y": 40,
+      "element": "text",
+      "w": 180
+    },
+    {
+      "ref": "l6",
+      "text": {
+        "es": "Detalle…",
+        "en": "Detail…"
+      },
+      "x": 1080,
+      "y": 150,
+      "element": "text",
+      "w": 180
+    },
+    {
+      "ref": "l7",
+      "text": {
+        "es": "Detalle…",
+        "en": "Detail…"
+      },
+      "x": 1080,
+      "y": 370,
+      "element": "text",
+      "w": 180
+    },
+    {
+      "ref": "l8",
+      "text": {
+        "es": "Detalle…",
+        "en": "Detail…"
+      },
+      "x": 1080,
+      "y": 480,
+      "element": "text",
+      "w": 180
+    }
+  ],
+  "connections": [
+    {
+      "from": "c",
+      "to": "b1",
+      "shape": "curved"
+    },
+    {
+      "from": "c",
+      "to": "b2",
+      "shape": "curved"
+    },
+    {
+      "from": "c",
+      "to": "b3",
+      "shape": "curved"
+    },
+    {
+      "from": "c",
+      "to": "b4",
+      "shape": "curved"
+    },
+    {
+      "from": "b1",
+      "to": "l1",
+      "shape": "curved"
+    },
+    {
+      "from": "b1",
+      "to": "l2",
+      "shape": "curved"
+    },
+    {
+      "from": "b2",
+      "to": "l3",
+      "shape": "curved"
+    },
+    {
+      "from": "b2",
+      "to": "l4",
+      "shape": "curved"
+    },
+    {
+      "from": "b3",
+      "to": "l5",
+      "shape": "curved"
+    },
+    {
+      "from": "b3",
+      "to": "l6",
+      "shape": "curved"
+    },
+    {
+      "from": "b4",
+      "to": "l7",
+      "shape": "curved"
+    },
+    {
+      "from": "b4",
+      "to": "l8",
+      "shape": "curved"
+    }
+  ]
+}

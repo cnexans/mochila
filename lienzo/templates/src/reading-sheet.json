@@ -1,0 +1,120 @@
+{
+  "id": "reading-sheet",
+  "category": "study",
+  "title": {
+    "es": "Ficha de lectura",
+    "en": "Reading sheet"
+  },
+  "summary": {
+    "es": "Lo importante de un paper, libro o capítulo",
+    "en": "What matters in a paper, book or chapter"
+  },
+  "keywords": {
+    "es": "ficha lectura paper libro resumen bibliografía",
+    "en": "reading sheet paper book summary literature"
+  },
+  "items": [
+    {
+      "ref": "c1",
+      "kind": "column",
+      "x": 0,
+      "y": 0,
+      "w": 260,
+      "title": {
+        "es": "Referencia",
+        "en": "Reference"
+      }
+    },
+    {
+      "in": "c1",
+      "text": {
+        "es": "Título: …\nAutor: …\nAño: …\nEnlace: …",
+        "en": "Title: …\nAuthor: …\nYear: …\nLink: …"
+      }
+    },
+    {
+      "ref": "c2",
+      "kind": "column",
+      "x": 300,
+      "y": 0,
+      "w": 260,
+      "title": {
+        "es": "Ideas principales",
+        "en": "Main ideas"
+      }
+    },
+    {
+      "in": "c2",
+      "text": {
+        "es": "La idea más importante…",
+        "en": "The most important idea…"
+      },
+      "color": "yellow"
+    },
+    {
+      "in": "c2",
+      "text": {
+        "es": "Otra idea clave…",
+        "en": "Another key idea…"
+      },
+      "color": "yellow"
+    },
+    {
+      "ref": "c3",
+      "kind": "column",
+      "x": 600,
+      "y": 0,
+      "w": 260,
+      "title": {
+        "es": "Citas",
+        "en": "Quotes"
+      }
+    },
+    {
+      "in": "c3",
+      "text": {
+        "es": "«Una cita textual» (p. …)",
+        "en": "“A direct quote” (p. …)"
+      },
+      "color": "blue"
+    },
+    {
+      "ref": "c4",
+      "kind": "column",
+      "x": 900,
+      "y": 0,
+      "w": 260,
+      "title": {
+        "es": "Preguntas",
+        "en": "Questions"
+      }
+    },
+    {
+      "in": "c4",
+      "text": {
+        "es": "Algo que no entendí o quiero investigar…",
+        "en": "Something I did not understand or want to look into…"
+      },
+      "color": "purple"
+    },
+    {
+      "ref": "c5",
+      "kind": "column",
+      "x": 1200,
+      "y": 0,
+      "w": 260,
+      "title": {
+        "es": "Mis notas",
+        "en": "My notes"
+      }
+    },
+    {
+      "in": "c5",
+      "text": {
+        "es": "Qué pienso y para qué me sirve…",
+        "en": "What I think and how I can use it…"
+      },
+      "color": "green"
+    }
+  ]
+}

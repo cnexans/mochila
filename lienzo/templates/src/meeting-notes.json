@@ -1,0 +1,104 @@
+{
+  "id": "meeting-notes",
+  "category": "study",
+  "title": {
+    "es": "Notas de reunión",
+    "en": "Meeting notes"
+  },
+  "summary": {
+    "es": "Temas, notas, decisiones y pendientes",
+    "en": "Agenda, notes, decisions and action items"
+  },
+  "keywords": {
+    "es": "reunión minuta acta pendientes",
+    "en": "meeting minutes agenda action items"
+  },
+  "items": [
+    {
+      "ref": "t",
+      "text": {
+        "es": "Reunión · fecha",
+        "en": "Meeting · date"
+      },
+      "x": 0,
+      "y": 0,
+      "element": "text",
+      "w": 600,
+      "fontSize": 32
+    },
+    {
+      "ref": "c1",
+      "kind": "column",
+      "x": 0,
+      "y": 110,
+      "w": 260,
+      "title": {
+        "es": "Temas",
+        "en": "Agenda"
+      }
+    },
+    {
+      "in": "c1",
+      "text": {
+        "es": "- [ ] Primer tema\n- [ ] Segundo tema",
+        "en": "- [ ] First topic\n- [ ] Second topic"
+      }
+    },
+    {
+      "ref": "c2",
+      "kind": "column",
+      "x": 300,
+      "y": 110,
+      "w": 260,
+      "title": {
+        "es": "Notas",
+        "en": "Notes"
+      }
+    },
+    {
+      "in": "c2",
+      "text": {
+        "es": "Lo que se habló…",
+        "en": "What was discussed…"
+      }
+    },
+    {
+      "ref": "c3",
+      "kind": "column",
+      "x": 600,
+      "y": 110,
+      "w": 260,
+      "title": {
+        "es": "Decisiones",
+        "en": "Decisions"
+      }
+    },
+    {
+      "in": "c3",
+      "text": {
+        "es": "Lo que se decidió…",
+        "en": "What was decided…"
+      },
+      "color": "green"
+    },
+    {
+      "ref": "c4",
+      "kind": "column",
+      "x": 900,
+      "y": 110,
+      "w": 260,
+      "title": {
+        "es": "Pendientes",
+        "en": "Action items"
+      }
+    },
+    {
+      "in": "c4",
+      "text": {
+        "es": "- [ ] Qué, quién y para cuándo",
+        "en": "- [ ] What, who and by when"
+      },
+      "color": "yellow"
+    }
+  ]
+}

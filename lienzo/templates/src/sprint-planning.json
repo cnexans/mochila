@@ -1,0 +1,112 @@
+{
+  "id": "sprint-planning",
+  "category": "planning",
+  "title": {
+    "es": "Planificación de sprint",
+    "en": "Sprint planning"
+  },
+  "summary": {
+    "es": "Objetivo, trabajo comprometido y riesgos",
+    "en": "Goal, committed work and risks"
+  },
+  "keywords": {
+    "es": "sprint scrum ágil planificación",
+    "en": "sprint scrum agile planning"
+  },
+  "items": [
+    {
+      "ref": "goal",
+      "text": {
+        "es": "Objetivo del sprint: …",
+        "en": "Sprint goal: …"
+      },
+      "x": 0,
+      "y": 0,
+      "element": "text",
+      "w": 900,
+      "fontSize": 32
+    },
+    {
+      "ref": "c1",
+      "kind": "column",
+      "x": 0,
+      "y": 110,
+      "w": 260,
+      "title": {
+        "es": "Pendientes",
+        "en": "Backlog"
+      }
+    },
+    {
+      "in": "c1",
+      "text": {
+        "es": "Una historia candidata…",
+        "en": "A candidate story…"
+      }
+    },
+    {
+      "in": "c1",
+      "text": {
+        "es": "Otra historia candidata…",
+        "en": "Another candidate story…"
+      }
+    },
+    {
+      "ref": "c2",
+      "kind": "column",
+      "x": 300,
+      "y": 110,
+      "w": 260,
+      "title": {
+        "es": "Comprometido",
+        "en": "Committed"
+      }
+    },
+    {
+      "in": "c2",
+      "text": {
+        "es": "Lo que entra en este sprint…",
+        "en": "What goes into this sprint…"
+      },
+      "color": "green"
+    },
+    {
+      "ref": "c3",
+      "kind": "column",
+      "x": 600,
+      "y": 110,
+      "w": 260,
+      "title": {
+        "es": "Riesgos",
+        "en": "Risks"
+      }
+    },
+    {
+      "in": "c3",
+      "text": {
+        "es": "Algo que puede complicar el sprint…",
+        "en": "Something that may get in the way…"
+      },
+      "color": "red"
+    },
+    {
+      "ref": "c4",
+      "kind": "column",
+      "x": 900,
+      "y": 110,
+      "w": 260,
+      "title": {
+        "es": "Capacidad",
+        "en": "Capacity"
+      }
+    },
+    {
+      "in": "c4",
+      "text": {
+        "es": "Quién está y cuántos días…",
+        "en": "Who is in and for how many days…"
+      },
+      "color": "blue"
+    }
+  ]
+}

@@ -1,0 +1,102 @@
+{
+  "id": "week",
+  "category": "planning",
+  "title": {
+    "es": "Semana",
+    "en": "Week"
+  },
+  "summary": {
+    "es": "Siete columnas, de lunes a domingo",
+    "en": "Seven columns, Monday to Sunday"
+  },
+  "keywords": {
+    "es": "semana planificador semanal agenda",
+    "en": "week weekly planner schedule"
+  },
+  "items": [
+    {
+      "ref": "c1",
+      "kind": "column",
+      "x": 0,
+      "y": 0,
+      "w": 220,
+      "title": {
+        "es": "Lunes",
+        "en": "Monday"
+      }
+    },
+    {
+      "in": "c1",
+      "text": {
+        "es": "- [ ] Una tarea del día",
+        "en": "- [ ] A task for the day"
+      }
+    },
+    {
+      "ref": "c2",
+      "kind": "column",
+      "x": 244,
+      "y": 0,
+      "w": 220,
+      "title": {
+        "es": "Martes",
+        "en": "Tuesday"
+      }
+    },
+    {
+      "ref": "c3",
+      "kind": "column",
+      "x": 488,
+      "y": 0,
+      "w": 220,
+      "title": {
+        "es": "Miércoles",
+        "en": "Wednesday"
+      }
+    },
+    {
+      "ref": "c4",
+      "kind": "column",
+      "x": 732,
+      "y": 0,
+      "w": 220,
+      "title": {
+        "es": "Jueves",
+        "en": "Thursday"
+      }
+    },
+    {
+      "ref": "c5",
+      "kind": "column",
+      "x": 976,
+      "y": 0,
+      "w": 220,
+      "title": {
+        "es": "Viernes",
+        "en": "Friday"
+      }
+    },
+    {
+      "ref": "c6",
+      "kind": "column",
+      "x": 1220,
+      "y": 0,
+      "w": 220,
+      "title": {
+        "es": "Sábado",
+        "en": "Saturday"
+      }
+    },
+    {
+      "ref": "c7",
+      "kind": "column",
+      "x": 1464,
+      "y": 0,
+      "w": 220,
+      "title": {
+        "es": "Domingo",
+        "en": "Sunday"
+      }
+    }
+  ]
+}

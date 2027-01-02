@@ -1,0 +1,170 @@
+{
+  "id": "org-chart",
+  "category": "diagrams",
+  "title": {
+    "es": "Organigrama",
+    "en": "Org chart"
+  },
+  "summary": {
+    "es": "Quién reporta a quién",
+    "en": "Who reports to whom"
+  },
+  "keywords": {
+    "es": "organigrama equipo estructura roles",
+    "en": "org chart team structure roles"
+  },
+  "items": [
+    {
+      "ref": "d",
+      "text": {
+        "es": "Dirección\nNombre",
+        "en": "Director\nName"
+      },
+      "x": 390,
+      "y": 0,
+      "element": "rectangle",
+      "color": "yellow",
+      "w": 200
+    },
+    {
+      "ref": "a0",
+      "text": {
+        "es": "Área 1\nNombre",
+        "en": "Area 1\nName"
+      },
+      "x": 0,
+      "y": 170,
+      "element": "rectangle",
+      "color": "blue",
+      "w": 200
+    },
+    {
+      "ref": "a1",
+      "text": {
+        "es": "Área 2\nNombre",
+        "en": "Area 2\nName"
+      },
+      "x": 390,
+      "y": 170,
+      "element": "rectangle",
+      "color": "blue",
+      "w": 200
+    },
+    {
+      "ref": "a2",
+      "text": {
+        "es": "Área 3\nNombre",
+        "en": "Area 3\nName"
+      },
+      "x": 780,
+      "y": 170,
+      "element": "rectangle",
+      "color": "blue",
+      "w": 200
+    },
+    {
+      "ref": "p0",
+      "text": {
+        "es": "Rol\nNombre",
+        "en": "Role\nName"
+      },
+      "x": -95,
+      "y": 340,
+      "element": "rectangle",
+      "w": 170
+    },
+    {
+      "ref": "p1",
+      "text": {
+        "es": "Rol\nNombre",
+        "en": "Role\nName"
+      },
+      "x": 95,
+      "y": 340,
+      "element": "rectangle",
+      "w": 170
+    },
+    {
+      "ref": "p2",
+      "text": {
+        "es": "Rol\nNombre",
+        "en": "Role\nName"
+      },
+      "x": 295,
+      "y": 340,
+      "element": "rectangle",
+      "w": 170
+    },
+    {
+      "ref": "p3",
+      "text": {
+        "es": "Rol\nNombre",
+        "en": "Role\nName"
+      },
+      "x": 485,
+      "y": 340,
+      "element": "rectangle",
+      "w": 170
+    },
+    {
+      "ref": "p4",
+      "text": {
+        "es": "Rol\nNombre",
+        "en": "Role\nName"
+      },
+      "x": 685,
+      "y": 340,
+      "element": "rectangle",
+      "w": 170
+    },
+    {
+      "ref": "p5",
+      "text": {
+        "es": "Rol\nNombre",
+        "en": "Role\nName"
+      },
+      "x": 875,
+      "y": 340,
+      "element": "rectangle",
+      "w": 170
+    }
+  ],
+  "connections": [
+    {
+      "from": "d",
+      "to": "a0"
+    },
+    {
+      "from": "d",
+      "to": "a1"
+    },
+    {
+      "from": "d",
+      "to": "a2"
+    },
+    {
+      "from": "a0",
+      "to": "p0"
+    },
+    {
+      "from": "a0",
+      "to": "p1"
+    },
+    {
+      "from": "a1",
+      "to": "p2"
+    },
+    {
+      "from": "a1",
+      "to": "p3"
+    },
+    {
+      "from": "a2",
+      "to": "p4"
+    },
+    {
+      "from": "a2",
+      "to": "p5"
+    }
+  ]
+}

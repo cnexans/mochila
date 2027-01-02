@@ -1,0 +1,119 @@
+{
+  "id": "exam-prep",
+  "category": "study",
+  "title": {
+    "es": "Preparar un examen",
+    "en": "Exam prep"
+  },
+  "summary": {
+    "es": "Temas, lo que falta repasar y las dudas",
+    "en": "Topics, what is left to review and open questions"
+  },
+  "keywords": {
+    "es": "examen parcial final estudiar repaso",
+    "en": "exam midterm final study review"
+  },
+  "items": [
+    {
+      "ref": "c1",
+      "kind": "column",
+      "x": 0,
+      "y": 0,
+      "w": 260,
+      "title": {
+        "es": "Temas",
+        "en": "Topics"
+      }
+    },
+    {
+      "in": "c1",
+      "text": {
+        "es": "Un tema que entra…",
+        "en": "A topic on the exam…"
+      }
+    },
+    {
+      "in": "c1",
+      "text": {
+        "es": "Otro tema que entra…",
+        "en": "Another topic on the exam…"
+      }
+    },
+    {
+      "ref": "c2",
+      "kind": "column",
+      "x": 300,
+      "y": 0,
+      "w": 260,
+      "title": {
+        "es": "Por repasar",
+        "en": "To review"
+      }
+    },
+    {
+      "in": "c2",
+      "text": {
+        "es": "Lo que todavía no me sale…",
+        "en": "What I still cannot do…"
+      },
+      "color": "yellow"
+    },
+    {
+      "ref": "c3",
+      "kind": "column",
+      "x": 600,
+      "y": 0,
+      "w": 260,
+      "title": {
+        "es": "Dominado",
+        "en": "Mastered"
+      }
+    },
+    {
+      "in": "c3",
+      "text": {
+        "es": "Lo que ya sé bien…",
+        "en": "What I already know well…"
+      },
+      "color": "green"
+    },
+    {
+      "ref": "c4",
+      "kind": "column",
+      "x": 900,
+      "y": 0,
+      "w": 260,
+      "title": {
+        "es": "Dudas",
+        "en": "Questions"
+      }
+    },
+    {
+      "in": "c4",
+      "text": {
+        "es": "Algo para preguntar en clase…",
+        "en": "Something to ask in class…"
+      },
+      "color": "purple"
+    },
+    {
+      "ref": "c5",
+      "kind": "column",
+      "x": 1200,
+      "y": 0,
+      "w": 260,
+      "title": {
+        "es": "Plan de estudio",
+        "en": "Study plan"
+      }
+    },
+    {
+      "in": "c5",
+      "text": {
+        "es": "- [ ] Día 1: …\n- [ ] Día 2: …\n- [ ] Día 3: …",
+        "en": "- [ ] Day 1: …\n- [ ] Day 2: …\n- [ ] Day 3: …"
+      },
+      "color": "blue"
+    }
+  ]
+}

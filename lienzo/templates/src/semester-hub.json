@@ -1,0 +1,424 @@
+{
+  "id": "semester-hub",
+  "category": "study",
+  "title": {
+    "es": "Centro del semestre",
+    "en": "Semester hub"
+  },
+  "summary": {
+    "es": "Un sub-tablero por materia, y lo que vence pronto",
+    "en": "One sub-board per course, and what is due soon"
+  },
+  "keywords": {
+    "es": "semestre cuatrimestre materias facultad universidad",
+    "en": "semester term courses college university"
+  },
+  "items": [
+    {
+      "ref": "t",
+      "text": {
+        "es": "Semestre",
+        "en": "Semester"
+      },
+      "x": 0,
+      "y": 0,
+      "element": "text",
+      "w": 600,
+      "fontSize": 40
+    },
+    {
+      "ref": "m1",
+      "kind": "board",
+      "x": 0,
+      "y": 110,
+      "title": {
+        "es": "Materia 1",
+        "en": "Course 1"
+      },
+      "board": {
+        "items": [
+          {
+            "ref": "c1",
+            "kind": "column",
+            "x": 0,
+            "y": 0,
+            "w": 260,
+            "title": {
+              "es": "Apuntes",
+              "en": "Notes"
+            }
+          },
+          {
+            "in": "c1",
+            "text": {
+              "es": "Un tema de la clase…",
+              "en": "A topic from class…"
+            }
+          },
+          {
+            "ref": "c2",
+            "kind": "column",
+            "x": 300,
+            "y": 0,
+            "w": 260,
+            "title": {
+              "es": "Tareas",
+              "en": "Assignments"
+            }
+          },
+          {
+            "in": "c2",
+            "text": {
+              "es": "- [ ] Entrega y fecha",
+              "en": "- [ ] Assignment and due date"
+            },
+            "color": "yellow"
+          },
+          {
+            "ref": "c3",
+            "kind": "column",
+            "x": 600,
+            "y": 0,
+            "w": 260,
+            "title": {
+              "es": "Exámenes",
+              "en": "Exams"
+            }
+          },
+          {
+            "in": "c3",
+            "text": {
+              "es": "Fecha: …\nTemas que entran…",
+              "en": "Date: …\nTopics covered…"
+            },
+            "color": "red"
+          },
+          {
+            "ref": "c4",
+            "kind": "column",
+            "x": 900,
+            "y": 0,
+            "w": 260,
+            "title": {
+              "es": "Material",
+              "en": "Resources"
+            }
+          },
+          {
+            "in": "c4",
+            "text": {
+              "es": "Libros, enlaces y PDFs…",
+              "en": "Books, links and PDFs…"
+            },
+            "color": "blue"
+          }
+        ]
+      }
+    },
+    {
+      "ref": "m2",
+      "kind": "board",
+      "x": 260,
+      "y": 110,
+      "title": {
+        "es": "Materia 2",
+        "en": "Course 2"
+      },
+      "board": {
+        "items": [
+          {
+            "ref": "c1",
+            "kind": "column",
+            "x": 0,
+            "y": 0,
+            "w": 260,
+            "title": {
+              "es": "Apuntes",
+              "en": "Notes"
+            }
+          },
+          {
+            "in": "c1",
+            "text": {
+              "es": "Un tema de la clase…",
+              "en": "A topic from class…"
+            }
+          },
+          {
+            "ref": "c2",
+            "kind": "column",
+            "x": 300,
+            "y": 0,
+            "w": 260,
+            "title": {
+              "es": "Tareas",
+              "en": "Assignments"
+            }
+          },
+          {
+            "in": "c2",
+            "text": {
+              "es": "- [ ] Entrega y fecha",
+              "en": "- [ ] Assignment and due date"
+            },
+            "color": "yellow"
+          },
+          {
+            "ref": "c3",
+            "kind": "column",
+            "x": 600,
+            "y": 0,
+            "w": 260,
+            "title": {
+              "es": "Exámenes",
+              "en": "Exams"
+            }
+          },
+          {
+            "in": "c3",
+            "text": {
+              "es": "Fecha: …\nTemas que entran…",
+              "en": "Date: …\nTopics covered…"
+            },
+            "color": "red"
+          },
+          {
+            "ref": "c4",
+            "kind": "column",
+            "x": 900,
+            "y": 0,
+            "w": 260,
+            "title": {
+              "es": "Material",
+              "en": "Resources"
+            }
+          },
+          {
+            "in": "c4",
+            "text": {
+              "es": "Libros, enlaces y PDFs…",
+              "en": "Books, links and PDFs…"
+            },
+            "color": "blue"
+          }
+        ]
+      }
+    },
+    {
+      "ref": "m3",
+      "kind": "board",
+      "x": 520,
+      "y": 110,
+      "title": {
+        "es": "Materia 3",
+        "en": "Course 3"
+      },
+      "board": {
+        "items": [
+          {
+            "ref": "c1",
+            "kind": "column",
+            "x": 0,
+            "y": 0,
+            "w": 260,
+            "title": {
+              "es": "Apuntes",
+              "en": "Notes"
+            }
+          },
+          {
+            "in": "c1",
+            "text": {
+              "es": "Un tema de la clase…",
+              "en": "A topic from class…"
+            }
+          },
+          {
+            "ref": "c2",
+            "kind": "column",
+            "x": 300,
+            "y": 0,
+            "w": 260,
+            "title": {
+              "es": "Tareas",
+              "en": "Assignments"
+            }
+          },
+          {
+            "in": "c2",
+            "text": {
+              "es": "- [ ] Entrega y fecha",
+              "en": "- [ ] Assignment and due date"
+            },
+            "color": "yellow"
+          },
+          {
+            "ref": "c3",
+            "kind": "column",
+            "x": 600,
+            "y": 0,
+            "w": 260,
+            "title": {
+              "es": "Exámenes",
+              "en": "Exams"
+            }
+          },
+          {
+            "in": "c3",
+            "text": {
+              "es": "Fecha: …\nTemas que entran…",
+              "en": "Date: …\nTopics covered…"
+            },
+            "color": "red"
+          },
+          {
+            "ref": "c4",
+            "kind": "column",
+            "x": 900,
+            "y": 0,
+            "w": 260,
+            "title": {
+              "es": "Material",
+              "en": "Resources"
+            }
+          },
+          {
+            "in": "c4",
+            "text": {
+              "es": "Libros, enlaces y PDFs…",
+              "en": "Books, links and PDFs…"
+            },
+            "color": "blue"
+          }
+        ]
+      }
+    },
+    {
+      "ref": "m4",
+      "kind": "board",
+      "x": 780,
+      "y": 110,
+      "title": {
+        "es": "Materia 4",
+        "en": "Course 4"
+      },
+      "board": {
+        "items": [
+          {
+            "ref": "c1",
+            "kind": "column",
+            "x": 0,
+            "y": 0,
+            "w": 260,
+            "title": {
+              "es": "Apuntes",
+              "en": "Notes"
+            }
+          },
+          {
+            "in": "c1",
+            "text": {
+              "es": "Un tema de la clase…",
+              "en": "A topic from class…"
+            }
+          },
+          {
+            "ref": "c2",
+            "kind": "column",
+            "x": 300,
+            "y": 0,
+            "w": 260,
+            "title": {
+              "es": "Tareas",
+              "en": "Assignments"
+            }
+          },
+          {
+            "in": "c2",
+            "text": {
+              "es": "- [ ] Entrega y fecha",
+              "en": "- [ ] Assignment and due date"
+            },
+            "color": "yellow"
+          },
+          {
+            "ref": "c3",
+            "kind": "column",
+            "x": 600,
+            "y": 0,
+            "w": 260,
+            "title": {
+              "es": "Exámenes",
+              "en": "Exams"
+            }
+          },
+          {
+            "in": "c3",
+            "text": {
+              "es": "Fecha: …\nTemas que entran…",
+              "en": "Date: …\nTopics covered…"
+            },
+            "color": "red"
+          },
+          {
+            "ref": "c4",
+            "kind": "column",
+            "x": 900,
+            "y": 0,
+            "w": 260,
+            "title": {
+              "es": "Material",
+              "en": "Resources"
+            }
+          },
+          {
+            "in": "c4",
+            "text": {
+              "es": "Libros, enlaces y PDFs…",
+              "en": "Books, links and PDFs…"
+            },
+            "color": "blue"
+          }
+        ]
+      }
+    },
+    {
+      "ref": "c1",
+      "kind": "column",
+      "x": 0,
+      "y": 300,
+      "w": 260,
+      "title": {
+        "es": "Esta semana",
+        "en": "This week"
+      }
+    },
+    {
+      "in": "c1",
+      "text": {
+        "es": "- [ ] Lo más urgente",
+        "en": "- [ ] The most urgent thing"
+      },
+      "color": "yellow"
+    },
+    {
+      "ref": "c2",
+      "kind": "column",
+      "x": 300,
+      "y": 300,
+      "w": 260,
+      "title": {
+        "es": "Fechas importantes",
+        "en": "Key dates"
+      }
+    },
+    {
+      "in": "c2",
+      "text": {
+        "es": "Fecha: …\nParcial, entrega o final…",
+        "en": "Date: …\nMidterm, assignment or final…"
+      },
+      "color": "red"
+    }
+  ]
+}

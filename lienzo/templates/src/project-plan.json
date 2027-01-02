@@ -1,0 +1,112 @@
+{
+  "id": "project-plan",
+  "category": "planning",
+  "title": {
+    "es": "Plan de proyecto",
+    "en": "Project plan"
+  },
+  "summary": {
+    "es": "Objetivo, entregables, hitos, riesgos y equipo",
+    "en": "Goal, deliverables, milestones, risks and team"
+  },
+  "keywords": {
+    "es": "proyecto plan alcance entregables",
+    "en": "project plan scope deliverables"
+  },
+  "items": [
+    {
+      "ref": "c1",
+      "kind": "column",
+      "x": 0,
+      "y": 0,
+      "w": 260,
+      "title": {
+        "es": "Objetivo",
+        "en": "Goal"
+      }
+    },
+    {
+      "in": "c1",
+      "text": {
+        "es": "Qué queremos lograr y para quién…",
+        "en": "What we want to achieve and for whom…"
+      },
+      "color": "yellow"
+    },
+    {
+      "ref": "c2",
+      "kind": "column",
+      "x": 300,
+      "y": 0,
+      "w": 260,
+      "title": {
+        "es": "Entregables",
+        "en": "Deliverables"
+      }
+    },
+    {
+      "in": "c2",
+      "text": {
+        "es": "- [ ] Primer entregable\n- [ ] Segundo entregable",
+        "en": "- [ ] First deliverable\n- [ ] Second deliverable"
+      }
+    },
+    {
+      "ref": "c3",
+      "kind": "column",
+      "x": 600,
+      "y": 0,
+      "w": 260,
+      "title": {
+        "es": "Hitos",
+        "en": "Milestones"
+      }
+    },
+    {
+      "in": "c3",
+      "text": {
+        "es": "Fecha: …\nQué se entrega…",
+        "en": "Date: …\nWhat is delivered…"
+      },
+      "color": "blue"
+    },
+    {
+      "ref": "c4",
+      "kind": "column",
+      "x": 900,
+      "y": 0,
+      "w": 260,
+      "title": {
+        "es": "Riesgos",
+        "en": "Risks"
+      }
+    },
+    {
+      "in": "c4",
+      "text": {
+        "es": "Qué puede salir mal y cómo lo evitamos…",
+        "en": "What can go wrong and how we avoid it…"
+      },
+      "color": "red"
+    },
+    {
+      "ref": "c5",
+      "kind": "column",
+      "x": 1200,
+      "y": 0,
+      "w": 260,
+      "title": {
+        "es": "Equipo",
+        "en": "Team"
+      }
+    },
+    {
+      "in": "c5",
+      "text": {
+        "es": "Quién hace qué…",
+        "en": "Who does what…"
+      },
+      "color": "green"
+    }
+  ]
+}

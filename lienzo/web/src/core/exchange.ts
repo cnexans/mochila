@@ -2,7 +2,7 @@
 // exchange format, Markdown outlines and archive import. Archives are encoded and decoded in memory.
 import { TextScale } from './elements'
 import { LienzoError } from './errors'
-import { Geometry } from './geometry'
+import { Geometry, Rect } from './geometry'
 import type { Placement } from './geometry'
 import { IdGenerator } from './identifiers'
 import type { JsonObject, JsonValue } from './json'
@@ -493,6 +493,8 @@ export function remapDeepLinks(text: string, map: ReadonlyMap<string, string>): 
 
 /** Spacing of the creation times of imported entities, in archive order (10 µs; 100 000 entities span 1 s). */
 export const IMPORT_TIME_STEP = 1e-5
+/** Space left between what a board holds and the cards inserted below it (`importArchive` with `into`). */
+export const INSERT_GAP = 80
 
 /**
  * Imports an archive with fresh ids under `parentId` (null = root board), optionally adding a ref card on
@@ -501,6 +503,7 @@ export const IMPORT_TIME_STEP = 1e-5
  */
 export function importArchive(
   w: Writer, archive: LienzoArchive, parentId: string | null, linkFrom: string | null = null, placement: Placement = { type: 'auto' },
+  into: string | null = null,
 ): ArchiveImportResult {
   const store = w.store
   if (parentId != null) {
@@ -508,6 +511,21 @@ export function importArchive(
     w.checkWritable(parentId)
   }
   if (linkFrom != null) store.requireBoard(linkFrom)
+  // `into`: the cards of the archive's root land on that board, below what it holds, instead of on a new board
+  // (templates); the archive's other boards become its sub-boards.
+  let shiftX = 0
+  let shiftY = 0
+  if (into != null) {
+    if (parentId != null || linkFrom != null) throw LienzoError.invalid('`into` cannot be combined with a parent or a link')
+    store.requireBoard(into)
+    w.checkWritable(into)
+    const incoming = Rect.boundingBox([...Geometry.frames(archive.items.filter((i) => i.boardId === archive.root)).values()])
+    const existing = Rect.boundingBox([...Geometry.frames(store.items(into)).values()])
+    if (incoming != null) {
+      shiftX = (existing ? existing.x : 0) - incoming.x
+      shiftY = (existing ? Rect.maxY(existing) + INSERT_GAP : 0) - incoming.y
+    }
+  }
   let assetCount = 0
   for (const a of archive.assets) {
     const b64 = a.data
@@ -518,7 +536,7 @@ export function importArchive(
     assetCount++
   }
   const map = new Map<string, string>()
-  for (const b of archive.boards) map.set(b.id, IdGenerator.make())
+  for (const b of archive.boards) map.set(b.id, into != null && b.id === archive.root ? into : IdGenerator.make())
   for (const i of archive.items) map.set(i.id, IdGenerator.make())
   for (const c of archive.connections) map.set(c.id, IdGenerator.make())
   const newId = (id: string): string => map.get(id)!
@@ -566,6 +584,7 @@ export function importArchive(
     if (!itemIndex.has(i.id)) itemIndex.set(i.id, k)
   })
   for (const b of ordered) {
+    if (into != null && b.id === archive.root) continue
     const n: Board = {
       ...b, id: newId(b.id), title: sanitizeBoardTitle(b.title),
       parentId: b.id === archive.root ? parentId : map.get(archiveParent.get(b.id) ?? archive.root) ?? null,
@@ -584,6 +603,9 @@ export function importArchive(
   // Columns first so membership targets exist.
   const sorted = [...archive.items].sort((a, b) => (a.kind === 'column' ? 0 : 1) - (b.kind === 'column' ? 0 : 1))
   const maxInt = Geometry.MAX_INTEGER_FIELD
+  const onRoot = (i: Item): boolean => into != null && i.boardId === archive.root
+  // Inserted cards stack above the cards the board already has.
+  const baseZ = into != null ? store.items(into).reduce((top, i) => Math.max(top, i.z), 0) : 0
   for (const i of sorted) {
     const newBoard = map.get(i.boardId)
     if (newBoard == null || !boardIds.has(i.boardId)) continue
@@ -593,9 +615,9 @@ export function importArchive(
     const member = i.kind !== 'column' && column != null && column.kind === 'column' && column.boardId === i.boardId
     const n = copyItem(i, {
       id: newId(i.id), boardId: newBoard, parentItemId: member ? map.get(column!.id) ?? null : null,
-      x: clampCoordinate(i.x), y: clampCoordinate(i.y),
+      x: clampCoordinate(onRoot(i) ? i.x + shiftX : i.x), y: clampCoordinate(onRoot(i) ? i.y + shiftY : i.y),
       // Stacking order within the integer range of every other entry point.
-      z: Math.min(Math.max(i.z, -maxInt), maxInt),
+      z: Math.min(Math.max(onRoot(i) ? i.z + baseZ : i.z, -maxInt), maxInt),
       w: Number.isFinite(i.w) && i.w > 0 ? Math.min(i.w, Geometry.MAX_SIZE) : itemKindDefaultWidth[i.kind],
       deleted: false, createdAt: createdAt(itemIndex.get(i.id)), version: 0,
     })
@@ -665,10 +687,10 @@ export function importArchive(
   })
   const newRoot = newId(archive.root)
   const rootCard = parentId != null ? addBoardCard(w, newRoot, parentId, placement, null) : null
-  w.reindexChildLink(newRoot)
+  if (into == null) w.reindexChildLink(newRoot)
   const refCard = linkFrom != null ? addRef(w, linkFrom, newRoot) : null
   return {
-    rootBoardId: newRoot, idMap: map, boardCount: ordered.length, itemCount, connectionCount, assetCount,
+    rootBoardId: newRoot, idMap: map, boardCount: into != null ? ordered.length - 1 : ordered.length, itemCount, connectionCount, assetCount,
     rootCardId: rootCard?.id ?? null, refCardId: refCard?.id ?? null,
   }
 }

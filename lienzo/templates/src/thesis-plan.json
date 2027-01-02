@@ -1,0 +1,105 @@
+{
+  "id": "thesis-plan",
+  "category": "study",
+  "title": {
+    "es": "Plan de tesis",
+    "en": "Thesis plan"
+  },
+  "summary": {
+    "es": "Pregunta, capítulos, fuentes y cronograma",
+    "en": "Question, chapters, sources and schedule"
+  },
+  "keywords": {
+    "es": "tesis tesina trabajo final investigación",
+    "en": "thesis dissertation final project research"
+  },
+  "items": [
+    {
+      "ref": "q",
+      "text": {
+        "es": "Pregunta de investigación: …",
+        "en": "Research question: …"
+      },
+      "x": 0,
+      "y": 0,
+      "element": "text",
+      "w": 900,
+      "fontSize": 28
+    },
+    {
+      "ref": "c1",
+      "kind": "column",
+      "x": 0,
+      "y": 110,
+      "w": 260,
+      "title": {
+        "es": "Capítulos",
+        "en": "Chapters"
+      }
+    },
+    {
+      "in": "c1",
+      "text": {
+        "es": "- [ ] Introducción\n- [ ] Marco teórico\n- [ ] Método\n- [ ] Resultados\n- [ ] Conclusiones",
+        "en": "- [ ] Introduction\n- [ ] Background\n- [ ] Method\n- [ ] Results\n- [ ] Conclusions"
+      }
+    },
+    {
+      "ref": "c2",
+      "kind": "column",
+      "x": 300,
+      "y": 110,
+      "w": 260,
+      "title": {
+        "es": "Fuentes",
+        "en": "Sources"
+      }
+    },
+    {
+      "in": "c2",
+      "text": {
+        "es": "Una fuente y por qué importa…",
+        "en": "A source and why it matters…"
+      },
+      "color": "blue"
+    },
+    {
+      "ref": "c3",
+      "kind": "column",
+      "x": 600,
+      "y": 110,
+      "w": 260,
+      "title": {
+        "es": "Cronograma",
+        "en": "Schedule"
+      }
+    },
+    {
+      "in": "c3",
+      "text": {
+        "es": "Mes: …\nQué tiene que estar escrito…",
+        "en": "Month: …\nWhat has to be written…"
+      },
+      "color": "yellow"
+    },
+    {
+      "ref": "c4",
+      "kind": "column",
+      "x": 900,
+      "y": 110,
+      "w": 260,
+      "title": {
+        "es": "Con mi director",
+        "en": "With my advisor"
+      }
+    },
+    {
+      "in": "c4",
+      "text": {
+        "es": "Preguntas para la próxima reunión…",
+        "en": "Questions for the next meeting…"
+      },
+      "color": "purple"
+    }
+  ]
+}

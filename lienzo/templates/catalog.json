@@ -1,0 +1,90 @@
+{
+  "categories": [
+    {
+      "id": "retros",
+      "title": {
+        "es": "Retros",
+        "en": "Retros"
+      }
+    },
+    {
+      "id": "planning",
+      "title": {
+        "es": "Planificación",
+        "en": "Planning"
+      }
+    },
+    {
+      "id": "prioritize",
+      "title": {
+        "es": "Priorizar",
+        "en": "Prioritize"
+      }
+    },
+    {
+      "id": "strategy",
+      "title": {
+        "es": "Estrategia",
+        "en": "Strategy"
+      }
+    },
+    {
+      "id": "ideas",
+      "title": {
+        "es": "Ideas",
+        "en": "Ideas"
+      }
+    },
+    {
+      "id": "diagrams",
+      "title": {
+        "es": "Diagramas",
+        "en": "Diagrams"
+      }
+    },
+    {
+      "id": "study",
+      "title": {
+        "es": "Estudio",
+        "en": "Study"
+      }
+    }
+  ],
+  "templates": [
+    "retro-start-stop-continue",
+    "retro-4ls",
+    "retro-mad-sad-glad",
+    "retro-rose-thorn-bud",
+    "retro-weekly",
+    "kanban",
+    "week",
+    "now-next-later",
+    "sprint-planning",
+    "okr",
+    "timeline",
+    "project-plan",
+    "pros-cons",
+    "problem-tree",
+    "mind-map",
+    "brainstorm",
+    "concept-map",
+    "fishbone",
+    "five-whys",
+    "flowchart",
+    "system-architecture",
+    "org-chart",
+    "semester-hub",
+    "reading-sheet",
+    "thesis-plan",
+    "exam-prep",
+    "meeting-notes"
+  ],
+  "featured": [
+    "retro-4ls",
+    "kanban",
+    "week",
+    "mind-map",
+    "semester-hub",
+    "flowchart"
+  ]
+}
