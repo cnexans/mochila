@@ -30,6 +30,18 @@ const CONNECT_DOT_REACH = 28
 
 const placeAt = (x: number, y: number): core.Placement => ({ type: 'at', x, y })
 const PLACE_AUTO: core.Placement = { type: 'auto' }
+const TEMPLATE_LANGUAGE_KEY = 'lienzo.templateLanguage'
+
+/** The language last chosen in the template gallery; otherwise English for an English browser, Spanish for the rest. */
+function storedTemplateLanguage(): core.TemplateLanguage {
+  try {
+    const stored = core.templateLanguageFrom(localStorage.getItem(TEMPLATE_LANGUAGE_KEY))
+    if (stored) return stored
+  } catch {
+    // No storage (private mode, tests): fall through to the browser's language.
+  }
+  return typeof navigator !== 'undefined' && /^en\b/i.test(navigator.language ?? '') ? 'en' : 'es'
+}
 
 /** Whether a note already is this element. */
 export function isElement(item: core.Item, preset: core.ElementPreset): boolean {
@@ -106,6 +118,10 @@ export class AppModel {
   readonly statusMessage = signal<StatusMessage | null>(null)
   /** «Elementos» is open. */
   readonly showsElements = signal(false)
+  /** The template gallery («Plantillas»). */
+  readonly showsTemplates = signal(false)
+  /** Language of the words of a template (remembered in this browser). */
+  readonly templateLanguage = signal<core.TemplateLanguage>(storedTemplateLanguage())
   readonly urlPrompt = signal<URLPromptKind | null>(null)
   readonly sidebarRenamingId = signal<string | null>(null)
   /** Folder whose sidebar row shows the rename field. */
@@ -1358,6 +1374,44 @@ export class AppModel {
     this.navigate(result.value.board.id)
     this.sidebarVisible.value = true
     this.sidebarRenamingId.value = result.value.board.id
+  }
+
+  setTemplateLanguage(language: core.TemplateLanguage): void {
+    this.templateLanguage.value = language
+    try {
+      localStorage.setItem(TEMPLATE_LANGUAGE_KEY, language)
+    } catch {
+      // Private mode: the choice lasts for this visit.
+    }
+  }
+
+  /**
+   * Puts a template on the current board (below what it holds) or on a new board, as one undo step, and shows it.
+   */
+  useTemplate(id: string, target: 'here' | 'new'): void {
+    const preset = core.Templates.named(id)
+    if (!preset) return
+    this.commitEditing()
+    const language = this.templateLanguage.value
+    const title = preset.title[language]
+    const boardId = target === 'here' ? this.currentBoardId.value : null
+    if (target === 'here' && boardId == null) return
+    const result = this.perform(`Plantilla «${title}»`, (w) =>
+      core.useTemplate(w, id, language, boardId != null ? { type: 'board', boardId } : { type: 'new', title: this.uniqueBoardTitle(title, null, null) }))
+    if (!result) return
+    this.showsTemplates.value = false
+    const use = result.value
+    if (use.createdBoard) {
+      this.navigate(use.boardId)
+      this.sidebarVisible.value = true
+      this.zoomToFit()
+    } else {
+      const added = new Set(use.result.idMap.values())
+      const frames = core.Geometry.frames(this.store.items(use.boardId))
+      const box = core.Rect.boundingBox([...frames.entries()].filter(([itemId]) => added.has(itemId)).map(([, r]) => r))
+      if (box) this.viewport.value = VP.fitting({ x: box.x, y: box.y, width: box.w, height: box.h }, this.canvasSize.value, 60, VP.minScale)
+    }
+    this.show(`Plantilla «${title}» añadida`)
   }
 
   renameBoard(id: string, raw: string): void {

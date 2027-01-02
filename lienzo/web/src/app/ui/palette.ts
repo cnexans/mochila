@@ -32,6 +32,7 @@ export type PaletteCommand =
   | { type: 'addImages' }
   | { type: 'search'; query: string }
   | { type: 'showInspector'; tab: InspectorTab }
+  | { type: 'showTemplates' }
   | { type: 'importArchive' }
   | { type: 'export'; format: ExportFormat }
 
@@ -160,6 +161,7 @@ export function paletteCommands(hasBoard: boolean): CommandRow[] {
   return [
     { icon: 'note', title: 'Nueva nota', command: { type: 'newNote', text: null }, available: hasBoard },
     { icon: 'elements', title: 'Elementos…', command: { type: 'showElements' }, available: hasBoard },
+    { icon: 'elements', title: 'Plantillas…', command: { type: 'showTemplates' }, available: true },
     { icon: 'column', title: 'Nueva columna', command: { type: 'newColumn' }, available: hasBoard },
     { icon: 'board', title: 'Nuevo sub-tablero', command: { type: 'newChildBoard', title: null }, available: hasBoard },
     { icon: 'link', title: 'Añadir enlace…', command: { type: 'addLink', url: null }, available: hasBoard },

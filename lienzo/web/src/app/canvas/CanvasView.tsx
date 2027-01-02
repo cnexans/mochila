@@ -14,6 +14,7 @@ import { ElementFrame, ElementGlyph, elementTextOffset } from './elements'
 import { ConnectionLabels, ConnectionsCanvas } from './ConnectionsLayer'
 import { NoteEditor, TitleEditor } from './editors'
 import { Minimap } from './Minimap'
+import { FeaturedTemplates } from '../ui/TemplatesPanel'
 import { installCanvasInput } from './pointer'
 
 /** Margin (screen points) around the visible area in which cards stay mounted. */
@@ -275,6 +276,7 @@ export function CanvasView() {
         <div class="canvas-empty" data-testid="canvas.empty">
           <div class="canvas-empty-title">Tablero vacío</div>
           <div>Doble clic para crear una nota. Pega o arrastra texto, enlaces, imágenes o un archivo .lienzo.</div>
+          <FeaturedTemplates />
         </div>
       ) : null}
       <ZoomControl />
