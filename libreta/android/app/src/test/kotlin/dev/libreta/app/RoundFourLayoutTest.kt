@@ -45,14 +45,14 @@ class RoundFourLayoutTest {
         val first = dev.libreta.core.VectorPath(fill.path.commands.take(6)).controlBounds!!
         assertEquals("dot radius ${PaperSwatch.MIN_DOT} dp", 2 * PaperSwatch.MIN_DOT, first.w * dots.zoom, 1e-6)
         // Lines at least 0.75 dp.
-        for (t in listOf(PaperTemplate.RULED_MEDIUM, PaperTemplate.GRID_5, PaperTemplate.GRID_10, PaperTemplate.STAFF)) {
+        for (t in listOf(PaperTemplate.RULED_MEDIUM, PaperTemplate.GRID_5, PaperTemplate.GRID_10, PaperTemplate.STAFF) + PaperTemplate.entries.filter { it.isSecondGeneration }) {
             val s = swatch(t)
             val strokes = s.items.filterIsInstance<DisplayItem.Stroke>()
             assertTrue("$t has lines", strokes.isNotEmpty())
             for (st in strokes) assertTrue("$t line ${st.style.width * s.zoom} dp", st.style.width * s.zoom >= PaperSwatch.MIN_LINE - 1e-9)
         }
         // «Lisa» and «Cornell» show the whole page; a large preview may show it whole too.
-        for (t in listOf(PaperTemplate.BLANK, PaperTemplate.CORNELL)) assertEquals(PaperSize.A5.portraitSize!!.width, swatch(t).region.w, 1e-9)
+        for (t in PaperSwatch.WHOLE_PAGE_TEMPLATES) assertEquals(PaperSize.A5.portraitSize!!.width, swatch(t).region.w, 1e-9)
         val large = PaperSwatch(PaperSpec.standard(PaperTemplate.DOTS, PaperColor.ORGANIC, PaperSize.A4), 120.0, 2.625, wholePage = true)
         assertEquals(PaperSize.A4.portraitSize!!.width, large.region.w, 1e-9)
         assertTrue(PaperGeometry.layout(PaperSpec.standard(PaperTemplate.BLANK, PaperColor.ORGANIC, PaperSize.A5)).lines.isEmpty())
