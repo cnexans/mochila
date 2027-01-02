@@ -45,7 +45,16 @@ const val MILLISECONDS_PER_DAY: Long = 86_400_000
 object LibretaVersion {
     const val CURRENT = "0.2.0"
     val schema: Int get() = Schema.migrations.size
-    const val EXCHANGE = 1
+
+    /**
+     * Newest `.libreta` format version read and written. 3 is format 1 with second-generation paper templates; 2 was
+     * never released (the corpus pins it as a version to refuse).
+     */
+    const val EXCHANGE = 3
+    val readableExchanges = setOf(1L, 3L)
+
+    /** The version written for an archive with these papers: 1 unless one of them needs a newer Libreta. */
+    fun exchange(papers: List<PaperSpec>): Int = if (papers.any { it.template.isSecondGeneration }) 3 else 1
 }
 
 /**

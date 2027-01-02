@@ -9,6 +9,7 @@ import dev.libreta.core.LibretaStore
 import dev.libreta.core.SyncDocumentKind
 import dev.libreta.core.SyncIncomingAsset
 import dev.libreta.core.SyncNotebookImage
+import dev.libreta.core.PaperTemplate
 import dev.libreta.core.SyncStructure
 import dev.libreta.core.folder
 import dev.libreta.core.moveFolder
@@ -104,15 +105,23 @@ class LibretaSyncApplier(val exporter: LibretaSyncExporter, var probe: LibretaDi
         }
         val rootDesc = m.records.firstOrNull { it.id == rootId } ?: throw fail("manifest.root")
         val rootJson = byId.getValue(rootId)
-        when (rootDesc.type) {
-            SyncStructure.FOLDER.syncTypeID -> {
+        // The record's type must be the one its paper template travels with; a template this build does not know asks for
+        // an update.
+        fun checkPaper(s: SyncStructure, type: String, paper: JsonValue?, path: String) {
+            val raw = paper?.get("template")?.stringValue ?: throw fail(path)
+            val t = PaperTemplate.of(raw) ?: throw SyncAdapterException(SyncErrorCode.UNSUPPORTED_TYPE, path)
+            if (s.syncTypeID(t) != type) throw fail(path)
+        }
+        when (SyncStructure.fromSyncTypeID(rootDesc.type)) {
+            SyncStructure.FOLDER -> {
                 if (m.records.size != 1 || rootJson.objectValue?.keys != setOf("id", "title", "parentId")) throw fail("records")
                 return Decoded(SyncDocumentKind.FOLDER).apply {
                     folderTitle = rootJson["title"]?.stringValue ?: throw fail("records.title")
                     folderParent = logicalField(rootJson, "parentId", "records.parentId")
                 }
             }
-            SyncStructure.NOTEBOOK.syncTypeID -> {
+            SyncStructure.NOTEBOOK -> {
+                checkPaper(SyncStructure.NOTEBOOK, rootDesc.type, rootJson["defaultPaper"], "records.defaultPaper")
                 val d = Decoded(SyncDocumentKind.NOTEBOOK)
                 d.notebookJson = rootJson
                 logicalField(rootJson, "folderId", "records.folderId")
@@ -132,10 +141,11 @@ class LibretaSyncApplier(val exporter: LibretaSyncExporter, var probe: LibretaDi
                 val pageIds = HashSet<WireUuid>()
                 for ((i, desc) in m.records.withIndex()) {
                     val j = byId.getValue(desc.id)
-                    when (desc.type) {
-                        SyncStructure.NOTEBOOK.syncTypeID -> if (desc.id != rootId) throw fail("records[$i].type")
-                        SyncStructure.PDF.syncTypeID -> {}
-                        SyncStructure.PAGE.syncTypeID -> {
+                    when (SyncStructure.fromSyncTypeID(desc.type)) {
+                        SyncStructure.NOTEBOOK -> if (desc.id != rootId) throw fail("records[$i].type")
+                        SyncStructure.PDF -> {}
+                        SyncStructure.PAGE -> {
+                            checkPaper(SyncStructure.PAGE, desc.type, j["paper"], "records[$i].paper")
                             if (logicalField(j, "notebookId", "records[$i].notebookId") != rootId || rootId !in desc.refs) {
                                 throw fail("records[$i].notebookId")
                             }

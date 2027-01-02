@@ -125,6 +125,24 @@ final class AssetExchangeTests: LibretaTestCase {
         return try JSONValue.parse(text)
     }
 
+    /// A second-generation paper (page or default) marks the file as newer, so earlier versions ask for an update; any
+    /// other notebook is written exactly as before, version 1.
+    func test_newPapersRaiseTheExchangeVersion() throws {
+        func version(_ paper: PaperSpec, page: PaperSpec? = nil) throws -> Int? {
+            let n = try store.createNotebook(title: "Papel", paper: paper)
+            if let page { try store.addPage(notebookId: n.id, paper: page) }
+            let data = try store.exportNotebook(n.id)
+            let copy = try store.importNotebook(data).notebook
+            XCTAssertEqual(copy.defaultPaper, paper)
+            XCTAssertEqual(try store.pages(notebookId: copy.id).map(\.paper), [paper] + (page.map { [$0] } ?? []))
+            return try JSONValue.parse(data)["version"]?.intValue
+        }
+        let old = PaperSpec(template: .cornell, color: .white, size: .a4), new = PaperSpec(template: .guitarTab, color: .black, size: .a5)
+        XCTAssertEqual(try version(old), 1)
+        XCTAssertEqual(try version(new), 3)
+        XCTAssertEqual(try version(old, page: new), 3)
+    }
+
     func test_importRejectsMalformedFilesInSpanish() throws {
         let n = try richNotebook()
         let good = try JSONValue.parse(try store.exportNotebook(n.id)).objectValue!

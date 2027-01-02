@@ -148,7 +148,7 @@ fun LibretaStore.exportNotebook(id: String, out: OutputStream) {
             if (i > 0) text(",")
             out.write(CanonicalJson.bytes(LibretaArchive.pageJson(p)))
         }
-        text("],\"version\":${CanonicalJson.string(LibretaVersion.EXCHANGE.json)}}")
+        text("],\"version\":${CanonicalJson.string(LibretaVersion.exchange(listOf(n.defaultPaper) + pages.map { it.paper }).json)}}")
     }
 }
 
@@ -249,7 +249,7 @@ private fun LibretaStore.importArchive(
     if (obj == null || obj["format"]?.stringValue != LibretaArchive.FORMAT) invalid("El archivo no es una libreta (.libreta)")
     val version = obj["version"]?.longValue
     if (version == null || version < 1) invalid("El archivo .libreta no indica una versión válida")
-    if (version > LibretaVersion.EXCHANGE) invalid("El archivo .libreta es de una versión más nueva ($version)", hint = "Actualiza Libreta")
+    if (version !in LibretaVersion.readableExchanges) invalid("El archivo .libreta es de una versión más nueva ($version)", hint = "Actualiza Libreta")
     val nbr = JsonReader(obj["notebook"], "libreta")
     // `elements` was spooled while parsing (an empty array stands in for it).
     val pagesJson = obj["pages"]?.arrayValue

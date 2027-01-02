@@ -114,7 +114,7 @@ fun LibretaStore.exportPages(notebookId: String, pageIds: List<String>, append: 
             if (i > 0) text(",")
             out.write(CanonicalJson.bytes(LibretaArchive.pageJson(p)))
         }
-        text("],\"version\":${CanonicalJson.string(LibretaVersion.EXCHANGE.json)}}")
+        text("],\"version\":${CanonicalJson.string(LibretaVersion.exchange(listOf(n.defaultPaper) + pages.map { it.paper }).json)}}")
     }
 }
 

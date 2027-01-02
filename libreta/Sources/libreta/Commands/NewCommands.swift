@@ -10,7 +10,7 @@ struct NewCommand: ParsableCommand {
 
 /// Paper options shared by `new notebook` and `new page`.
 struct PaperOptions: ParsableArguments {
-    @Option(help: "Template: blank, ruled-narrow, ruled-medium, ruled-wide, grid-5, grid-10, dots, cornell, staff, isometric.")
+    @Option(help: "Template: \(PaperTemplate.allCases.map(\.rawValue).joined(separator: ", ")).")
     var template: String?
     @Option(name: .customLong("paper-color"), help: "Paper color: white, organic, yellow, black.") var paperColor: String?
     @Option(help: "Size: a4, letter, a5, legal.") var size: String?

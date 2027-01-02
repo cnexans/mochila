@@ -425,7 +425,7 @@ class LibretaSyncAdapter(
         }
 
         val SUPPORTED_TYPES: List<String> =
-            (SyncStructure.entries.map { it.syncTypeID } + ElementKind.entries.map { it.syncTypeID })
+            (SyncStructure.allSyncTypeIDs + ElementKind.entries.map { it.syncTypeID })
                 .sortedWith { a, b -> if (SyncWire.precedes(a, b)) -1 else if (SyncWire.precedes(b, a)) 1 else 0 }
     }
 }

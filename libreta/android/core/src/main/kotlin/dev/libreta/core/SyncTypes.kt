@@ -24,7 +24,29 @@ enum class SyncStructure {
             PDF -> "libreta.pdf.v1"
         }
 
+    /** The type of this record when it carries [paper]. */
+    fun syncTypeID(paper: PaperTemplate): String = when {
+        !paper.isSecondGeneration -> syncTypeID
+        this == NOTEBOOK -> NEW_PAPER_NOTEBOOK_SYNC_TYPE_ID
+        this == PAGE -> NEW_PAPER_PAGE_SYNC_TYPE_ID
+        else -> syncTypeID
+    }
+
     companion object {
-        fun fromSyncTypeID(id: String): SyncStructure? = entries.firstOrNull { it.syncTypeID == id }
+        /**
+         * Notebooks (default paper) and pages whose paper is a second-generation template: versions that cannot draw it
+         * refuse the document and ask for an update.
+         */
+        const val NEW_PAPER_NOTEBOOK_SYNC_TYPE_ID = "libreta.notebook.v2"
+        const val NEW_PAPER_PAGE_SYNC_TYPE_ID = "libreta.page.v2"
+
+        val allSyncTypeIDs: List<String>
+            get() = entries.map { it.syncTypeID } + NEW_PAPER_NOTEBOOK_SYNC_TYPE_ID + NEW_PAPER_PAGE_SYNC_TYPE_ID
+
+        fun fromSyncTypeID(id: String): SyncStructure? = when (id) {
+            NEW_PAPER_NOTEBOOK_SYNC_TYPE_ID -> NOTEBOOK
+            NEW_PAPER_PAGE_SYNC_TYPE_ID -> PAGE
+            else -> entries.firstOrNull { it.syncTypeID == id }
+        }
     }
 }

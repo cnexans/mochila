@@ -185,7 +185,7 @@ extension LibretaStore {
                 if i > 0 { try text(",") }
                 try out.write(CanonicalJSON.data(LibretaArchive.pageJSON(p)))
             }
-            try text("],\"version\":\(CanonicalJSON.string(.int(LibretaVersion.exchange)))}")
+            try text("],\"version\":\(CanonicalJSON.string(.int(LibretaVersion.exchange(for: [n.defaultPaper] + pages.map(\.paper)))))}")
         }
     }
 
@@ -281,7 +281,7 @@ extension LibretaStore {
         guard let version = obj["version"]?.intValue, version >= 1 else {
             throw LibretaError(.invalid, "El archivo .libreta no indica una versión válida")
         }
-        guard version <= LibretaVersion.exchange else {
+        guard LibretaVersion.readableExchanges.contains(version) else {
             throw LibretaError(.invalid, "El archivo .libreta es de una versión más nueva (\(version))", hint: "Actualiza Libreta")
         }
         let nbr = try JSONReader(obj["notebook"], "libreta")

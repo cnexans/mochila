@@ -156,6 +156,32 @@ final class LibretaSyncServiceTests: XCTestCase {
         XCTAssertEqual(again.bytes, 0)
     }
 
+    /// A notebook with a second-generation paper needs `libreta.page.v2`: an earlier build refuses only that notebook and
+    /// asks for an update; after it, the paper arrives as it is.
+    func testNewPaperBlocksOnlyThatNotebookUntilUpgrade() async throws {
+        let a = try SyncLibrary("a", root: root), b = try SyncLibrary("b", root: root)
+        try pair(a, b)
+        let plain = try a.store.createNotebook(title: "Simple")
+        let paper = PaperSpec(template: .guitarTab, color: .yellow, size: .letter)
+        let tab = try a.store.createNotebook(title: "Guitarra", paper: paper)
+        b.service.adapter.supportedTypes.removeAll { $0.hasPrefix("libreta.") && $0.hasSuffix(".v2") }
+        try a.service.propose(peer: b.pin, roots: [try a.service.root(notebook: plain.id), try a.service.root(notebook: tab.id)])
+        try b.service.approve(peer: a.pin)
+        let old = await run(a, b)
+        XCTAssertEqual(old.a.sent.values.filter { $0 == .committed }.count, 1)
+        XCTAssertTrue(old.a.sent.values.contains { "\($0)".contains("unsupportedType") }, "\(old.a.sent)")
+        XCTAssertEqual(try b.notebooks(titled: "Simple").count, 1)
+        XCTAssertTrue(try b.notebooks(titled: "Guitarra").isEmpty)
+
+        b.service.adapter.supportedTypes = LibretaSyncAdapter.supportedTypes
+        _ = await run(a, b)
+        let received = try XCTUnwrap(b.notebooks(titled: "Guitarra").first)
+        XCTAssertEqual(received.defaultPaper, paper)
+        XCTAssertEqual(try b.store.pages(notebookId: received.id).map(\.paper), [paper])
+        let again = await run(a, b)
+        XCTAssertEqual(again.bytes, 0)
+    }
+
     /// Live page keys of a notebook, in display order.
     func liveKeys(_ lib: SyncLibrary, _ n: Notebook) throws -> [String] { try lib.store.pages(notebookId: n.id).map(\.sortKey) }
 

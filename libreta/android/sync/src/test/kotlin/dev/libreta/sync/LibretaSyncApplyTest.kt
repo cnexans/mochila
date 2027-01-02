@@ -42,6 +42,7 @@ import dev.libreta.core.trashFolder
 import dev.libreta.core.trashNotebook
 import dev.mochila.sync.Sha256Hex
 import dev.mochila.sync.SyncAdapterException
+import dev.mochila.sync.SyncErrorCode
 import dev.mochila.sync.SyncApplyOutcome
 import dev.mochila.sync.SyncAssetRef
 import dev.mochila.sync.SyncExportedRevision
@@ -192,6 +193,20 @@ class LibretaSyncApplyTest {
         assertEquals(SyncHeadKind.DELETE, del.manifest.kind)
         applier.apply(staged(del))
         assertNotNull(target.notebook(local)?.deletedAt)
+    }
+
+    /** A page names the type its paper travels with; a template this build does not know asks for an update. */
+    @Test
+    fun paperTemplateAndRecordTypeMustAgree() {
+        val nb = nbRevision()
+        for ((t, code) in listOf("legal-pad" to SyncErrorCode.INVALID_OBJECT, "papel-del-futuro" to SyncErrorCode.UNSUPPORTED_TYPE)) {
+            val r = mutate(nb, "libreta.page.v1") {
+                it["paper"] = JsonValue.Obj(LinkedHashMap(it["paper"]!!.objectValue!!).apply { put("template", JsonValue.Str(t)) })
+            }
+            assertRejected(r)
+            val e = runCatching { applier.validate(staged(r)) }.exceptionOrNull() as SyncAdapterException
+            assertEquals(t, code, e.code)
+        }
     }
 
     @Test

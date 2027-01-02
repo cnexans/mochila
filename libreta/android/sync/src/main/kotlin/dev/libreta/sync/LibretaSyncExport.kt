@@ -148,7 +148,7 @@ class LibretaSyncExporter(
             "createdAt" to n.createdAt.json, "updatedAt" to n.updatedAt.json, "sortKey" to n.sortKey.json, "folderId" to folder,
         )
         records += LibretaSyncRecord(
-            doc, SyncStructure.NOTEBOOK.syncTypeID, payload(nbJson), emptyList(),
+            doc, SyncStructure.NOTEBOOK.syncTypeID(n.defaultPaper.template), payload(nbJson), emptyList(),
             n.cover.imageAssetId?.let { listOf(assetRef(it)) } ?: emptyList(),
         )
         val pdfs = HashMap<String, WireUuid>()
@@ -174,7 +174,7 @@ class LibretaSyncExporter(
                 "background" to p.background.json, "bookmarked" to p.bookmarked.json, "createdAt" to p.createdAt.json,
                 "updatedAt" to p.updatedAt.json,
             )
-            records += LibretaSyncRecord(pl, SyncStructure.PAGE.syncTypeID, payload(pageJson), refs, assets)
+            records += LibretaSyncRecord(pl, SyncStructure.PAGE.syncTypeID(p.paper.template), payload(pageJson), refs, assets)
             for (e in store.elements(p.id)) {
                 val el = logical(LibretaSyncKind.ELEMENT, e.id)
                 val o = LinkedHashMap((e.copy(content = e.content.keepingGrain(e.id)).json as JsonValue.Obj).fields)

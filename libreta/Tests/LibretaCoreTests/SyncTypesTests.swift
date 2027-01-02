@@ -22,13 +22,19 @@ final class SyncTypesTests: XCTestCase {
             .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
             .appendingPathComponent("conformance/sync-structural-types.txt")
         let expected = try String(contentsOf: file, encoding: .utf8).split(separator: "\n").map(String.init)
-        XCTAssertEqual(SyncStructure.allCases.map(\.syncTypeID).sorted(), expected)
+        XCTAssertEqual(SyncStructure.allSyncTypeIDs.sorted(), expected)
         for s in SyncStructure.allCases {
             XCTAssertEqual(SyncStructure.fromSyncTypeID(s.syncTypeID), s)
             XCTAssertNil(ElementKind.fromSyncTypeID(s.syncTypeID))
         }
-        for id in ["", "libreta.stroke.v1", "libreta.page.v2", "lienzo.root.v1"] {
+        for id in ["", "libreta.stroke.v1", "libreta.page.v3", "libreta.folder.v2", "lienzo.root.v1"] {
             XCTAssertNil(SyncStructure.fromSyncTypeID(id))
         }
+        for t in PaperTemplate.allCases {
+            XCTAssertEqual(SyncStructure.page.syncTypeID(paper: t), t.isSecondGeneration ? "libreta.page.v2" : "libreta.page.v1")
+            XCTAssertEqual(SyncStructure.notebook.syncTypeID(paper: t), t.isSecondGeneration ? "libreta.notebook.v2" : "libreta.notebook.v1")
+        }
+        XCTAssertEqual(SyncStructure.fromSyncTypeID("libreta.page.v2"), .page)
+        XCTAssertEqual(SyncStructure.fromSyncTypeID("libreta.notebook.v2"), .notebook)
     }
 }
