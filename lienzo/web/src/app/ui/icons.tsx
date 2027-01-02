@@ -18,6 +18,7 @@ export const IconImage = (p: P) => <Svg {...p}><rect x="3.5" y="5" width="17" he
 export const IconVideo = (p: P) => <Svg {...p}><rect x="3.5" y="5.5" width="17" height="13" rx="2.5" /><path d="m10.5 9.5 4 2.5-4 2.5z" fill="currentColor" /></Svg>
 export const IconColumn = (p: P) => <Svg {...p}><rect x="3.5" y="5" width="17" height="14" rx="2.5" /><path d="M9.2 5v14M14.8 5v14" /></Svg>
 export const IconElements = (p: P) => <Svg {...p}><rect x="4" y="4" width="11" height="11" rx="2" /><circle cx="14.5" cy="14.5" r="5.5" /></Svg>
+export const IconTemplates = (p: P) => <Svg {...p}><rect x="4" y="4" width="16" height="16" rx="2.5" /><path d="M4 9.5h16M10 9.5V20" /></Svg>
 export const IconBoard = (p: P) => <Svg {...p}><rect x="4" y="4" width="7" height="7" rx="1.5" /><rect x="13" y="4" width="7" height="7" rx="1.5" /><rect x="4" y="13" width="7" height="7" rx="1.5" /><rect x="13" y="13" width="7" height="7" rx="1.5" /></Svg>
 export const IconFolder = (p: P) => <Svg {...p}><path d="M3.5 7.5A1.5 1.5 0 0 1 5 6h4.2l2 2.2H19a1.5 1.5 0 0 1 1.5 1.5v8.3A1.5 1.5 0 0 1 19 19.5H5A1.5 1.5 0 0 1 3.5 18z" /></Svg>
 export const IconFolderPlus = (p: P) => <Svg {...p}><path d="M3.5 7.5A1.5 1.5 0 0 1 5 6h4.2l2 2.2H19a1.5 1.5 0 0 1 1.5 1.5v8.3A1.5 1.5 0 0 1 19 19.5H5A1.5 1.5 0 0 1 3.5 18z" /><path d="M12 11v5.5M9.25 13.75h5.5" /></Svg>

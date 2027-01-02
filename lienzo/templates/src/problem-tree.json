@@ -1,0 +1,116 @@
+{
+  "id": "problem-tree",
+  "category": "strategy",
+  "title": {
+    "es": "Árbol de problemas",
+    "en": "Problem tree"
+  },
+  "summary": {
+    "es": "Causas abajo, problema al centro, efectos arriba",
+    "en": "Causes below, problem in the middle, effects above"
+  },
+  "keywords": {
+    "es": "árbol problemas causas efectos raíz",
+    "en": "problem tree causes effects root"
+  },
+  "items": [
+    {
+      "ref": "e0",
+      "text": {
+        "es": "Efecto 1\nQué provoca el problema…",
+        "en": "Effect 1\nWhat the problem leads to…"
+      },
+      "x": 0,
+      "y": 0,
+      "color": "red"
+    },
+    {
+      "ref": "e1",
+      "text": {
+        "es": "Efecto 2\nQué provoca el problema…",
+        "en": "Effect 2\nWhat the problem leads to…"
+      },
+      "x": 280,
+      "y": 0,
+      "color": "red"
+    },
+    {
+      "ref": "e2",
+      "text": {
+        "es": "Efecto 3\nQué provoca el problema…",
+        "en": "Effect 3\nWhat the problem leads to…"
+      },
+      "x": 560,
+      "y": 0,
+      "color": "red"
+    },
+    {
+      "ref": "p",
+      "text": {
+        "es": "Problema central\nUna frase clara…",
+        "en": "Core problem\nOne clear sentence…"
+      },
+      "x": 270,
+      "y": 220,
+      "element": "rectangle",
+      "color": "yellow",
+      "w": 240
+    },
+    {
+      "ref": "c0",
+      "text": {
+        "es": "Causa 1\nPor qué pasa…",
+        "en": "Cause 1\nWhy it happens…"
+      },
+      "x": 0,
+      "y": 440,
+      "color": "blue"
+    },
+    {
+      "ref": "c1",
+      "text": {
+        "es": "Causa 2\nPor qué pasa…",
+        "en": "Cause 2\nWhy it happens…"
+      },
+      "x": 280,
+      "y": 440,
+      "color": "blue"
+    },
+    {
+      "ref": "c2",
+      "text": {
+        "es": "Causa 3\nPor qué pasa…",
+        "en": "Cause 3\nWhy it happens…"
+      },
+      "x": 560,
+      "y": 440,
+      "color": "blue"
+    }
+  ],
+  "connections": [
+    {
+      "from": "c0",
+      "to": "p"
+    },
+    {
+      "from": "c1",
+      "to": "p"
+    },
+    {
+      "from": "c2",
+      "to": "p"
+    },
+    {
+      "from": "p",
+      "to": "e0"
+    },
+    {
+      "from": "p",
+      "to": "e1"
+    },
+    {
+      "from": "p",
+      "to": "e2"
+    }
+  ]
+}

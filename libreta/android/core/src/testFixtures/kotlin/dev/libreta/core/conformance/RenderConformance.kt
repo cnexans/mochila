@@ -92,7 +92,9 @@ object RenderConformance {
         }
         "paper.layout" -> layoutJson(PaperGeometry.layout(PaperSpec.fromJson(input["paper"]), input["visibleRect"]?.let { rect(it) }))
         "paper.items" -> DisplayListJson.items(PaperGeometry.items(PaperSpec.fromJson(input["paper"]), input["visibleRect"]?.let { rect(it) }))
-        "paper.itemsHash" -> paperHashes()
+        "paper.itemsHash" -> paperHashes(
+            input["templates"]?.arrayValue?.map { PaperTemplate.of(it.stringValue!!)!! } ?: PaperTemplate.firstGeneration,
+        )
         // Covers
         "cover.variants" -> JsonValue.Obj(
             CoverDesign.entries.associate { d ->
@@ -300,11 +302,11 @@ object RenderConformance {
         )
     }
 
-    /** The 320 paper combinations (no margin line): `"<lines>/<dots>/<sha256 of its items, 16 hex>"`, and the sha256 of all. */
-    fun paperHashes(): JsonValue {
+    /** Every paper combination of the templates (the 10 first ones give 320; no margin line): `"<lines>/<dots>/<sha256 of its items, 16 hex>"`, and the sha256 of all. */
+    fun paperHashes(templates: List<PaperTemplate>): JsonValue {
         val combos = linkedMapOf<String, JsonValue>()
         val all = ArrayList<JsonValue>()
-        for (t in PaperTemplate.entries) {
+        for (t in templates) {
             for (c in PaperColor.entries) {
                 for (s in PaperSize.standard) {
                     for (o in PaperOrientation.entries) {

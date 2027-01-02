@@ -132,7 +132,7 @@ public final class LibretaSyncExporter {
             "id": .string(doc.string), "title": .string(n.title), "cover": n.cover.json, "defaultPaper": n.defaultPaper.json,
             "createdAt": .int64(n.createdAt), "updatedAt": .int64(n.updatedAt), "sortKey": .string(n.sortKey), "folderId": folder,
         ])
-        records.append(LibretaSyncRecord(id: doc, type: SyncStructure.notebook.syncTypeID, payload: Self.payload(nbJSON), refs: [],
+        records.append(LibretaSyncRecord(id: doc, type: SyncStructure.notebook.syncTypeID(paper: n.defaultPaper.template), payload: Self.payload(nbJSON), refs: [],
                                          assets: try n.cover.imageAssetId.map { [try assetRef($0)] } ?? []))
         var pdfs: [String: WireUUID] = [:]
         for p in try store.pages(notebookId: n.id) {
@@ -158,7 +158,7 @@ public final class LibretaSyncExporter {
                 "background": p.background.json, "bookmarked": .bool(p.bookmarked), "createdAt": .int64(p.createdAt),
                 "updatedAt": .int64(p.updatedAt),
             ])
-            records.append(LibretaSyncRecord(id: pl, type: SyncStructure.page.syncTypeID, payload: Self.payload(pageJSON),
+            records.append(LibretaSyncRecord(id: pl, type: SyncStructure.page.syncTypeID(paper: p.paper.template), payload: Self.payload(pageJSON),
                                              refs: refs, assets: assets))
             for e in try store.elements(pageId: p.id) {
                 let el = try logical(LibretaSyncKind.element, e.id)

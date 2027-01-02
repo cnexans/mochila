@@ -14,11 +14,11 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** CA11: the 320 paper combinations render from the core's geometry; a paper change keeps content in place. */
+/** CA11: the 512 paper combinations render from the core's geometry; a paper change keeps content in place. */
 @RunWith(AndroidJUnit4::class)
 class PaperTest : EditorTestBase() {
     @Test
-    fun ca11_all320PaperCombinationsRender() {
+    fun ca11_allPaperCombinationsRender() {
         openEditor()
         val render = model.render
         var n = 0
@@ -35,7 +35,7 @@ class PaperTest : EditorTestBase() {
             bmp.recycle()
             n++
         }
-        assertEquals(320, n)
+        assertEquals(512, n)
     }
 
     @Test

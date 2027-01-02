@@ -275,12 +275,19 @@ object PaperGeometry {
     const val POINTS_PER_MILLIMETER = 72.0 / 25.4
     const val KAPPA = 0.5522847498307936
 
+    /** Spacing in mm of the templates with writing rules (role RULE): typed and converted text sits on them. */
     fun ruleSpacing(t: PaperTemplate): Double? = when (t) {
         PaperTemplate.RULED_NARROW -> 6.0
         PaperTemplate.RULED_MEDIUM -> 7.1
         PaperTemplate.RULED_WIDE -> 8.7
+        PaperTemplate.COLUMNS_2, PaperTemplate.COLUMNS_3 -> 7.1
+        PaperTemplate.LEGAL_PAD -> 8.7
         else -> null
     }
+
+    /** Templates with the optional margin line («Línea de margen»). */
+    fun allowsMargin(t: PaperTemplate): Boolean =
+        t == PaperTemplate.RULED_NARROW || t == PaperTemplate.RULED_MEDIUM || t == PaperTemplate.RULED_WIDE
 
     object Metrics {
         const val RULE_TOP = 25.0
@@ -299,6 +306,22 @@ object PaperGeometry {
         const val STAVES_PORTRAIT = 10
         const val STAVES_LANDSCAPE = 6
         const val ISO_ROW = 0.8660254037844386
+        const val CARD_COLUMNS_PORTRAIT = 2
+        const val CARD_ROWS_PORTRAIT = 4
+        const val CARD_COLUMNS_LANDSCAPE = 3
+        const val CARD_ROWS_LANDSCAPE = 3
+        const val CARD_HEADING = 14.0
+        const val CARD_INSET = 6.0
+        const val LEGAL_MARGIN_X = 31.75
+        const val LEGAL_MARGIN_GAP = 1.5
+        const val CALLIGRAPHY_X_HEIGHT = 6.0
+        const val CALLIGRAPHY_EXTENDER = 9.0
+        const val CALLIGRAPHY_PITCH = 28.0
+        const val CALLIGRAPHY_SLANT_STEP = 10.0
+        const val CALLIGRAPHY_SLANT = 0.7002075382097097
+        const val TAB_GAP = 3.0
+        const val TABS_PORTRAIT = 8
+        const val TABS_LANDSCAPE = 5
     }
 
     fun lineWidth(role: PaperLineRole): Double = when (role) {
@@ -344,18 +367,35 @@ object PaperGeometry {
         val h = paper.height
         val lines = ArrayList<PaperLine>()
         val dots = ArrayList<PaperDot>()
+        fun addRules(s: Double) {
+            val limit = h - Metrics.RULE_BOTTOM_MIN * mm
+            var k = 0
+            while (true) {
+                val y = (Metrics.RULE_TOP + k.toDouble() * s) * mm
+                if (y > limit) break
+                lines.add(PaperLine(Point(0.0, y), Point(w, y), PaperLineRole.RULE))
+                k++
+            }
+        }
+        // `n` systems of `count` lines `gap` mm apart, evenly spaced between the staff margins.
+        fun addStaves(n: Int, count: Int, gap: Double) {
+            val top = Metrics.STAFF_TOP * mm
+            val staffHeight = (count - 1).toDouble() * gap * mm
+            val pitch = (h - top - Metrics.STAFF_BOTTOM * mm - staffHeight) / (n - 1).toDouble()
+            val x0 = Metrics.STAFF_SIDE * mm
+            val x1 = w - Metrics.STAFF_SIDE * mm
+            for (i in 0 until n) {
+                val t = top + i.toDouble() * pitch
+                for (j in 0 until count) {
+                    val y = t + j.toDouble() * gap * mm
+                    lines.add(PaperLine(Point(x0, y), Point(x1, y), PaperLineRole.STAFF))
+                }
+            }
+        }
         when (paper.template) {
             PaperTemplate.BLANK -> {}
             PaperTemplate.RULED_NARROW, PaperTemplate.RULED_MEDIUM, PaperTemplate.RULED_WIDE -> {
-                val s = ruleSpacing(paper.template)!!
-                val limit = h - Metrics.RULE_BOTTOM_MIN * mm
-                var k = 0
-                while (true) {
-                    val y = (Metrics.RULE_TOP + k.toDouble() * s) * mm
-                    if (y > limit) break
-                    lines.add(PaperLine(Point(0.0, y), Point(w, y), PaperLineRole.RULE))
-                    k++
-                }
+                addRules(ruleSpacing(paper.template)!!)
                 if (paper.margin) {
                     val x = Metrics.MARGIN_X * mm
                     lines.add(PaperLine(Point(x, 0.0), Point(x, h), PaperLineRole.MARGIN))
@@ -404,18 +444,64 @@ object PaperGeometry {
                 val cue = Metrics.CORNELL_CUE * mm
                 lines.add(PaperLine(Point(cue, header), Point(cue, summary), PaperLineRole.CORNELL))
             }
-            PaperTemplate.STAFF -> {
-                val n = if (h >= w) Metrics.STAVES_PORTRAIT else Metrics.STAVES_LANDSCAPE
-                val top = Metrics.STAFF_TOP * mm
-                val staffHeight = 4 * Metrics.STAFF_GAP * mm
-                val pitch = (h - top - Metrics.STAFF_BOTTOM * mm - staffHeight) / (n - 1).toDouble()
+            PaperTemplate.STAFF -> addStaves(if (h >= w) Metrics.STAVES_PORTRAIT else Metrics.STAVES_LANDSCAPE, 5, Metrics.STAFF_GAP)
+            PaperTemplate.GUITAR_TAB -> addStaves(if (h >= w) Metrics.TABS_PORTRAIT else Metrics.TABS_LANDSCAPE, 6, Metrics.TAB_GAP)
+            PaperTemplate.FLASHCARDS -> {
+                val cols = if (h >= w) Metrics.CARD_COLUMNS_PORTRAIT else Metrics.CARD_COLUMNS_LANDSCAPE
+                val rows = if (h >= w) Metrics.CARD_ROWS_PORTRAIT else Metrics.CARD_ROWS_LANDSCAPE
+                val cw = w / cols.toDouble()
+                val ch = h / rows.toDouble()
+                for (i in 1 until cols) lines.add(PaperLine(Point(i.toDouble() * cw, 0.0), Point(i.toDouble() * cw, h), PaperLineRole.CORNELL))
+                for (j in 1 until rows) lines.add(PaperLine(Point(0.0, j.toDouble() * ch), Point(w, j.toDouble() * ch), PaperLineRole.CORNELL))
+                val inset = Metrics.CARD_INSET * mm
+                for (j in 0 until rows) {
+                    val y = j.toDouble() * ch + Metrics.CARD_HEADING * mm
+                    for (i in 0 until cols) {
+                        lines.add(PaperLine(Point(i.toDouble() * cw + inset, y), Point((i + 1).toDouble() * cw - inset, y), PaperLineRole.MARGIN))
+                    }
+                }
+            }
+            PaperTemplate.COLUMNS_2, PaperTemplate.COLUMNS_3 -> {
+                addRules(ruleSpacing(paper.template)!!)
+                val n = if (paper.template == PaperTemplate.COLUMNS_2) 2 else 3
+                for (i in 1 until n) {
+                    val x = i.toDouble() * w / n.toDouble()
+                    lines.add(PaperLine(Point(x, Metrics.RULE_TOP * mm), Point(x, h), PaperLineRole.MARGIN))
+                }
+            }
+            PaperTemplate.LEGAL_PAD -> {
+                addRules(ruleSpacing(paper.template)!!)
+                for (x in listOf(Metrics.LEGAL_MARGIN_X * mm, (Metrics.LEGAL_MARGIN_X + Metrics.LEGAL_MARGIN_GAP) * mm)) {
+                    lines.add(PaperLine(Point(x, 0.0), Point(x, h), PaperLineRole.MARGIN))
+                }
+            }
+            PaperTemplate.CALLIGRAPHY -> {
+                val height = 2 * Metrics.CALLIGRAPHY_EXTENDER + Metrics.CALLIGRAPHY_X_HEIGHT
                 val x0 = Metrics.STAFF_SIDE * mm
                 val x1 = w - Metrics.STAFF_SIDE * mm
-                for (i in 0 until n) {
-                    val t = top + i.toDouble() * pitch
-                    for (j in 0 until 5) {
-                        val y = t + j.toDouble() * Metrics.STAFF_GAP * mm
-                        lines.add(PaperLine(Point(x0, y), Point(x1, y), PaperLineRole.STAFF))
+                val run = height * Metrics.CALLIGRAPHY_SLANT * mm
+                val limit = h - Metrics.RULE_BOTTOM_MIN * mm
+                var i = 0
+                while (true) {
+                    val top = Metrics.STAFF_TOP + i.toDouble() * Metrics.CALLIGRAPHY_PITCH
+                    val y0 = top * mm
+                    val y1 = (top + height) * mm
+                    if (y1 > limit) break
+                    i++
+                    // Tiles: skip the writing lines out of reach (the filter below would drop them one by one).
+                    if (visibleRect != null && (y1 < visibleRect.minY - 1 || y0 > visibleRect.maxY + 1)) continue
+                    val waist = (top + Metrics.CALLIGRAPHY_EXTENDER) * mm
+                    val base = (top + Metrics.CALLIGRAPHY_EXTENDER + Metrics.CALLIGRAPHY_X_HEIGHT) * mm
+                    lines.add(PaperLine(Point(x0, y0), Point(x1, y0), PaperLineRole.GRID_MINOR))
+                    lines.add(PaperLine(Point(x0, waist), Point(x1, waist), PaperLineRole.GRID))
+                    lines.add(PaperLine(Point(x0, base), Point(x1, base), PaperLineRole.CORNELL))
+                    lines.add(PaperLine(Point(x0, y1), Point(x1, y1), PaperLineRole.GRID_MINOR))
+                    var k = 0
+                    while (true) {
+                        val x = (Metrics.STAFF_SIDE + k.toDouble() * Metrics.CALLIGRAPHY_SLANT_STEP) * mm
+                        if (x + run > x1) break
+                        lines.add(PaperLine(Point(x, y1), Point(x + run, y0), PaperLineRole.GRID_MINOR))
+                        k++
                     }
                 }
             }

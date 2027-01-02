@@ -1,0 +1,116 @@
+{
+  "id": "flowchart",
+  "category": "diagrams",
+  "title": {
+    "es": "Diagrama de flujo",
+    "en": "Flowchart"
+  },
+  "summary": {
+    "es": "Pasos y decisiones, de inicio a fin",
+    "en": "Steps and decisions, from start to end"
+  },
+  "keywords": {
+    "es": "diagrama de flujo proceso pasos decisión",
+    "en": "flowchart process steps decision"
+  },
+  "items": [
+    {
+      "ref": "s",
+      "text": {
+        "es": "Inicio",
+        "en": "Start"
+      },
+      "x": 10,
+      "y": 0,
+      "element": "pill",
+      "color": "green"
+    },
+    {
+      "ref": "a",
+      "text": {
+        "es": "Primer paso",
+        "en": "First step"
+      },
+      "x": 10,
+      "y": 130,
+      "element": "rectangle"
+    },
+    {
+      "ref": "d",
+      "text": {
+        "es": "¿Se cumple la condición?",
+        "en": "Is the condition met?"
+      },
+      "x": 0,
+      "y": 270,
+      "element": "diamond",
+      "color": "yellow"
+    },
+    {
+      "ref": "y",
+      "text": {
+        "es": "Paso si se cumple",
+        "en": "Step when it is"
+      },
+      "x": 10,
+      "y": 450,
+      "element": "rectangle"
+    },
+    {
+      "ref": "no",
+      "text": {
+        "es": "Paso si no se cumple",
+        "en": "Step when it is not"
+      },
+      "x": 300,
+      "y": 290,
+      "element": "rectangle"
+    },
+    {
+      "ref": "e",
+      "text": {
+        "es": "Fin",
+        "en": "End"
+      },
+      "x": 10,
+      "y": 580,
+      "element": "pill",
+      "color": "red"
+    }
+  ],
+  "connections": [
+    {
+      "from": "s",
+      "to": "a"
+    },
+    {
+      "from": "a",
+      "to": "d"
+    },
+    {
+      "from": "d",
+      "to": "y",
+      "label": {
+        "es": "Sí",
+        "en": "Yes"
+      }
+    },
+    {
+      "from": "d",
+      "to": "no",
+      "label": {
+        "es": "No",
+        "en": "No"
+      }
+    },
+    {
+      "from": "no",
+      "to": "a",
+      "shape": "elbow"
+    },
+    {
+      "from": "y",
+      "to": "e"
+    }
+  ]
+}

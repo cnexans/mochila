@@ -1,6 +1,6 @@
 import Foundation
 
-// Paper templates (docs/SPEC.md "Paper"): 10 templates × 4 colors × 4 sizes × 2 orientations, geometry in mm
+// Paper templates (docs/SPEC.md "Paper"): 16 templates × 4 colors × 4 sizes × 2 orientations, geometry in mm
 // converted to points (1 mm = 72 / 25.4 pt), identical in both cores (conformance/paper/). The exact rules are in
 // `PaperGeometry.layout(for:)` and docs/CORE_API.md "Paper".
 
@@ -80,13 +80,23 @@ public struct PaperLayout: Hashable, Sendable {
 public enum PaperGeometry {
     public static let pointsPerMillimeter = 72.0 / 25.4
 
-    /// Ruled spacing in mm per template.
+    /// Spacing in mm of the templates with writing rules (role `rule`): typed and converted text sits on them.
     public static func ruleSpacing(_ t: PaperTemplate) -> Double? {
         switch t {
         case .ruledNarrow: return 6
         case .ruledMedium: return 7.1
         case .ruledWide: return 8.7
+        case .columns2, .columns3: return 7.1
+        case .legalPad: return 8.7
         default: return nil
+        }
+    }
+
+    /// Templates with the optional margin line («Línea de margen»).
+    public static func allowsMargin(_ t: PaperTemplate) -> Bool {
+        switch t {
+        case .ruledNarrow, .ruledMedium, .ruledWide: return true
+        default: return false
         }
     }
 
@@ -109,6 +119,25 @@ public enum PaperGeometry {
         public static let stavesLandscape = 6
         /// sqrt(3) / 2: row spacing factor of the isometric lattice.
         public static let isoRow = 0.8660254037844386
+        /// Flashcards: columns × rows per orientation, heading line and its side inset in each card.
+        public static let cardColumnsPortrait = 2, cardRowsPortrait = 4
+        public static let cardColumnsLandscape = 3, cardRowsLandscape = 3
+        public static let cardHeading = 14.0
+        public static let cardInset = 6.0
+        /// Legal pad: the double margin line (1¼ in from the left, 1.5 mm apart).
+        public static let legalMarginX = 31.75
+        public static let legalMarginGap = 1.5
+        /// Calligraphy: x-height, ascender / descender height, pitch of the writing lines, slant guides (55°, every 10 mm).
+        public static let calligraphyXHeight = 6.0
+        public static let calligraphyExtender = 9.0
+        public static let calligraphyPitch = 28.0
+        public static let calligraphySlantStep = 10.0
+        /// 1 / tan 55°.
+        public static let calligraphySlant = 0.7002075382097097
+        /// Guitar tablature: string spacing and systems per page (margins as `staff`).
+        public static let tabGap = 3.0
+        public static let tabsPortrait = 8
+        public static let tabsLandscape = 5
     }
 
     /// Stroke width (points) of a line role.
@@ -155,6 +184,18 @@ public enum PaperGeometry {
     ///   `y = H/2 + r · 5 mm · √3/2` (r = −m…m, m = ⌊(H/2) / (5 mm · √3/2)⌋); odd rows shifted by 2.5 mm; in each row
     ///   `x = W/2 + (k + shift) · 5 mm` for k = −n−1…n+1 kept when 0 ≤ x ≤ W.
     ///
+    /// - `flashcards`: cut lines (role `cornell`) of 2 × 4 cards on portrait pages (H ≥ W), 3 × 3 on landscape: vertical at
+    ///   `x = i · W / columns`, then horizontal at `y = j · H / rows`; then per card (rows, then columns) a heading line
+    ///   (role `margin`) 14 mm below the card's top, 6 mm inside its sides.
+    /// - `columns-2` / `columns-3`: the rules of `ruled-medium`, then column lines (role `margin`) at `x = i · W / n` from
+    ///   y = 25 mm to H.
+    /// - `legal-pad`: the rules of `ruled-wide`, then a double margin line at x = 31.75 mm and 33.25 mm (y 0…H).
+    /// - `calligraphy`: writing lines every 28 mm from y = 20 mm while the descender line is ≤ H − 12 mm, x 15 mm…W − 15 mm:
+    ///   ascender (`gridMinor`), waist 9 mm below (`grid`), baseline 6 mm below (`cornell`), descender 9 mm below
+    ///   (`gridMinor`); then its 55° slant guides (`gridMinor`), from the descender at `x = (15 + 10·k) mm` up to the
+    ///   ascender, while they end inside the right margin.
+    /// - `guitar-tab`: as `staff` with 8 systems (5 on landscape) of six lines 3 mm apart.
+    ///
     /// `visibleRect` (tiles) keeps only what can touch that rect: lines whose segment, grown by half the widest
     /// line, intersects it, and the dot rows and columns within one lattice step of it (same doubles as the whole
     /// page). Whatever the rect, at most `maxDots` dots are generated: past that (only custom pages of several
@@ -189,11 +230,7 @@ public enum PaperGeometry {
         let w = paper.width, h = paper.height
         var lines: [PaperLine] = []
         var dots: [PaperDot] = []
-        switch paper.template {
-        case .blank:
-            break
-        case .ruledNarrow, .ruledMedium, .ruledWide:
-            let s = ruleSpacing(paper.template)!
+        func addRules(_ s: Double) {
             let limit = h - Metrics.ruleBottomMin * mm
             var k = 0
             while true {
@@ -202,6 +239,26 @@ public enum PaperGeometry {
                 lines.append(PaperLine(from: Point(0, y), to: Point(w, y), role: .rule))
                 k += 1
             }
+        }
+        /// `n` systems of `count` lines `gap` mm apart, evenly spaced between the staff margins.
+        func addStaves(_ n: Int, lines count: Int, gap: Double) {
+            let top = Metrics.staffTop * mm
+            let staffHeight = Double(count - 1) * gap * mm
+            let pitch = (h - top - Metrics.staffBottom * mm - staffHeight) / Double(n - 1)
+            let x0 = Metrics.staffSide * mm, x1 = w - Metrics.staffSide * mm
+            for i in 0..<n {
+                let t = top + Double(i) * pitch
+                for j in 0..<count {
+                    let y = t + Double(j) * gap * mm
+                    lines.append(PaperLine(from: Point(x0, y), to: Point(x1, y), role: .staff))
+                }
+            }
+        }
+        switch paper.template {
+        case .blank:
+            break
+        case .ruledNarrow, .ruledMedium, .ruledWide:
+            addRules(ruleSpacing(paper.template)!)
             if paper.margin {
                 let x = Metrics.marginX * mm
                 lines.append(PaperLine(from: Point(x, 0), to: Point(x, h), role: .margin))
@@ -245,16 +302,58 @@ public enum PaperGeometry {
             let cue = Metrics.cornellCue * mm
             lines.append(PaperLine(from: Point(cue, header), to: Point(cue, summary), role: .cornell))
         case .staff:
-            let n = h >= w ? Metrics.stavesPortrait : Metrics.stavesLandscape
-            let top = Metrics.staffTop * mm
-            let staffHeight = 4 * Metrics.staffGap * mm
-            let pitch = (h - top - Metrics.staffBottom * mm - staffHeight) / Double(n - 1)
+            addStaves(h >= w ? Metrics.stavesPortrait : Metrics.stavesLandscape, lines: 5, gap: Metrics.staffGap)
+        case .guitarTab:
+            addStaves(h >= w ? Metrics.tabsPortrait : Metrics.tabsLandscape, lines: 6, gap: Metrics.tabGap)
+        case .flashcards:
+            let cols = h >= w ? Metrics.cardColumnsPortrait : Metrics.cardColumnsLandscape
+            let rows = h >= w ? Metrics.cardRowsPortrait : Metrics.cardRowsLandscape
+            let cw = w / Double(cols), ch = h / Double(rows)
+            for i in 1..<cols { lines.append(PaperLine(from: Point(Double(i) * cw, 0), to: Point(Double(i) * cw, h), role: .cornell)) }
+            for j in 1..<rows { lines.append(PaperLine(from: Point(0, Double(j) * ch), to: Point(w, Double(j) * ch), role: .cornell)) }
+            let inset = Metrics.cardInset * mm
+            for j in 0..<rows {
+                let y = Double(j) * ch + Metrics.cardHeading * mm
+                for i in 0..<cols {
+                    lines.append(PaperLine(from: Point(Double(i) * cw + inset, y), to: Point(Double(i + 1) * cw - inset, y), role: .margin))
+                }
+            }
+        case .columns2, .columns3:
+            addRules(ruleSpacing(paper.template)!)
+            let n = paper.template == .columns2 ? 2 : 3
+            for i in 1..<n {
+                let x = Double(i) * w / Double(n)
+                lines.append(PaperLine(from: Point(x, Metrics.ruleTop * mm), to: Point(x, h), role: .margin))
+            }
+        case .legalPad:
+            addRules(ruleSpacing(paper.template)!)
+            for x in [Metrics.legalMarginX * mm, (Metrics.legalMarginX + Metrics.legalMarginGap) * mm] {
+                lines.append(PaperLine(from: Point(x, 0), to: Point(x, h), role: .margin))
+            }
+        case .calligraphy:
+            let height = 2 * Metrics.calligraphyExtender + Metrics.calligraphyXHeight
             let x0 = Metrics.staffSide * mm, x1 = w - Metrics.staffSide * mm
-            for i in 0..<n {
-                let t = top + Double(i) * pitch
-                for j in 0..<5 {
-                    let y = t + Double(j) * Metrics.staffGap * mm
-                    lines.append(PaperLine(from: Point(x0, y), to: Point(x1, y), role: .staff))
+            let run = height * Metrics.calligraphySlant * mm
+            let limit = h - Metrics.ruleBottomMin * mm
+            var i = 0
+            while true {
+                let top = Metrics.staffTop + Double(i) * Metrics.calligraphyPitch
+                let y0 = top * mm, y1 = (top + height) * mm
+                if y1 > limit { break }
+                i += 1
+                // Tiles: skip the writing lines out of reach (the filter below would drop them one by one).
+                if let v = visibleRect, y1 < v.minY - 1 || y0 > v.maxY + 1 { continue }
+                let waist = (top + Metrics.calligraphyExtender) * mm
+                let base = (top + Metrics.calligraphyExtender + Metrics.calligraphyXHeight) * mm
+                for (y, role) in [(y0, PaperLineRole.gridMinor), (waist, .grid), (base, .cornell), (y1, .gridMinor)] {
+                    lines.append(PaperLine(from: Point(x0, y), to: Point(x1, y), role: role))
+                }
+                var k = 0
+                while true {
+                    let x = (Metrics.staffSide + Double(k) * Metrics.calligraphySlantStep) * mm
+                    if x + run > x1 { break }
+                    lines.append(PaperLine(from: Point(x, y1), to: Point(x + run, y0), role: .gridMinor))
+                    k += 1
                 }
             }
         case .isometric:

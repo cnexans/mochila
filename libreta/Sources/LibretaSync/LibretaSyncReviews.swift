@@ -135,8 +135,8 @@ public final class LibretaSyncReviews {
     /// The latest `updatedAt` (ms) of the version's folder, notebook and page records: the edit time each preview card
     /// shows («Hoy, 14:32»), so the two versions can be told apart. Kotlin twin: `LibretaSyncReviews.editedAt`.
     static func editedAt(_ m: SyncManifest, data: (SHA256Hex) -> Data?) -> Date? {
-        let types: Set<String> = [SyncStructure.notebook.syncTypeID, SyncStructure.page.syncTypeID]
-        let latest = m.records.filter { types.contains($0.type) }.compactMap { d -> Int64? in
+        let types: Set<SyncStructure> = [.notebook, .page]
+        let latest = m.records.filter { SyncStructure.fromSyncTypeID($0.type).map(types.contains) ?? false }.compactMap { d -> Int64? in
             data(d.hash).flatMap { try? JSONValue.parse($0) }?["updatedAt"]?.int64Value
         }.max()
         return latest.map { Date(timeIntervalSince1970: Double($0) / 1000) }
@@ -147,7 +147,7 @@ public final class LibretaSyncReviews {
     /// «…»»). Kotlin twin: `LibretaSyncReviews.summary`.
     static func summary(_ m: SyncManifest, data: (SHA256Hex) -> Data?) -> String {
         if m.records.contains(where: { $0.type == SyncStructure.folder.syncTypeID }) { return "Carpeta" }
-        let pages = m.records.filter { $0.type == SyncStructure.page.syncTypeID }.count
+        let pages = m.records.filter { SyncStructure.fromSyncTypeID($0.type) == .page }.count
         let elements = m.records.filter { ElementKind.fromSyncTypeID($0.type) != nil }
         var out = "\(pages) \(pages == 1 ? "página" : "páginas"), \(elements.count) \(elements.count == 1 ? "elemento" : "elementos")"
         let texts = elements.filter { $0.type == ElementKind.text.syncTypeID }.compactMap { d -> (Int64, String, String)? in
@@ -216,13 +216,13 @@ public final class LibretaSyncReviews {
         for d in m.records {
             guard let o = try JSONValue.parse(try input.staging.data(d.hash)).objectValue else { throw SyncAdapterError(.invalidObject, "records") }
             json[d.id] = o
-            switch d.type {
-            case SyncStructure.folder.syncTypeID, SyncStructure.notebook.syncTypeID: newID[d.id] = fork
-            case SyncStructure.pdf.syncTypeID:
+            switch SyncStructure.fromSyncTypeID(d.type) {
+            case .folder, .notebook: newID[d.id] = fork
+            case .pdf:
                 guard let h = o["assetHash"]?.stringValue else { throw SyncAdapterError(.invalidObject, "records") }
                 newID[d.id] = LibretaSyncExporter.pdfRecordID(notebook: fork, hash: h)
-            case SyncStructure.page.syncTypeID: newID[d.id] = derived("page", d.id)
-            default: newID[d.id] = derived("element", d.id)
+            case .page: newID[d.id] = derived("page", d.id)
+            case nil: newID[d.id] = derived("element", d.id)
             }
         }
         // WIRE «Review storage» 2: the copy goes in the same folder as the original here, not where the received
@@ -233,10 +233,10 @@ public final class LibretaSyncReviews {
             var o = json[d.id]!
             o["id"] = .string(newID[d.id]!.string)
             if let placement, d.id == m.root {
-                if d.type == SyncStructure.notebook.syncTypeID { o["folderId"] = .string(placement.string) }
+                if SyncStructure.fromSyncTypeID(d.type) == .notebook { o["folderId"] = .string(placement.string) }
                 if d.type == SyncStructure.folder.syncTypeID { o["parentId"] = .string(placement.string) }
             }
-            if d.type == SyncStructure.page.syncTypeID { o["notebookId"] = .string(fork.string) }
+            if SyncStructure.fromSyncTypeID(d.type) == .page { o["notebookId"] = .string(fork.string) }
             if let p = o["pageId"]?.stringValue.flatMap(WireUUID.init), let n = newID[p] { o["pageId"] = .string(n.string) }
             records.append(LibretaSyncRecord(id: newID[d.id]!, type: d.type, payload: LibretaSyncExporter.payload(.object(o)),
                                              refs: d.refs.map { newID[$0] ?? $0 }, assets: d.assets))

@@ -19,6 +19,8 @@ class PaperChoiceTest {
         val grid = ruled.choosingTemplate(PaperTemplate.GRID_5)
         assertFalse("stored off for other templates", grid.margin)
         assertEquals(PaperTemplate.GRID_5, grid.template)
+        // Columns and legal pad have rules (text snaps to them) but not the optional margin.
+        for (t in listOf(PaperTemplate.COLUMNS_2, PaperTemplate.COLUMNS_3, PaperTemplate.LEGAL_PAD)) assertFalse(t.raw, ruled.choosingTemplate(t).margin)
         assertFalse("and does not come back by itself", grid.choosingTemplate(PaperTemplate.RULED_WIDE).margin)
     }
 }

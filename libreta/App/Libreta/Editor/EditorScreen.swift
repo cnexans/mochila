@@ -353,23 +353,22 @@ struct AddPagePopover: View {
             Text("Añadir página").font(.headline)
             Button("Igual que la actual") { model.addPage(); onDone() }
                 .accessibilityIdentifier("addPage.same")
-            LazyVGrid(columns: Array(repeating: GridItem(.fixed(60), spacing: 8), count: 5), spacing: 10) {
-                ForEach(PaperTemplate.allCases, id: \.self) { t in
-                    let paper = base.with(template: t)
-                    Button {
-                        model.addPage(paper: paper)
-                        onDone()
-                    } label: {
-                        VStack(spacing: 3) {
-                            PaperSwatchView(paper: paper, width: 52).frame(width: 52, height: 70, alignment: .top).clipped()
-                                .overlay(Rectangle().stroke(Theme.fieldBorder))
-                            Text(t.displayName).font(.system(size: 10)).lineLimit(1)
-                        }
+            // Six columns: the sixteen templates fit without scrolling.
+            PaperGroupGrid(columns: Array(repeating: GridItem(.fixed(60), spacing: 8, alignment: .top), count: 6), rowSpacing: 10) { t in
+                let paper = base.with(template: t)
+                Button {
+                    model.addPage(paper: paper)
+                    onDone()
+                } label: {
+                    VStack(spacing: 3) {
+                        PaperSwatchView(paper: paper, width: 52).frame(width: 52, height: 70, alignment: .top).clipped()
+                            .overlay(Rectangle().stroke(Theme.fieldBorder))
+                        Text(t.displayName).font(.system(size: 10)).lineLimit(1)
                     }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("Página \(t.displayName)")
-                    .accessibilityIdentifier("addPage.\(t.rawValue)")
                 }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Página \(t.displayName)")
+                .accessibilityIdentifier("addPage.\(t.rawValue)")
             }
         }
         .padding(14)

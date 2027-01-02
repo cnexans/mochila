@@ -321,17 +321,35 @@ extension Writer {
     /// Spacing of the creation times given to imported entities, in archive order (10 µs: distinct in a
     /// REAL column, 100 000 entities span one second).
     static let importTimeStep: TimeInterval = 1e-5
+    /// Space left between what a board holds and the cards inserted below it (`importArchive` with `into`).
+    public static let insertGap: Double = 80
 
     /// Imports an archive with NEW ids (all references remapped). The root board goes under
     /// `parentId` (with a board card at `placement`) or becomes a root. Assets are stored with
     /// sha256 dedupe. With `linkFrom`, a `ref` card to the imported root is added on that board.
     /// Cards pointing outside the archive keep their target when it exists in this library;
     /// otherwise ref cards become notes `↗ <title>` and board cards are dropped.
+    /// With `into`, the cards of the archive's root land on that board, below what it holds, instead of on a new
+    /// board (templates); the archive's other boards become its sub-boards.
     @discardableResult
     public func importArchive(_ archive: LienzoArchive, parentId: String?, linkFrom: String? = nil,
-                              placement: Placement = .auto) throws -> ArchiveImportResult {
+                              placement: Placement = .auto, into: String? = nil) throws -> ArchiveImportResult {
         if let parentId { _ = try store.requireBoard(parentId); try checkWritable(parentId) }
         if let linkFrom { _ = try store.requireBoard(linkFrom) }
+        var shiftX = 0.0, shiftY = 0.0, baseZ = 0
+        if let into {
+            guard parentId == nil, linkFrom == nil else { throw LienzoError(.invalid, "`into` cannot be combined with a parent or a link") }
+            _ = try store.requireBoard(into)
+            try checkWritable(into)
+            let there = try store.items(in: into)
+            let existing = Rect.boundingBox(Array(Geometry.frames(of: there).values))
+            if let incoming = Rect.boundingBox(Array(Geometry.frames(of: archive.items.filter { $0.boardId == archive.root }).values)) {
+                shiftX = (existing?.x ?? 0) - incoming.x
+                shiftY = (existing.map { $0.maxY + Self.insertGap } ?? 0) - incoming.y
+            }
+            // Inserted cards stack above the cards the board already has.
+            baseZ = max(0, there.map(\.z).max() ?? 0)
+        }
         var assetCount = 0
         for a in archive.assets {
             guard let b64 = a.data else { continue }
@@ -342,7 +360,7 @@ extension Writer {
             assetCount += 1
         }
         var map: [String: String] = [:]
-        for b in archive.boards { map[b.id] = IDGenerator.make() }
+        for b in archive.boards { map[b.id] = (into != nil && b.id == archive.root) ? into! : IDGenerator.make() }
         for i in archive.items { map[i.id] = IDGenerator.make() }
         for c in archive.connections { map[c.id] = IDGenerator.make() }
         let boardIds = Set(archive.boards.map(\.id))
@@ -380,7 +398,7 @@ extension Writer {
         var boardIndex: [String: Int] = [:], itemIndex: [String: Int] = [:]
         for (k, b) in archive.boards.enumerated() where boardIndex[b.id] == nil { boardIndex[b.id] = k }
         for (k, i) in archive.items.enumerated() where itemIndex[i.id] == nil { itemIndex[i.id] = k }
-        for b in ordered {
+        for b in ordered where !(into != nil && b.id == archive.root) {
             var n = b
             n.id = map[b.id]!
             n.title = Self.sanitizeTitle(b.title)
@@ -411,11 +429,12 @@ extension Writer {
                column.kind == .column, column.boardId == i.boardId {
                 n.parentItemId = map[p]
             }
-            n.x = Self.clampCoordinate(i.x); n.y = Self.clampCoordinate(i.y)
+            let onRoot = into != nil && i.boardId == archive.root
+            n.x = Self.clampCoordinate(onRoot ? i.x + shiftX : i.x); n.y = Self.clampCoordinate(onRoot ? i.y + shiftY : i.y)
             // Stacking order within the integer range of every other entry point (a crafted `Int.max` would make
             // the next card's `max(z) + 1` overflow; Kotlin stores z as a 32-bit Int).
             let maxZ = Int(Geometry.maxIntegerField)
-            n.z = min(max(i.z, -maxZ), maxZ)
+            n.z = min(max(onRoot ? i.z.addingReportingOverflow(baseZ).partialValue : i.z, -maxZ), maxZ)
             n.w = i.w.isFinite && i.w > 0 ? min(i.w, Geometry.maxSize) : i.kind.defaultWidth
             if let h = i.h { n.h = h.isFinite && h > 0 ? min(h, Geometry.maxSize) : nil }
             if i.kind == .note, let text = i.content.text { n.content.text = Self.remapDeepLinks(in: text, map: map) }
@@ -485,10 +504,10 @@ extension Writer {
         let newRoot = map[archive.root]!
         var rootCard: Item?
         if let parentId { rootCard = try addBoardCard(for: newRoot, in: parentId, placement: placement, color: nil) }
-        try reindexChildLink(boardId: newRoot)
+        if into == nil { try reindexChildLink(boardId: newRoot) }
         var refCard: Item?
         if let linkFrom { refCard = try addRef(to: linkFrom, targetBoardId: newRoot) }
-        return ArchiveImportResult(rootBoardId: newRoot, idMap: map, boardCount: ordered.count, itemCount: itemCount,
+        return ArchiveImportResult(rootBoardId: newRoot, idMap: map, boardCount: into != nil ? ordered.count - 1 : ordered.count, itemCount: itemCount,
                                    connectionCount: connectionCount, assetCount: assetCount, rootCardId: rootCard?.id,
                                    refCardId: refCard?.id)
     }

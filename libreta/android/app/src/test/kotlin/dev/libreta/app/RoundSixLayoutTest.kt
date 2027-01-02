@@ -38,7 +38,7 @@ class RoundSixLayoutTest {
         assertNull(RuledText.lineRule(medium, rules.last() + 1))
         assertEquals(30.0, RuledText.newBoxTop(medium, 40.0, offset, 24.0), 1e-9)
         // Every ruled template, never the others (the box starts 10 pt above the point, as before).
-        for (t in listOf(PaperTemplate.RULED_NARROW, PaperTemplate.RULED_WIDE)) {
+        for (t in listOf(PaperTemplate.RULED_NARROW, PaperTemplate.RULED_WIDE, PaperTemplate.COLUMNS_2, PaperTemplate.COLUMNS_3, PaperTemplate.LEGAL_PAD)) {
             val p = paper(t)
             val r = RuledText.rules(p)
             assertEquals(PaperGeometry.ruleSpacing(t)!! * mm, r[1] - r[0], 1e-9)

@@ -53,7 +53,7 @@ struct CropTarget: Identifiable, Equatable {
 /// from the page's paper; for the whole notebook every choice (pages may differ from each other). The margin line
 /// exists on ruled papers only (`PaperChoice.allowsMargin`): other templates store it off.
 enum PaperChoice {
-    static func allowsMargin(_ template: PaperTemplate) -> Bool { PaperGeometry.ruleSpacing(template) != nil }
+    static func allowsMargin(_ template: PaperTemplate) -> Bool { PaperGeometry.allowsMargin(template) }
 
     static func change(from p: PaperSpec, template: PaperTemplate, color: PaperColor, size: PaperSize,
                        orientation: PaperOrientation, margin: Bool, scope: PaperScope) -> PaperChange {

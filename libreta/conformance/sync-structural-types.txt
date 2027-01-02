@@ -1,4 +1,6 @@
 libreta.folder.v1
 libreta.notebook.v1
+libreta.notebook.v2
 libreta.page.v1
+libreta.page.v2
 libreta.pdf.v1

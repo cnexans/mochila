@@ -86,11 +86,46 @@ enum class PaperTemplate(override val raw: String, val displayName: String) : Ra
     DOTS("dots", "Punteada"),
     CORNELL("cornell", "Cornell"),
     STAFF("staff", "Pentagrama"),
-    ISOMETRIC("isometric", "Isométrica");
+    ISOMETRIC("isometric", "Isométrica"),
+    FLASHCARDS("flashcards", "Fichas"),
+    COLUMNS_2("columns-2", "2 columnas"),
+    COLUMNS_3("columns-3", "3 columnas"),
+    LEGAL_PAD("legal-pad", "Bloc legal"),
+    CALLIGRAPHY("calligraphy", "Caligrafía"),
+    GUITAR_TAB("guitar-tab", "Tablatura");
+
+    /**
+     * True for the templates added with the template bank (2027-01). Earlier versions cannot read them, so files and
+     * synced records that use one are marked as newer ([LibretaVersion.exchange], [SyncStructure.syncTypeID]) and those
+     * versions ask for an update.
+     */
+    val isSecondGeneration: Boolean get() = this !in firstGeneration
 
     companion object {
         fun of(s: String) = rawEnum<PaperTemplate>(s)
+
+        /** The templates every version of Libreta knows. */
+        val firstGeneration: List<PaperTemplate> =
+            listOf(BLANK, RULED_NARROW, RULED_MEDIUM, RULED_WIDE, GRID_5, GRID_10, DOTS, CORNELL, STAFF, ISOMETRIC)
     }
+}
+
+/** The sections of the template pickers, in order (LibretaCore `PaperGroup`). Every template is in exactly one. */
+enum class PaperGroup(val displayName: String, val templates: List<PaperTemplate>) {
+    ESSENTIALS(
+        "Esenciales",
+        listOf(
+            PaperTemplate.BLANK, PaperTemplate.RULED_NARROW, PaperTemplate.RULED_MEDIUM, PaperTemplate.RULED_WIDE, PaperTemplate.GRID_5,
+            PaperTemplate.GRID_10, PaperTemplate.DOTS, PaperTemplate.ISOMETRIC, PaperTemplate.FLASHCARDS,
+        ),
+    ),
+    WRITING(
+        "Escritura",
+        listOf(
+            PaperTemplate.CORNELL, PaperTemplate.COLUMNS_2, PaperTemplate.COLUMNS_3, PaperTemplate.LEGAL_PAD, PaperTemplate.CALLIGRAPHY,
+        ),
+    ),
+    MUSIC("Música", listOf(PaperTemplate.STAFF, PaperTemplate.GUITAR_TAB)),
 }
 
 enum class PaperColor(override val raw: String, val displayName: String) : RawEnum {

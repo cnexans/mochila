@@ -1,0 +1,87 @@
+{
+  "id": "retro-mad-sad-glad",
+  "category": "retros",
+  "title": {
+    "es": "Feliz / Triste / Enojado",
+    "en": "Mad / Sad / Glad"
+  },
+  "summary": {
+    "es": "Cómo se sintió el equipo",
+    "en": "How the team felt"
+  },
+  "keywords": {
+    "es": "retro retrospectiva emociones",
+    "en": "retro retrospective feelings emotions"
+  },
+  "items": [
+    {
+      "ref": "c1",
+      "kind": "column",
+      "x": 0,
+      "y": 0,
+      "w": 260,
+      "title": {
+        "es": "Enojado",
+        "en": "Mad"
+      }
+    },
+    {
+      "in": "c1",
+      "text": {
+        "es": "Algo que me frustró…",
+        "en": "Something that frustrated me…"
+      },
+      "color": "red",
+      "element": "sticky"
+    },
+    {
+      "ref": "c2",
+      "kind": "column",
+      "x": 300,
+      "y": 0,
+      "w": 260,
+      "title": {
+        "es": "Triste",
+        "en": "Sad"
+      }
+    },
+    {
+      "in": "c2",
+      "text": {
+        "es": "Algo que me desanimó…",
+        "en": "Something that let me down…"
+      },
+      "color": "blue",
+      "element": "sticky"
+    },
+    {
+      "ref": "c3",
+      "kind": "column",
+      "x": 600,
+      "y": 0,
+      "w": 260,
+      "title": {
+        "es": "Feliz",
+        "en": "Glad"
+      }
+    },
+    {
+      "in": "c3",
+      "text": {
+        "es": "Algo que me alegró…",
+        "en": "Something that made me happy…"
+      },
+      "color": "green",
+      "element": "sticky"
+    },
+    {
+      "in": "c3",
+      "text": {
+        "es": "Un agradecimiento para alguien…",
+        "en": "A thank-you to someone…"
+      },
+      "color": "green",
+      "element": "sticky"
+    }
+  ]
+}

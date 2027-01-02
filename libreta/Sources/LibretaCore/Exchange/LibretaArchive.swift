@@ -5,6 +5,7 @@ import CryptoKit
 ///
 /// ```
 /// {"assets":[{"data","id","mime"}…],"elements":[…],"format":"libreta","notebook":{…},"pages":[…],"version":1}
+/// (version 3 when a paper is a second-generation template: `LibretaVersion.exchange(for:)`)
 /// ```
 /// Written with `CanonicalJSON` (sorted keys, no whitespace, fixed number format), so exporting the same notebook
 /// gives the same bytes on every platform. Order: pages by sort key (then id), elements by page order then z key
@@ -185,7 +186,7 @@ extension LibretaStore {
                 if i > 0 { try text(",") }
                 try out.write(CanonicalJSON.data(LibretaArchive.pageJSON(p)))
             }
-            try text("],\"version\":\(CanonicalJSON.string(.int(LibretaVersion.exchange)))}")
+            try text("],\"version\":\(CanonicalJSON.string(.int(LibretaVersion.exchange(for: [n.defaultPaper] + pages.map(\.paper)))))}")
         }
     }
 
@@ -281,7 +282,7 @@ extension LibretaStore {
         guard let version = obj["version"]?.intValue, version >= 1 else {
             throw LibretaError(.invalid, "El archivo .libreta no indica una versión válida")
         }
-        guard version <= LibretaVersion.exchange else {
+        guard LibretaVersion.readableExchanges.contains(version) else {
             throw LibretaError(.invalid, "El archivo .libreta es de una versión más nueva (\(version))", hint: "Actualiza Libreta")
         }
         let nbr = try JSONReader(obj["notebook"], "libreta")

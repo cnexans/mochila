@@ -15,6 +15,7 @@ struct MainToolbar: ToolbarContent {
                 .help("Nueva nota (⌘N)")
                 .accessibilityIdentifier(AccessibilityID.toolbarNewNote)
             ElementsToolbarButton()
+            TemplatesToolbarButton()
             Button { app.urlPrompt = .link } label: { Label("Enlace", systemImage: "link") }
                 .help("Añadir un enlace")
                 .accessibilityIdentifier(AccessibilityID.toolbarNewLink)

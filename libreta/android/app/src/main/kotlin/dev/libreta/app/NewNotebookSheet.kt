@@ -53,6 +53,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -67,6 +68,7 @@ import dev.libreta.core.CoverSpec
 import dev.libreta.core.Notebook
 import dev.libreta.core.PaperColor
 import dev.libreta.core.PaperGeometry
+import dev.libreta.core.PaperGroup
 import dev.libreta.core.PaperOrientation
 import dev.libreta.core.PaperPalette
 import dev.libreta.core.PaperSize
@@ -111,6 +113,12 @@ fun templateName(t: PaperTemplate): String = when (t) {
     PaperTemplate.CORNELL -> "Cornell"
     PaperTemplate.STAFF -> "Pentagrama"
     PaperTemplate.ISOMETRIC -> "Isométrica"
+    PaperTemplate.FLASHCARDS -> "Fichas de estudio"
+    PaperTemplate.COLUMNS_2 -> "Dos columnas"
+    PaperTemplate.COLUMNS_3 -> "Tres columnas"
+    PaperTemplate.LEGAL_PAD -> "Bloc legal"
+    PaperTemplate.CALLIGRAPHY -> "Caligrafía"
+    PaperTemplate.GUITAR_TAB -> "Tablatura de guitarra"
 }
 
 /**
@@ -136,7 +144,7 @@ fun PaperPreview(render: RenderService, paper: PaperSpec, width: Dp, modifier: M
  * geometry from the core, legible at swatch size. The real 0.25–0.75 pt rules and 0.35 pt dots fall under a pixel at
  * 50–120 dp, so «Lisa», «Punteada» and «Isométrica» looked alike (review round 4). So:
  * - small swatches show the top-left of the page at [MIN_ZOOM] dp per point (about a third of an A5 page's width:
- *   rules every 6–9 pt, grids and dots every 4 pt), except «Lisa» and «Cornell», whose layout is the whole page;
+ *   rules every 6–9 pt, grids and dots every 4 pt), except those whose layout is the whole page ([WHOLE_PAGE_TEMPLATES]);
  * - lines are at least [MIN_LINE] dp (and a pixel), dots at least [MIN_DOT] dp in radius, in a slightly stronger line
  *   color ([emphasized]).
  * [widthDp] is the swatch's width on screen, [density] its pixels per dp.
@@ -151,7 +159,7 @@ class PaperSwatch(val paper: PaperSpec, val widthDp: Double, val density: Double
 
     init {
         val fit = widthDp / max(paper.width, 1.0)
-        val whole = wholePage || paper.template == PaperTemplate.BLANK || paper.template == PaperTemplate.CORNELL
+        val whole = wholePage || paper.template in WHOLE_PAGE_TEMPLATES
         zoom = if (whole) fit else max(fit, MIN_ZOOM)
         region = Rect(0.0, 0.0, min(paper.width, widthDp / zoom), min(paper.height, widthDp / zoom * paper.height / max(paper.width, 1.0)))
         val line = max(MIN_LINE, 1 / max(density, 1.0)) / zoom
@@ -193,6 +201,11 @@ class PaperSwatch(val paper: PaperSpec, val widthDp: Double, val density: Double
         const val MIN_LINE = 0.75
         const val MIN_DOT = 0.8
 
+        /** Templates recognized by the layout of the page, not by a pattern. */
+        val WHOLE_PAGE_TEMPLATES = setOf(
+            PaperTemplate.BLANK, PaperTemplate.CORNELL, PaperTemplate.FLASHCARDS, PaperTemplate.COLUMNS_2, PaperTemplate.COLUMNS_3,
+        )
+
         /** The line color moved a quarter further from the paper (darker on light paper, lighter on «Negra»), alpha kept. */
         fun emphasized(c: RGBAColor, paper: RGBAColor): RGBAColor {
             fun push(v: Int, p: Int): Int = dev.libreta.core.DisplayListJson.roundHalfAway(v + (v - p) * 0.25).toInt().coerceIn(0, 255)
@@ -201,13 +214,23 @@ class PaperSwatch(val paper: PaperSpec, val widthDp: Double, val density: Double
     }
 }
 
+/** Heading of a section of templates («Esenciales», «Escritura», «Música») in the template pickers. */
+@Composable
+fun PaperGroupHeading(group: PaperGroup) {
+    Text(
+        group.displayName,
+        Modifier.padding(top = 8.dp, bottom = 4.dp).semantics { heading() }.testTag("paperGroup:" + group.name.lowercase()),
+        style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+}
+
 /** A template choice: the margin line stays only on ruled paper (it is stored off for the others). */
-fun PaperSpec.choosingTemplate(t: PaperTemplate): PaperSpec = with(template = t, margin = margin && PaperGeometry.ruleSpacing(t) != null)
+fun PaperSpec.choosingTemplate(t: PaperTemplate): PaperSpec = with(template = t, margin = margin && PaperGeometry.allowsMargin(t))
 
 /** «Línea de margen» (docs/SPEC.md "Paper": the optional margin line 25 mm from the left), for ruled paper only. */
 @Composable
 fun MarginToggle(paper: PaperSpec, modifier: Modifier = Modifier, onChange: (PaperSpec) -> Unit) {
-    if (PaperGeometry.ruleSpacing(paper.template) == null) return
+    if (!PaperGeometry.allowsMargin(paper.template)) return
     Row(verticalAlignment = Alignment.CenterVertically, modifier = modifier.clickable { onChange(paper.with(margin = !paper.margin)) }) {
         Checkbox(paper.margin, { onChange(paper.with(margin = it)) })
         Text("Línea de margen")
@@ -216,7 +239,7 @@ fun MarginToggle(paper: PaperSpec, modifier: Modifier = Modifier, onChange: (Pap
 
 /**
  * «Nueva libreta» (NewNotebook mockup): live preview (cover + first page), title, 16 covers + color + own photo,
- * template (10), paper color (4), size and orientation. Defaults: classic green, ruled-medium, organic, A4 portrait.
+ * template (16, in sections), paper color (4), size and orientation. Defaults: classic green, ruled-medium, organic, A4 portrait.
  * With `editing`, only the cover part (library «Cambiar portada»).
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
@@ -283,21 +306,24 @@ fun NewNotebookSheet(
                 }
 
                 if (editing == null) {
-                    Section("Plantilla · 10")
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        for (t in PaperTemplate.values()) {
-                            val selected = paper.template == t
-                            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.width(64.dp)) {
-                                PaperPreview(
-                                    vm.render, PaperSpec.standard(t, templatePreviewColor(paper.color), PaperSize.A5), 56.dp,
-                                    Modifier.width(56.dp)
-                                        .border(BorderStroke(if (selected) 3.dp else 1.dp, if (selected) MaterialTheme.colorScheme.primary else Color(0x22000000)))
-                                        .clickable { paper = paper.choosingTemplate(t) }
-                                        .semantics { contentDescription = templateName(t); role = Role.RadioButton; this.selected = selected }
-                                        .testTag("template:" + t.raw),
-                                )
-                                Text(t.displayName, style = templateLabelStyle(), maxLines = 2, textAlign = TextAlign.Center,
-                                    overflow = TextOverflow.Ellipsis, modifier = Modifier.fillMaxWidth())
+                    Section("Plantilla · ${PaperTemplate.entries.size}")
+                    for (group in PaperGroup.entries) {
+                        PaperGroupHeading(group)
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            for (t in group.templates) {
+                                val selected = paper.template == t
+                                Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.width(64.dp)) {
+                                    PaperPreview(
+                                        vm.render, PaperSpec.standard(t, templatePreviewColor(paper.color), PaperSize.A5), 56.dp,
+                                        Modifier.width(56.dp)
+                                            .border(BorderStroke(if (selected) 3.dp else 1.dp, if (selected) MaterialTheme.colorScheme.primary else Color(0x22000000)))
+                                            .clickable { paper = paper.choosingTemplate(t) }
+                                            .semantics { contentDescription = templateName(t); role = Role.RadioButton; this.selected = selected }
+                                            .testTag("template:" + t.raw),
+                                    )
+                                    Text(t.displayName, style = templateLabelStyle(), maxLines = 2, textAlign = TextAlign.Center,
+                                        overflow = TextOverflow.Ellipsis, modifier = Modifier.fillMaxWidth())
+                                }
                             }
                         }
                     }

@@ -90,10 +90,10 @@ import dev.libreta.core.InkTool
 import dev.libreta.core.PagePosition
 import dev.libreta.core.PaperChange
 import dev.libreta.core.PaperColor
+import dev.libreta.core.PaperGroup
 import dev.libreta.core.PaperOrientation
 import dev.libreta.core.PaperSize
 import dev.libreta.core.PaperSpec
-import dev.libreta.core.PaperTemplate
 import dev.libreta.core.Rect
 import dev.libreta.core.SearchHit
 import dev.libreta.core.TextAlign
@@ -338,21 +338,24 @@ fun WidthDialog(onDismiss: () -> Unit, onPick: (Double) -> Unit) {
 @Composable
 private fun PaperFields(model: EditorModel, paper: PaperSpec, showSize: Boolean, onChange: (PaperSpec) -> Unit) {
     Text("Plantilla", style = MaterialTheme.typography.labelLarge)
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        for (t in PaperTemplate.values()) {
-            val selected = paper.template == t
-            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.width(68.dp)) {
-                PaperPreview(
-                    model.render, PaperSpec.standard(t, templatePreviewColor(paper.color), PaperSize.A5), 52.dp,
-                    Modifier.width(52.dp).border(if (selected) 3.dp else 1.dp, if (selected) MaterialTheme.colorScheme.primary else Color(0x22000000))
-                        .clickable { onChange(paper.choosingTemplate(t)) }
-                        .semantics { contentDescription = templateName(t) + if (selected) ", seleccionada" else "" }
-                        .testTag("paperTemplate:" + t.raw),
-                )
-                Text(
-                    t.displayName, style = templateLabelStyle(), maxLines = 2, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.fillMaxWidth(),
-                )
+    for (group in PaperGroup.entries) {
+        PaperGroupHeading(group)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            for (t in group.templates) {
+                val selected = paper.template == t
+                Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.width(68.dp)) {
+                    PaperPreview(
+                        model.render, PaperSpec.standard(t, templatePreviewColor(paper.color), PaperSize.A5), 52.dp,
+                        Modifier.width(52.dp).border(if (selected) 3.dp else 1.dp, if (selected) MaterialTheme.colorScheme.primary else Color(0x22000000))
+                            .clickable { onChange(paper.choosingTemplate(t)) }
+                            .semantics { contentDescription = templateName(t) + if (selected) ", seleccionada" else "" }
+                            .testTag("paperTemplate:" + t.raw),
+                    )
+                    Text(
+                        t.displayName, style = templateLabelStyle(), maxLines = 2, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.fillMaxWidth(),
+                    )
+                }
             }
         }
     }
@@ -388,7 +391,7 @@ private fun PaperFields(model: EditorModel, paper: PaperSpec, showSize: Boolean,
 
 /**
  * The paper color template previews are drawn on: the chosen one, except black, where the thin dark rules vanish at
- * thumbnail size and the ten templates would look alike (white shows their geometry).
+ * thumbnail size and the templates would look alike (white shows their geometry).
  */
 fun templatePreviewColor(c: PaperColor): PaperColor = if (c == PaperColor.BLACK) PaperColor.WHITE else c
 

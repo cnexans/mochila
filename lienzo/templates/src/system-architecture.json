@@ -1,0 +1,174 @@
+{
+  "id": "system-architecture",
+  "category": "diagrams",
+  "title": {
+    "es": "Arquitectura de sistema",
+    "en": "System architecture"
+  },
+  "summary": {
+    "es": "Clientes, servicios, datos y colas",
+    "en": "Clients, services, data and queues"
+  },
+  "keywords": {
+    "es": "arquitectura sistema backend servicios infraestructura",
+    "en": "architecture system backend services infrastructure"
+  },
+  "items": [
+    {
+      "ref": "u",
+      "text": {
+        "es": "Usuarios",
+        "en": "Users"
+      },
+      "x": 0,
+      "y": 150,
+      "element": "user"
+    },
+    {
+      "ref": "web",
+      "text": {
+        "es": "Web",
+        "en": "Web"
+      },
+      "x": 230,
+      "y": 60,
+      "element": "browser"
+    },
+    {
+      "ref": "app",
+      "text": {
+        "es": "App",
+        "en": "App"
+      },
+      "x": 230,
+      "y": 240,
+      "element": "mobile"
+    },
+    {
+      "ref": "gw",
+      "text": {
+        "es": "API Gateway",
+        "en": "API gateway"
+      },
+      "x": 480,
+      "y": 140,
+      "element": "gateway"
+    },
+    {
+      "ref": "s1",
+      "text": {
+        "es": "Servicio principal",
+        "en": "Main service"
+      },
+      "x": 760,
+      "y": 60,
+      "element": "service"
+    },
+    {
+      "ref": "s2",
+      "text": {
+        "es": "Autenticación",
+        "en": "Auth"
+      },
+      "x": 760,
+      "y": 240,
+      "element": "auth"
+    },
+    {
+      "ref": "db",
+      "text": {
+        "es": "Base de datos",
+        "en": "Database"
+      },
+      "x": 1020,
+      "y": 0,
+      "element": "database"
+    },
+    {
+      "ref": "ca",
+      "text": {
+        "es": "Caché",
+        "en": "Cache"
+      },
+      "x": 1020,
+      "y": 170,
+      "element": "cache"
+    },
+    {
+      "ref": "q",
+      "text": {
+        "es": "Cola de tareas",
+        "en": "Job queue"
+      },
+      "x": 1000,
+      "y": 340,
+      "element": "queue"
+    },
+    {
+      "ref": "w",
+      "text": {
+        "es": "Worker",
+        "en": "Worker"
+      },
+      "x": 1280,
+      "y": 340,
+      "element": "worker"
+    },
+    {
+      "ref": "x",
+      "text": {
+        "es": "Servicio externo",
+        "en": "External service"
+      },
+      "x": 1270,
+      "y": 150,
+      "element": "external"
+    }
+  ],
+  "connections": [
+    {
+      "from": "u",
+      "to": "web"
+    },
+    {
+      "from": "u",
+      "to": "app"
+    },
+    {
+      "from": "web",
+      "to": "gw"
+    },
+    {
+      "from": "app",
+      "to": "gw"
+    },
+    {
+      "from": "gw",
+      "to": "s1"
+    },
+    {
+      "from": "gw",
+      "to": "s2"
+    },
+    {
+      "from": "s1",
+      "to": "db"
+    },
+    {
+      "from": "s1",
+      "to": "ca"
+    },
+    {
+      "from": "s1",
+      "to": "q"
+    },
+    {
+      "from": "q",
+      "to": "w"
+    },
+    {
+      "from": "w",
+      "to": "x"
+    }
+  ]
+}

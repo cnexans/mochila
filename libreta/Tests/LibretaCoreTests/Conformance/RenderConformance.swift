@@ -20,7 +20,8 @@ enum RenderConformance {
         case "paper.items":
             return DisplayListJSON.items(PaperGeometry.items(for: try PaperSpec(json: input["paper"]), visibleRect: try input["visibleRect"].map(rect)))
         case "paper.itemsHash":
-            return paperHashes()
+            return paperHashes(try input["templates"]?.arrayValue.map { try $0.map { try enumValue(.object(["t": $0]), "t", PaperTemplate.self) } }
+                               ?? PaperTemplate.firstGeneration)
         // MARK: Covers
         case "cover.variants":
             var o: [String: JSONValue] = [:]
@@ -184,12 +185,12 @@ enum RenderConformance {
         ])
     }
 
-    /// The 320 paper combinations (10 templates × 4 colors × 4 sizes × 2 orientations, no margin line): per
+    /// Every paper combination of the templates (the 10 first ones give 320: templates × 4 colors × 4 sizes × 2 orientations, no margin line): per
     /// combination `"<lines>/<dots>/<sha256 of its items, first 16 hex>"`, and the sha256 of all of them.
-    static func paperHashes() -> JSONValue {
+    static func paperHashes(_ templates: [PaperTemplate]) -> JSONValue {
         var combos: [String: JSONValue] = [:]
         var all: [JSONValue] = []
-        for t in PaperTemplate.allCases {
+        for t in templates {
             for c in PaperColor.allCases {
                 for s in PaperSize.standard {
                     for o in PaperOrientation.allCases {

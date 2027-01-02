@@ -1,0 +1,94 @@
+{
+  "id": "retro-weekly",
+  "category": "retros",
+  "title": {
+    "es": "Retro semanal",
+    "en": "Weekly retro"
+  },
+  "summary": {
+    "es": "Hecho, decidido, bloqueado y lo que sigue",
+    "en": "Done, decided, blocked and what comes next"
+  },
+  "keywords": {
+    "es": "retro semana revisión semanal",
+    "en": "retro week weekly review"
+  },
+  "items": [
+    {
+      "ref": "c1",
+      "kind": "column",
+      "x": 0,
+      "y": 0,
+      "w": 260,
+      "title": {
+        "es": "Hecho",
+        "en": "Done"
+      }
+    },
+    {
+      "in": "c1",
+      "text": {
+        "es": "Algo que terminé esta semana…",
+        "en": "Something I finished this week…"
+      },
+      "color": "green"
+    },
+    {
+      "ref": "c2",
+      "kind": "column",
+      "x": 300,
+      "y": 0,
+      "w": 260,
+      "title": {
+        "es": "Decidido",
+        "en": "Decided"
+      }
+    },
+    {
+      "in": "c2",
+      "text": {
+        "es": "Una decisión que tomamos…",
+        "en": "A decision we made…"
+      },
+      "color": "blue"
+    },
+    {
+      "ref": "c3",
+      "kind": "column",
+      "x": 600,
+      "y": 0,
+      "w": 260,
+      "title": {
+        "es": "Bloqueado",
+        "en": "Blocked"
+      }
+    },
+    {
+      "in": "c3",
+      "text": {
+        "es": "Algo que está frenado y por qué…",
+        "en": "Something that is stuck and why…"
+      },
+      "color": "red"
+    },
+    {
+      "ref": "c4",
+      "kind": "column",
+      "x": 900,
+      "y": 0,
+      "w": 260,
+      "title": {
+        "es": "Próxima semana",
+        "en": "Next week"
+      }
+    },
+    {
+      "in": "c4",
+      "text": {
+        "es": "- [ ] Primera tarea\n- [ ] Segunda tarea\n- [ ] Tercera tarea",
+        "en": "- [ ] First task\n- [ ] Second task\n- [ ] Third task"
+      },
+      "color": "yellow"
+    }
+  ]
+}

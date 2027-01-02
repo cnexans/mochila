@@ -1,0 +1,133 @@
+{
+  "id": "five-whys",
+  "category": "ideas",
+  "title": {
+    "es": "5 porqués",
+    "en": "5 whys"
+  },
+  "summary": {
+    "es": "Preguntar por qué hasta llegar a la causa raíz",
+    "en": "Ask why until you reach the root cause"
+  },
+  "keywords": {
+    "es": "cinco porqués causa raíz análisis",
+    "en": "five whys root cause analysis"
+  },
+  "items": [
+    {
+      "ref": "p",
+      "text": {
+        "es": "Problema\nQué pasó…",
+        "en": "Problem\nWhat happened…"
+      },
+      "x": 0,
+      "y": 0,
+      "element": "rectangle",
+      "color": "red",
+      "w": 260
+    },
+    {
+      "ref": "w1",
+      "text": {
+        "es": "¿Por qué? (1)\nPorque…",
+        "en": "Why? (1)\nBecause…"
+      },
+      "x": 0,
+      "y": 150,
+      "w": 260
+    },
+    {
+      "ref": "w2",
+      "text": {
+        "es": "¿Por qué? (2)\nPorque…",
+        "en": "Why? (2)\nBecause…"
+      },
+      "x": 0,
+      "y": 300,
+      "w": 260
+    },
+    {
+      "ref": "w3",
+      "text": {
+        "es": "¿Por qué? (3)\nPorque…",
+        "en": "Why? (3)\nBecause…"
+      },
+      "x": 0,
+      "y": 450,
+      "w": 260
+    },
+    {
+      "ref": "w4",
+      "text": {
+        "es": "¿Por qué? (4)\nPorque…",
+        "en": "Why? (4)\nBecause…"
+      },
+      "x": 0,
+      "y": 600,
+      "w": 260
+    },
+    {
+      "ref": "w5",
+      "text": {
+        "es": "¿Por qué? (5)\nPorque…",
+        "en": "Why? (5)\nBecause…"
+      },
+      "x": 0,
+      "y": 750,
+      "w": 260
+    },
+    {
+      "ref": "r",
+      "text": {
+        "es": "Causa raíz\nLo que hay que cambiar…",
+        "en": "Root cause\nWhat has to change…"
+      },
+      "x": 0,
+      "y": 900,
+      "element": "rectangle",
+      "color": "yellow",
+      "w": 260
+    },
+    {
+      "ref": "a",
+      "text": {
+        "es": "Acción\n- [ ] Qué vamos a hacer",
+        "en": "Action\n- [ ] What we will do"
+      },
+      "x": 340,
+      "y": 900,
+      "color": "green",
+      "w": 260
+    }
+  ],
+  "connections": [
+    {
+      "from": "p",
+      "to": "w1"
+    },
+    {
+      "from": "w1",
+      "to": "w2"
+    },
+    {
+      "from": "w2",
+      "to": "w3"
+    },
+    {
+      "from": "w3",
+      "to": "w4"
+    },
+    {
+      "from": "w4",
+      "to": "w5"
+    },
+    {
+      "from": "w5",
+      "to": "r"
+    },
+    {
+      "from": "r",
+      "to": "a"
+    }
+  ]
+}

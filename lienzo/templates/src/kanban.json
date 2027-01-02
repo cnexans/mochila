@@ -1,0 +1,88 @@
+{
+  "id": "kanban",
+  "category": "planning",
+  "title": {
+    "es": "Kanban",
+    "en": "Kanban"
+  },
+  "summary": {
+    "es": "Por hacer, en curso, hecho",
+    "en": "To do, in progress, done"
+  },
+  "keywords": {
+    "es": "kanban tablero tareas flujo",
+    "en": "kanban board tasks workflow"
+  },
+  "items": [
+    {
+      "ref": "c1",
+      "kind": "column",
+      "x": 0,
+      "y": 0,
+      "w": 260,
+      "title": {
+        "es": "Por hacer",
+        "en": "To do"
+      }
+    },
+    {
+      "in": "c1",
+      "text": {
+        "es": "Una tarea pendiente…",
+        "en": "A task to do…"
+      }
+    },
+    {
+      "in": "c1",
+      "text": {
+        "es": "Otra tarea pendiente…",
+        "en": "Another task to do…"
+      }
+    },
+    {
+      "in": "c1",
+      "text": {
+        "es": "Algo para más adelante…",
+        "en": "Something for later…"
+      }
+    },
+    {
+      "ref": "c2",
+      "kind": "column",
+      "x": 300,
+      "y": 0,
+      "w": 260,
+      "title": {
+        "es": "En curso",
+        "en": "In progress"
+      }
+    },
+    {
+      "in": "c2",
+      "text": {
+        "es": "Lo que estoy haciendo ahora…",
+        "en": "What I am working on now…"
+      },
+      "color": "yellow"
+    },
+    {
+      "ref": "c3",
+      "kind": "column",
+      "x": 600,
+      "y": 0,
+      "w": 260,
+      "title": {
+        "es": "Hecho",
+        "en": "Done"
+      }
+    },
+    {
+      "in": "c3",
+      "text": {
+        "es": "Algo que ya terminé…",
+        "en": "Something already finished…"
+      },
+      "color": "green"
+    }
+  ]
+}

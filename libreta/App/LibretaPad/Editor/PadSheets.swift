@@ -337,22 +337,20 @@ struct PadPaperSheet: View {
                             .accessibilityLabel("Vista previa: \(template.displayName), \(color.displayName)")
                         VStack(alignment: .leading, spacing: 12) {
                             Text("Plantilla").font(.footnote.weight(.semibold)).foregroundStyle(Theme.secondaryText)
-                            LazyVGrid(columns: Array(repeating: GridItem(.fixed(64), spacing: 8), count: 5), spacing: 8) {
-                                ForEach(PaperTemplate.allCases, id: \.self) { t in
-                                    Button { template = t } label: {
-                                        VStack(spacing: 2) {
-                                            PaperSwatchView(paper: preview.with(template: t), width: 56)
-                                                .frame(width: 56, height: 72, alignment: .top).clipped()
-                                                .overlay(Rectangle().stroke(template == t ? Theme.accent : Theme.fieldBorder,
-                                                                            lineWidth: template == t ? 2 : 1))
-                                            Text(t.displayName).scaledFont(10, relativeTo: .caption).lineLimit(1)
-                                        }
+                            PaperGroupGrid(columns: Array(repeating: GridItem(.fixed(64), spacing: 8), count: 5)) { t in
+                                Button { template = t } label: {
+                                    VStack(spacing: 2) {
+                                        PaperSwatchView(paper: preview.with(template: t), width: 56)
+                                            .frame(width: 56, height: 72, alignment: .top).clipped()
+                                            .overlay(Rectangle().stroke(template == t ? Theme.accent : Theme.fieldBorder,
+                                                                        lineWidth: template == t ? 2 : 1))
+                                        Text(t.displayName).scaledFont(10, relativeTo: .caption).lineLimit(1)
                                     }
-                                    .buttonStyle(.plain)
-                                    .accessibilityLabel(t.displayName)
-                                    .accessibilityAddTraits(template == t ? .isSelected : [])
-                                    .accessibilityIdentifier(AccessibilityID.paperTemplate(t.rawValue))
                                 }
+                                .buttonStyle(.plain)
+                                .accessibilityLabel(t.displayName)
+                                .accessibilityAddTraits(template == t ? .isSelected : [])
+                                .accessibilityIdentifier(AccessibilityID.paperTemplate(t.rawValue))
                             }
                             Text("Color").font(.footnote.weight(.semibold)).foregroundStyle(Theme.secondaryText)
                             HStack(spacing: 12) {
@@ -587,25 +585,31 @@ struct PadAddPagePopover: View {
             Text("Añadir página").font(.headline)
             Button("Igual que la actual") { model.addPage(); onDone() }
                 .accessibilityIdentifier("addPage.same")
-            LazyVGrid(columns: Array(repeating: GridItem(.fixed(64), spacing: 10), count: 5), spacing: 12) {
-                ForEach(PaperTemplate.allCases, id: \.self) { t in
-                    let paper = base.with(template: t)
-                    Button {
-                        model.addPage(paper: paper)
-                        onDone()
-                    } label: {
-                        VStack(spacing: 3) {
-                            PaperSwatchView(paper: paper, width: 56).frame(width: 56, height: 74, alignment: .top).clipped()
-                                .overlay(Rectangle().stroke(Theme.fieldBorder))
-                            Text(t.displayName).scaledFont(10.5, relativeTo: .caption).lineLimit(1)
-                        }
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("Página \(t.displayName)")
-                    .accessibilityIdentifier("addPage.\(t.rawValue)")
-                }
+            // Scrolls only when the popover does not fit (small windows, large text).
+            ViewThatFits(in: .vertical) {
+                templates(base)
+                ScrollView { templates(base) }
             }
         }
         .padding(16)
+    }
+
+    private func templates(_ base: PaperSpec) -> some View {
+        PaperGroupGrid(columns: Array(repeating: GridItem(.fixed(64), spacing: 10), count: 5), rowSpacing: 12) { t in
+            let paper = base.with(template: t)
+            Button {
+                model.addPage(paper: paper)
+                onDone()
+            } label: {
+                VStack(spacing: 3) {
+                    PaperSwatchView(paper: paper, width: 56).frame(width: 56, height: 74, alignment: .top).clipped()
+                        .overlay(Rectangle().stroke(Theme.fieldBorder))
+                    Text(t.displayName).scaledFont(10.5, relativeTo: .caption).lineLimit(1)
+                }
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Página \(t.displayName)")
+            .accessibilityIdentifier("addPage.\(t.rawValue)")
+        }
     }
 }

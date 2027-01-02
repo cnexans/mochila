@@ -54,7 +54,7 @@ public final class LibretaSyncAdapter: SyncAdapter {
     public var adapterVersion: Int { 1 }
 
     public static var supportedTypes: [String] {
-        (SyncStructure.allCases.map(\.syncTypeID) + ElementKind.allCases.map(\.syncTypeID)).sorted(by: SyncWire.precedes)
+        (SyncStructure.allSyncTypeIDs + ElementKind.allCases.map(\.syncTypeID)).sorted(by: SyncWire.precedes)
     }
 
     /// The types this build sends in HELLO. Narrowed only to model an older build (tests, `libreta sync … --without-type`):

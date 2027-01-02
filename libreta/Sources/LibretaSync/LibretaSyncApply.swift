@@ -76,13 +76,21 @@ public final class LibretaSyncApplier {
             guard let s = v.stringValue, let u = WireUUID(s) else { throw fail(path) }
             return u
         }
-        switch rootDesc.type {
-        case SyncStructure.folder.syncTypeID:
+        /// The record's type must be the one its paper template travels with; a template this build does not know asks
+        /// for an update.
+        func checkPaper(_ s: SyncStructure, _ desc: SyncRecordDescriptor, _ paper: JSONValue?, _ path: String) throws {
+            guard let raw = paper?["template"]?.stringValue else { throw fail(path) }
+            guard let t = PaperTemplate(rawValue: raw) else { throw SyncAdapterError(.unsupportedType, path) }
+            guard s.syncTypeID(paper: t) == desc.type else { throw fail(path) }
+        }
+        switch SyncStructure.fromSyncTypeID(rootDesc.type) {
+        case .folder:
             guard m.records.count == 1, let o = rootJSON.objectValue, Set(o.keys) == ["id", "title", "parentId"],
                   let title = rootJSON["title"]?.stringValue else { throw fail("records") }
             return Decoded(kind: .folder, folder: (title, try logicalField(rootJSON, "parentId", "records.parentId")))
-        case SyncStructure.notebook.syncTypeID:
+        case .notebook:
             var d = Decoded(kind: .notebook, notebookJSON: rootJSON)
+            try checkPaper(.notebook, rootDesc, rootJSON["defaultPaper"], "records.defaultPaper")
             _ = try logicalField(rootJSON, "folderId", "records.folderId")
             if let a = rootJSON["cover"]?["imageAssetId"]?.stringValue,
                !rootDesc.assets.contains(where: { $0.hash.string == a }) { throw fail("records.cover") }
@@ -96,12 +104,13 @@ public final class LibretaSyncApplier {
             var pageIDs = Set<WireUUID>()
             for (i, desc) in m.records.enumerated() {
                 let j = byID[desc.id]!.1
-                switch desc.type {
-                case SyncStructure.notebook.syncTypeID:
+                switch SyncStructure.fromSyncTypeID(desc.type) {
+                case .notebook:
                     guard desc.id == rootID else { throw fail("records[\(i)].type") }
-                case SyncStructure.pdf.syncTypeID:
+                case .pdf:
                     continue
-                case SyncStructure.page.syncTypeID:
+                case .page:
+                    try checkPaper(.page, desc, j["paper"], "records[\(i)].paper")
                     guard try logicalField(j, "notebookId", "records[\(i)].notebookId") == rootID, desc.refs.contains(rootID) else {
                         throw fail("records[\(i)].notebookId")
                     }
@@ -116,7 +125,7 @@ public final class LibretaSyncApplier {
                     }
                     pageIDs.insert(desc.id)
                     d.pages.append((desc.id, j))
-                default:
+                case .folder, nil:
                     guard ElementKind.fromSyncTypeID(desc.type) != nil, j["kind"].flatMap(\.stringValue).flatMap(ElementKind.init(rawValue:))?
                         .syncTypeID == desc.type else { throw SyncAdapterError(.unsupportedType, "records[\(i)].type") }
                     guard let page = try logicalField(j, "pageId", "records[\(i)].pageId"), desc.refs.contains(page) else {
@@ -135,7 +144,7 @@ public final class LibretaSyncApplier {
                 guard store.syncHasAsset(a.hash.string) || revision.staging.contains(a.hash) else { throw fail("assets[\(i)]") }
             }
             return d
-        default:
+        case .page, .pdf, nil:
             throw fail("manifest.root")
         }
     }

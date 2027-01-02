@@ -65,7 +65,7 @@ describe('palette logic', () => {
     const results = paletteResults({ mode: 'quick', query: '', scope: 'library' }, context())
     expect(titles(results).slice(0, 5)).toEqual(['Ir a Diseño', 'Ir a Diseño web', 'Ir a Plan de diseño', 'Ir a Rediseñar', 'Ir a Notas'])
     expect(titles(results).slice(5)).toEqual([
-      'Nueva nota', 'Elementos…', 'Nueva columna', 'Nuevo sub-tablero', 'Añadir enlace…', 'Añadir video de YouTube…', 'Añadir imágenes…',
+      'Nueva nota', 'Elementos…', 'Plantillas…', 'Nueva columna', 'Nuevo sub-tablero', 'Añadir enlace…', 'Añadir video de YouTube…', 'Añadir imágenes…',
       'Mostrar «Este tablero»', 'Mostrar actividad', 'Importar archivo .lienzo…', 'Exportar tablero como Markdown…',
       'Exportar tablero como JSON…', 'Exportar tablero como archivo .lienzo…',
     ])
@@ -76,8 +76,8 @@ describe('palette logic', () => {
 
   it('only offers library commands without a board', () => {
     const results = paletteResults({ mode: 'quick', query: '', scope: 'library' }, context({ hasBoard: false, currentBoardId: null, boardList: [] }))
-    expect(titles(results)).toEqual(['Mostrar actividad', 'Importar archivo .lienzo…'])
-    expect(paletteCommands(false).filter((c) => c.available).length).toBe(2)
+    expect(titles(results)).toEqual(['Plantillas…', 'Mostrar actividad', 'Importar archivo .lienzo…'])
+    expect(paletteCommands(false).filter((c) => c.available).length).toBe(3)
     expect(paletteCommands(true).every((c) => c.available)).toBe(true)
     const typed = paletteResults({ mode: 'quick', query: 'hola', scope: 'library' }, context({ hasBoard: false, currentBoardId: null, boardList: [] }))
     expect(titles(typed)).toEqual(['Buscar «hola»'])

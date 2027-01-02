@@ -324,18 +324,37 @@ internal object Base64Text {
 
 /** Spacing of the creation times of imported entities, in archive order (10 µs; 100 000 entities span 1 s). */
 internal const val IMPORT_TIME_STEP = 1e-5
+/** Space left between what a board holds and the cards inserted below it ([importArchive] with `into`). */
+const val INSERT_GAP = 80.0
 
 /**
  * Imports an archive with fresh ids under `parentId` (null = root board), optionally adding a ref card on
  * `linkFrom`. Crafted files are tolerated: parent cycles are detached under the root, coordinates clamped,
  * cards pointing outside the archive become refs/notes, missing images become notes.
  */
-fun Writer.importArchive(archive: LienzoArchive, parentId: String?, linkFrom: String? = null, placement: Placement = Placement.Auto): ArchiveImportResult {
+fun Writer.importArchive(
+    archive: LienzoArchive, parentId: String?, linkFrom: String? = null, placement: Placement = Placement.Auto, into: String? = null,
+): ArchiveImportResult {
     if (parentId != null) {
         store.requireBoard(parentId)
         checkWritable(parentId)
     }
     if (linkFrom != null) store.requireBoard(linkFrom)
+    // `into`: the cards of the archive's root land on that board, below what it holds, instead of on a new board
+    // (templates); the archive's other boards become its sub-boards.
+    var shiftX = 0.0
+    var shiftY = 0.0
+    if (into != null) {
+        if (parentId != null || linkFrom != null) throw LienzoException.invalid("`into` cannot be combined with a parent or a link")
+        store.requireBoard(into)
+        checkWritable(into)
+        val incoming = Rect.boundingBox(Geometry.frames(archive.items.filter { it.boardId == archive.root }).values.toList())
+        val existing = Rect.boundingBox(Geometry.frames(store.items(into)).values.toList())
+        if (incoming != null) {
+            shiftX = (existing?.x ?: 0.0) - incoming.x
+            shiftY = (existing?.let { it.maxY + INSERT_GAP } ?: 0.0) - incoming.y
+        }
+    }
     var assetCount = 0
     for (a in archive.assets) {
         val staged = a.staged
@@ -355,7 +374,7 @@ fun Writer.importArchive(archive: LienzoArchive, parentId: String?, linkFrom: St
         assetCount++
     }
     val map = LinkedHashMap<String, String>()
-    for (b in archive.boards) map[b.id] = IdGenerator.make()
+    for (b in archive.boards) map[b.id] = if (into != null && b.id == archive.root) into else IdGenerator.make()
     for (i in archive.items) map[i.id] = IdGenerator.make()
     for (c in archive.connections) map[c.id] = IdGenerator.make()
     val boardIds = archive.boards.mapTo(HashSet()) { it.id }
@@ -395,6 +414,7 @@ fun Writer.importArchive(archive: LienzoArchive, parentId: String?, linkFrom: St
     archive.boards.forEachIndexed { k, b -> boardIndex.putIfAbsent(b.id, k) }
     archive.items.forEachIndexed { k, i -> itemIndex.putIfAbsent(i.id, k) }
     for (b in ordered) {
+        if (into != null && b.id == archive.root) continue
         val n = b.copy(
             id = map.getValue(b.id), title = sanitizeBoardTitle(b.title),
             parentId = if (b.id == archive.root) parentId else map[archiveParent[b.id] ?: archive.root],
@@ -410,6 +430,10 @@ fun Writer.importArchive(archive: LienzoArchive, parentId: String?, linkFrom: St
     for (i in archive.items) archiveItems.putIfAbsent(i.id, i)
     // Child boards that already got their `board` card (a board has one parent and one card in it).
     val boardsWithCard = HashSet<String>()
+    fun onRoot(i: Item): Boolean = into != null && i.boardId == archive.root
+    // Inserted cards stack above the cards the board already has.
+    val baseZ = if (into != null) store.items(into).maxOfOrNull { it.z }?.coerceAtLeast(0) ?: 0 else 0
+    val maxZ = Geometry.MAX_INTEGER_FIELD.toInt()
     // Columns first so membership targets exist.
     for (i in archive.items.sortedBy { if (it.kind == ItemKind.COLUMN) 0 else 1 }) {
         val newBoard = map[i.boardId]
@@ -420,9 +444,9 @@ fun Writer.importArchive(archive: LienzoArchive, parentId: String?, linkFrom: St
         val member = i.kind != ItemKind.COLUMN && column != null && column.kind == ItemKind.COLUMN && column.boardId == i.boardId
         val n = i.copy(
             id = map.getValue(i.id), boardId = newBoard, parentItemId = if (member) map[column!!.id] else null,
-            x = clampCoordinate(i.x), y = clampCoordinate(i.y),
+            x = clampCoordinate(if (onRoot(i)) i.x + shiftX else i.x), y = clampCoordinate(if (onRoot(i)) i.y + shiftY else i.y),
             // Stacking order within the integer range of every other entry point (Swift clamps a crafted Int.max too).
-            z = i.z.coerceIn(-Geometry.MAX_INTEGER_FIELD.toInt(), Geometry.MAX_INTEGER_FIELD.toInt()),
+            z = (if (onRoot(i)) i.z.toLong() + baseZ else i.z.toLong()).coerceIn(-maxZ.toLong(), maxZ.toLong()).toInt(),
             w = if (i.w.isFinite() && i.w > 0) minOf(i.w, Geometry.MAX_SIZE) else i.kind.defaultWidth,
             deleted = false, createdAt = createdAt(itemIndex[i.id]), version = 0,
         )
@@ -491,7 +515,7 @@ fun Writer.importArchive(archive: LienzoArchive, parentId: String?, linkFrom: St
     }
     val newRoot = map.getValue(archive.root)
     val rootCard = parentId?.let { addBoardCard(newRoot, it, placement, null) }
-    reindexChildLink(newRoot)
+    if (into == null) reindexChildLink(newRoot)
     val refCard = linkFrom?.let { addRef(it, newRoot) }
-    return ArchiveImportResult(newRoot, map, ordered.size, itemCount, connectionCount, assetCount, rootCard?.id, refCard?.id)
+    return ArchiveImportResult(newRoot, map, if (into != null) ordered.size - 1 else ordered.size, itemCount, connectionCount, assetCount, rootCard?.id, refCard?.id)
 }

@@ -36,14 +36,16 @@ final class RenderTests: LibretaTestCase {
                             default: XCTAssertFalse(layout.lines.isEmpty, "\(t) \(s) \(o)")
                             }
                             let hasMargin = layout.lines.contains { $0.role == .margin }
-                            XCTAssertEqual(hasMargin, margin && [.ruledNarrow, .ruledMedium, .ruledWide].contains(t), "\(t) margin \(margin)")
+                            // Column, legal and card lines are always drawn in the margin color.
+                            let ownMargin = [.flashcards, .columns2, .columns3, .legalPad].contains(t)
+                            XCTAssertEqual(hasMargin, ownMargin || (margin && PaperGeometry.allowsMargin(t)), "\(t) margin \(margin)")
                             count += 1
                         }
                     }
                 }
             }
         }
-        XCTAssertEqual(count, 640)
+        XCTAssertEqual(count, 1024)
     }
 
     func test_paper_ruledSpacingAndMargin() {
@@ -56,6 +58,56 @@ final class RenderTests: LibretaTestCase {
         }
         let margin = PaperGeometry.layout(for: paper(.ruledMedium, margin: true)).lines.first { $0.role == .margin }!
         XCTAssertEqual(margin.from.x, 25 * mm, accuracy: 1e-9)
+    }
+
+    /// The pickers' sections hold every template once.
+    func test_paper_groupsCoverEveryTemplateOnce() {
+        let grouped = PaperGroup.allCases.flatMap(\.templates)
+        XCTAssertEqual(grouped.count, PaperTemplate.allCases.count)
+        XCTAssertEqual(Set(grouped), Set(PaperTemplate.allCases))
+        XCTAssertEqual(PaperTemplate.allCases.filter(\.isSecondGeneration), [.flashcards, .columns2, .columns3, .legalPad, .calligraphy, .guitarTab])
+    }
+
+    func test_paper_secondGenerationGeometry() {
+        let mm = 72 / 25.4
+        func lines(_ t: PaperTemplate, _ role: PaperLineRole, _ o: PaperOrientation = .portrait, size: PaperSize = .a4) -> [PaperLine] {
+            PaperGeometry.layout(for: paper(t, size: size, orientation: o)).lines.filter { $0.role == role }
+        }
+        // Columns and legal pad keep the rules of the ruled papers, which text snaps to, without the optional margin.
+        for (t, ruled) in [(PaperTemplate.columns2, PaperTemplate.ruledMedium), (.columns3, .ruledMedium), (.legalPad, .ruledWide)] {
+            XCTAssertEqual(lines(t, .rule), lines(ruled, .rule))
+            XCTAssertEqual(PaperGeometry.ruleSpacing(t), PaperGeometry.ruleSpacing(ruled))
+            XCTAssertFalse(PaperGeometry.allowsMargin(t))
+        }
+        XCTAssertEqual(lines(.columns2, .margin).map(\.from.x), [595.28 / 2])
+        XCTAssertEqual(lines(.columns3, .margin).count, 2)
+        XCTAssertEqual(lines(.legalPad, .margin).map { $0.from.x / mm }[0], 31.75, accuracy: 1e-9)
+        XCTAssertEqual(lines(.flashcards, .margin).count, 8)
+        XCTAssertEqual(lines(.flashcards, .margin, .landscape).count, 9)
+        XCTAssertEqual(lines(.flashcards, .cornell).count, 4)
+        // Systems never overlap, on the shortest page either.
+        for size in PaperSize.standard {
+            for (o, n) in [(PaperOrientation.portrait, 8), (.landscape, 5)] {
+                let tab = lines(.guitarTab, .staff, o, size: size)
+                XCTAssertEqual(tab.count, n * 6)
+                XCTAssertGreaterThan(tab[6].from.y - tab[5].from.y, 3 * mm, "\(size) \(o)")
+            }
+        }
+        let base = lines(.calligraphy, .cornell), waist = lines(.calligraphy, .grid)
+        XCTAssertEqual(base.count, 9)
+        XCTAssertEqual(base[0].from.y - waist[0].from.y, 6 * mm, accuracy: 1e-9)
+    }
+
+    /// A tile of every template has exactly the lines of the whole page that reach it.
+    func test_paper_tilesMatchTheWholePage() {
+        let rect = Rect(x: 120, y: 260, w: 90, h: 70)
+        for t in PaperTemplate.allCases {
+            let whole = PaperGeometry.layout(for: paper(t)).lines.filter { l in
+                min(l.from.x, l.to.x) <= rect.maxX + 0.375 && max(l.from.x, l.to.x) >= rect.minX - 0.375
+                    && min(l.from.y, l.to.y) <= rect.maxY + 0.375 && max(l.from.y, l.to.y) >= rect.minY - 0.375
+            }
+            XCTAssertEqual(PaperGeometry.layout(for: paper(t), visibleRect: rect).lines, whole, "\(t)")
+        }
     }
 
     func test_paper_itemsUsePalette() {

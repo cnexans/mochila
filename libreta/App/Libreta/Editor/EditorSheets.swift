@@ -201,21 +201,19 @@ struct PaperSheet: View {
                     .accessibilityLabel("Vista previa: \(template.displayName), \(color.displayName)")
                 VStack(alignment: .leading, spacing: 12) {
                     Text("Plantilla").font(.system(size: 12, weight: .semibold)).foregroundStyle(Theme.secondaryText)
-                    LazyVGrid(columns: Array(repeating: GridItem(.fixed(58), spacing: 8), count: 5), spacing: 8) {
-                        ForEach(PaperTemplate.allCases, id: \.self) { t in
-                            Button { template = t } label: {
-                                VStack(spacing: 2) {
-                                    PaperSwatchView(paper: preview.with(template: t), width: 50)
-                                        .frame(width: 50, height: 64, alignment: .top).clipped()
-                                        .overlay(Rectangle().stroke(template == t ? Theme.accent : Theme.fieldBorder, lineWidth: template == t ? 2 : 1))
-                                    Text(t.displayName).font(.system(size: 9.5)).lineLimit(1)
-                                }
+                    PaperGroupGrid(columns: Array(repeating: GridItem(.fixed(58), spacing: 8), count: 6)) { t in
+                        Button { template = t } label: {
+                            VStack(spacing: 2) {
+                                PaperSwatchView(paper: preview.with(template: t), width: 50)
+                                    .frame(width: 50, height: 64, alignment: .top).clipped()
+                                    .overlay(Rectangle().stroke(template == t ? Theme.accent : Theme.fieldBorder, lineWidth: template == t ? 2 : 1))
+                                Text(t.displayName).font(.system(size: 9.5)).lineLimit(1)
                             }
-                            .buttonStyle(.plain)
-                            .accessibilityLabel(t.displayName)
-                            .accessibilityAddTraits(template == t ? .isSelected : [])
-                            .accessibilityIdentifier(AccessibilityID.paperTemplate(t.rawValue))
                         }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(t.displayName)
+                        .accessibilityAddTraits(template == t ? .isSelected : [])
+                        .accessibilityIdentifier(AccessibilityID.paperTemplate(t.rawValue))
                     }
                     Text("Color").font(.system(size: 12, weight: .semibold)).foregroundStyle(Theme.secondaryText)
                     HStack(spacing: 10) {

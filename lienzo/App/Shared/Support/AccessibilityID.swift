@@ -77,6 +77,17 @@ enum AccessibilityID {
     static let elementsPanel = "elements.panel"
     static let elementsSearch = "elements.search"
     static func element(_ id: String) -> String { "elements.\(id)" }
+    static let toolbarTemplates = "toolbar.templates"
+    static let templatesPanel = "templates.panel"
+    static let templatesSearch = "templates.search"
+    static let templatesLanguage = "templates.language"
+    static let templatesUseHere = "templates.useHere"
+    static let templatesUseNew = "templates.useNew"
+    static func templatesCategory(_ id: String) -> String { "templates.category.\(id)" }
+    static func template(_ id: String) -> String { "template.\(id)" }
+    static let canvasTemplates = "canvas.templates"
+    static let canvasTemplatesAll = "canvas.templates.all"
+    static func canvasTemplate(_ id: String) -> String { "canvas.template.\(id)" }
     static let toolbarNewBoard = "toolbar.newBoard"
     static let toolbarConnect = "toolbar.connect"
     static let toolbarTidyConnections = "toolbar.tidyConnections"

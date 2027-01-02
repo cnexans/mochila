@@ -1,0 +1,136 @@
+{
+  "id": "brainstorm",
+  "category": "ideas",
+  "title": {
+    "es": "Lluvia de ideas",
+    "en": "Brainstorm"
+  },
+  "summary": {
+    "es": "Muchas ideas primero, las mejores después",
+    "en": "Many ideas first, the best ones later"
+  },
+  "keywords": {
+    "es": "lluvia de ideas brainstorming ideación",
+    "en": "brainstorm brainstorming ideation"
+  },
+  "items": [
+    {
+      "ref": "q",
+      "text": {
+        "es": "¿Cómo podríamos…?",
+        "en": "How might we…?"
+      },
+      "x": 0,
+      "y": 0,
+      "element": "text",
+      "w": 780,
+      "fontSize": 32
+    },
+    {
+      "ref": "s0",
+      "text": {
+        "es": "Una idea…",
+        "en": "An idea…"
+      },
+      "x": 0,
+      "y": 110,
+      "element": "sticky",
+      "color": "yellow"
+    },
+    {
+      "ref": "s1",
+      "text": {
+        "es": "Una idea…",
+        "en": "An idea…"
+      },
+      "x": 200,
+      "y": 110,
+      "element": "sticky",
+      "color": "green"
+    },
+    {
+      "ref": "s2",
+      "text": {
+        "es": "Una idea…",
+        "en": "An idea…"
+      },
+      "x": 400,
+      "y": 110,
+      "element": "sticky",
+      "color": "blue"
+    },
+    {
+      "ref": "s3",
+      "text": {
+        "es": "Una idea…",
+        "en": "An idea…"
+      },
+      "x": 600,
+      "y": 110,
+      "element": "sticky",
+      "color": "purple"
+    },
+    {
+      "ref": "s4",
+      "text": {
+        "es": "Una idea…",
+        "en": "An idea…"
+      },
+      "x": 0,
+      "y": 310,
+      "element": "sticky",
+      "color": "red"
+    },
+    {
+      "ref": "s5",
+      "text": {
+        "es": "Una idea…",
+        "en": "An idea…"
+      },
+      "x": 200,
+      "y": 310,
+      "element": "sticky",
+      "color": "yellow"
+    },
+    {
+      "ref": "s6",
+      "text": {
+        "es": "Una idea…",
+        "en": "An idea…"
+      },
+      "x": 400,
+      "y": 310,
+      "element": "sticky",
+      "color": "green"
+    },
+    {
+      "ref": "s7",
+      "text": {
+        "es": "Una idea…",
+        "en": "An idea…"
+      },
+      "x": 600,
+      "y": 310,
+      "element": "sticky",
+      "color": "blue"
+    },
+    {
+      "ref": "top",
+      "kind": "column",
+      "x": 860,
+      "y": 110,
+      "w": 260,
+      "title": {
+        "es": "Las mejores",
+        "en": "Top picks"
+      }
+    },
+    {
+      "in": "top",
+      "text": {
+        "es": "Arrastrá acá las ideas que más prometen…",
+        "en": "Drag the most promising ideas here…"
+      }
+    }
+  ]
+}

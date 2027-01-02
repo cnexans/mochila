@@ -1,6 +1,7 @@
 import Foundation
 
-/// The 10 paper templates (docs/SPEC.md "Paper"). Geometry: `PaperGeometry` (Paper/).
+/// The 16 paper templates (docs/SPEC.md "Paper"). Geometry: `PaperGeometry` (Paper/). New ones go at the end: the order
+/// is the one of the conformance hashes; pickers use `PaperGroup`.
 public enum PaperTemplate: String, CaseIterable, Sendable {
     case blank
     case ruledNarrow = "ruled-narrow"
@@ -12,6 +13,21 @@ public enum PaperTemplate: String, CaseIterable, Sendable {
     case cornell
     case staff
     case isometric
+    case flashcards
+    case columns2 = "columns-2"
+    case columns3 = "columns-3"
+    case legalPad = "legal-pad"
+    case calligraphy
+    case guitarTab = "guitar-tab"
+
+    /// The templates every version of Libreta knows.
+    public static let firstGeneration: [PaperTemplate] = [.blank, .ruledNarrow, .ruledMedium, .ruledWide, .grid5, .grid10, .dots,
+                                                          .cornell, .staff, .isometric]
+
+    /// True for the templates added with the template bank (2027-01). Earlier versions cannot read them, so files and
+    /// synced records that use one are marked as newer (`LibretaVersion.exchange(for:)`, `SyncStructure.syncTypeID(paper:)`)
+    /// and those versions ask for an update.
+    public var isSecondGeneration: Bool { !Self.firstGeneration.contains(self) }
 
     /// Spanish name shown in pickers (mockup vocabulary).
     public var displayName: String {
@@ -26,6 +42,33 @@ public enum PaperTemplate: String, CaseIterable, Sendable {
         case .cornell: return "Cornell"
         case .staff: return "Pentagrama"
         case .isometric: return "Isométrica"
+        case .flashcards: return "Fichas"
+        case .columns2: return "2 columnas"
+        case .columns3: return "3 columnas"
+        case .legalPad: return "Bloc legal"
+        case .calligraphy: return "Caligrafía"
+        case .guitarTab: return "Tablatura"
+        }
+    }
+}
+
+/// The sections of the template pickers, in order. Every template is in exactly one.
+public enum PaperGroup: String, CaseIterable, Sendable {
+    case essentials, writing, music
+
+    public var displayName: String {
+        switch self {
+        case .essentials: return "Esenciales"
+        case .writing: return "Escritura"
+        case .music: return "Música"
+        }
+    }
+
+    public var templates: [PaperTemplate] {
+        switch self {
+        case .essentials: return [.blank, .ruledNarrow, .ruledMedium, .ruledWide, .grid5, .grid10, .dots, .isometric, .flashcards]
+        case .writing: return [.cornell, .columns2, .columns3, .legalPad, .calligraphy]
+        case .music: return [.staff, .guitarTab]
         }
     }
 }

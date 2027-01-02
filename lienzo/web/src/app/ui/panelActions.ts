@@ -117,6 +117,9 @@ export function runPaletteCommand(app: AppModel, command: PaletteCommand): void 
     case 'showInspector':
       app.inspector.value = command.tab
       break
+    case 'showTemplates':
+      app.showsTemplates.value = true
+      break
     case 'importArchive':
       app.chooseArchive()
       break

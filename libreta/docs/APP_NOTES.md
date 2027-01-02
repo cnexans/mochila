@@ -73,7 +73,7 @@ keys in `project.yml`). `LIBRETA_HOME` overrides the library location (every tes
   1012 pt): the four cover columns keep a gap and their names shrink instead of wrapping; «Foto propia…» has its own
   row and is never compressed (round 3: in the default window it was a 10 pt sliver). Paper swatches
   (`PaperSwatchGeometry`) are the core's geometry made legible at 50–190 pt: small swatches show the top-left third
-  of the page (all of it for «Lisa» and «Cornell»), lines at least 0.75 pt and a pixel, dots at least 0.8 pt, in a
+  of the page (all of it for `wholePageTemplates`: «Lisa», «Cornell», «Fichas», columns), lines at least 0.75 pt and a pixel, dots at least 0.8 pt, in a
   slightly stronger line color, as in the mockup. On the Mac «Título» is not focused when the sheet opens
   (`NewNotebookView.focusesTitleOnAppear`): focused, macOS opened its contacts AutoFill panel under the field, an
   empty window over the cover colors and «Foto propia…»; on iPad it is focused, with the keyboard.

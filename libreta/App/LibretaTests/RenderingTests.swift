@@ -208,7 +208,8 @@ final class RenderingTests: XCTestCase {
         }
         // Distinct from each other: the ruled spacings, grids and dot lattices all mark the swatch differently.
         let pairs: [(PaperTemplate, PaperTemplate)] = [(.grid5, .dots), (.dots, .isometric), (.grid5, .grid10),
-                                                       (.ruledNarrow, .ruledMedium), (.ruledMedium, .ruledWide)]
+                                                       (.ruledNarrow, .ruledMedium), (.ruledMedium, .ruledWide),
+                                                       (.columns2, .ruledMedium), (.staff, .guitarTab), (.flashcards, .cornell)]
         for (a, b) in pairs {
             XCTAssertNotEqual(images[a]!.dataProvider?.data as Data?, images[b]!.dataProvider?.data as Data?, "\(a.rawValue) vs \(b.rawValue)")
             XCTAssertGreaterThan(abs(means[a]! - means[b]!), 0.002, "\(a.rawValue) \(means[a]!) vs \(b.rawValue) \(means[b]!)")

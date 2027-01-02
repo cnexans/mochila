@@ -137,8 +137,8 @@ class LibretaSyncReviews(val applier: LibretaSyncApplier) {
      * («Hoy, 14:32»), so the two versions can be told apart. Swift twin: `LibretaSyncReviews.editedAt`.
      */
     internal fun editedAt(m: SyncManifest, data: (dev.mochila.sync.Sha256Hex) -> ByteArray?): Long? {
-        val types = setOf(SyncStructure.NOTEBOOK.syncTypeID, SyncStructure.PAGE.syncTypeID)
-        return m.records.filter { it.type in types }.mapNotNull { d ->
+        val types = setOf(SyncStructure.NOTEBOOK, SyncStructure.PAGE)
+        return m.records.filter { SyncStructure.fromSyncTypeID(it.type) in types }.mapNotNull { d ->
             data(d.hash)?.let { runCatching { JsonValue.parse(it)["updatedAt"]?.longValue }.getOrNull() }
         }.maxOrNull()
     }
@@ -185,12 +185,12 @@ class LibretaSyncReviews(val applier: LibretaSyncApplier) {
         for (d in m.records) {
             val o = JsonValue.parse(input.staging.data(d.hash)).objectValue ?: throw SyncAdapterException(SyncErrorCode.INVALID_OBJECT, "records")
             json[d.id] = o
-            newId[d.id] = when (d.type) {
-                SyncStructure.FOLDER.syncTypeID, SyncStructure.NOTEBOOK.syncTypeID -> fork
-                SyncStructure.PDF.syncTypeID -> LibretaSyncExporter.pdfRecordId(
+            newId[d.id] = when (SyncStructure.fromSyncTypeID(d.type)) {
+                SyncStructure.FOLDER, SyncStructure.NOTEBOOK -> fork
+                SyncStructure.PDF -> LibretaSyncExporter.pdfRecordId(
                     fork, o["assetHash"]?.stringValue ?: throw SyncAdapterException(SyncErrorCode.INVALID_OBJECT, "records"),
                 )
-                SyncStructure.PAGE.syncTypeID -> derived("page", d.id)
+                SyncStructure.PAGE -> derived("page", d.id)
                 else -> derived("element", d.id)
             }
         }
@@ -200,10 +200,10 @@ class LibretaSyncReviews(val applier: LibretaSyncApplier) {
             val o = LinkedHashMap(json.getValue(d.id))
             o["id"] = JsonValue.Str(newId.getValue(d.id).value)
             if (placement != null && d.id == m.root) {
-                if (d.type == SyncStructure.NOTEBOOK.syncTypeID) o["folderId"] = JsonValue.Str(placement.value)
+                if (SyncStructure.fromSyncTypeID(d.type) == SyncStructure.NOTEBOOK) o["folderId"] = JsonValue.Str(placement.value)
                 if (d.type == SyncStructure.FOLDER.syncTypeID) o["parentId"] = JsonValue.Str(placement.value)
             }
-            if (d.type == SyncStructure.PAGE.syncTypeID) o["notebookId"] = JsonValue.Str(fork.value)
+            if (SyncStructure.fromSyncTypeID(d.type) == SyncStructure.PAGE) o["notebookId"] = JsonValue.Str(fork.value)
             o["pageId"]?.stringValue?.let { WireUuid.parse(it) }?.let { p -> newId[p]?.let { o["pageId"] = JsonValue.Str(it.value) } }
             LibretaSyncRecord(newId.getValue(d.id), d.type, LibretaSyncExporter.payload(JsonValue.Obj(o)), d.refs.map { newId[it] ?: it }, d.assets)
         }
@@ -286,7 +286,7 @@ class LibretaSyncReviews(val applier: LibretaSyncApplier) {
          */
         internal fun summary(m: SyncManifest, data: (Sha256Hex) -> ByteArray?): String {
             if (m.records.any { it.type == SyncStructure.FOLDER.syncTypeID }) return "Carpeta"
-            val pages = m.records.count { it.type == SyncStructure.PAGE.syncTypeID }
+            val pages = m.records.count { SyncStructure.fromSyncTypeID(it.type) == SyncStructure.PAGE }
             val elements = m.records.filter { ElementKind.fromSyncTypeID(it.type) != null }
             var out = "$pages ${if (pages == 1) "página" else "páginas"}, ${elements.size} ${if (elements.size == 1) "elemento" else "elementos"}"
             val latest = elements.filter { it.type == ElementKind.TEXT.syncTypeID }.mapNotNull { d ->

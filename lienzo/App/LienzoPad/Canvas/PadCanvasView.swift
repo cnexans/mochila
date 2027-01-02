@@ -21,6 +21,7 @@ struct PadCanvasView: View {
                 ConnectionHandlesLayer()
                 InlineEditorsLayer()
                 EmptyBoardHint()
+                EmptyBoardTemplates()
             }
             .frame(width: geometry.size.width, height: geometry.size.height, alignment: .topLeading)
             .coordinateSpace(name: CanvasSpace.name)

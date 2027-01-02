@@ -26,6 +26,7 @@ import dev.libreta.core.notebook
 import dev.libreta.core.pages
 import dev.libreta.core.restorePages
 import dev.libreta.core.syncLiveDocuments
+import dev.libreta.core.exportNotebook
 import dev.libreta.core.syncTypeID
 import dev.libreta.core.trash
 import dev.libreta.core.trashNotebook
@@ -234,6 +235,33 @@ class LibretaSyncServiceTest {
         assertEquals(SyncSessionSummary.End.Done, upgraded.a.end)
         assertEquals(listOf(SyncReceiptOutcome.Committed), upgraded.a.sent.values.toList())
         assertEquals(2, b.elementCount(b.notebooks("Mixta").single()))
+        assertEquals(0L, run(a, b).bytes)
+    }
+
+    /** A notebook with a second-generation paper is refused by an earlier build, and arrives after the update (Swift twin). */
+    @Test fun newPaperBlocksOnlyThatNotebookUntilUpgrade() {
+        val a = lib("a")
+        val b = lib("b")
+        pair(a, b)
+        val plain = a.store.createNotebook(title = "Simple")
+        val paper = dev.libreta.core.PaperSpec.standard(
+            dev.libreta.core.PaperTemplate.GUITAR_TAB, dev.libreta.core.PaperColor.YELLOW, dev.libreta.core.PaperSize.LETTER,
+        )
+        val tab = a.store.createNotebook(title = "Guitarra", paper = paper)
+        b.service.adapter.supportedTypes = LibretaSyncAdapter.SUPPORTED_TYPES.filterNot { it.endsWith(".v2") }
+        a.service.propose(b.pin, listOf(a.service.rootOfNotebook(plain.id), a.service.rootOfNotebook(tab.id)))
+        b.service.approve(a.pin)
+        val old = run(a, b)
+        assertTrue(old.a.sent.toString(), SyncReceiptOutcome.Rejected(SyncErrorCode.UNSUPPORTED_TYPE) in old.a.sent.values)
+        assertEquals(1, b.notebooks("Simple").size)
+        assertTrue(b.notebooks("Guitarra").isEmpty())
+        b.service.adapter.supportedTypes = LibretaSyncAdapter.SUPPORTED_TYPES
+        run(a, b)
+        val received = b.notebooks("Guitarra").single()
+        assertEquals(paper, received.defaultPaper)
+        assertEquals(listOf(paper), b.store.pages(received.id).map { it.paper })
+        // The file format marks it too.
+        assertTrue(String(b.store.exportNotebook(received.id)).endsWith("\"version\":3}"))
         assertEquals(0L, run(a, b).bytes)
     }
 

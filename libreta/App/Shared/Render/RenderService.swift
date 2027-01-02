@@ -202,13 +202,15 @@ final class RenderService: @unchecked Sendable {
 /// but legible at swatch size: the real 0.25–0.75 pt rules and 0.35 pt dots fall under a pixel at 50–190 pt wide, so
 /// «Lisa», «Cuadros 5», «Punteada» and «Isométrica» looked alike. As in the NewNotebook mockup:
 /// - small swatches show the top-left of the page at `minZoom` (about a third of the page width; rules every 6–9 pt,
-///   grids and dots every 4 pt), except «Lisa» and «Cornell», whose layout is the whole page;
+///   grids and dots every 4 pt), except those whose layout is the whole page (`wholePageTemplates`);
 /// - lines are at least `minLine` on screen (and a pixel), dots at least `minDot` in radius, in a slightly stronger
 ///   line color (`emphasized`).
 struct PaperSwatchGeometry {
     static let minZoom = 0.3
     static let minLine = 0.75
     static let minDot = 0.8
+    /// Templates recognized by the layout of the page, not by a pattern.
+    static let wholePageTemplates: Set<PaperTemplate> = [.blank, .cornell, .flashcards, .columns2, .columns3]
 
     let zoom: Double
     /// The part of the page shown (page points; the swatch has the page's proportions).
@@ -217,7 +219,7 @@ struct PaperSwatchGeometry {
 
     init(paper: PaperSpec, width: Double, scale: Double) {
         let fit = width / max(paper.width, 1)
-        let wholePage = paper.template == .blank || paper.template == .cornell
+        let wholePage = Self.wholePageTemplates.contains(paper.template)
         zoom = wholePage ? fit : max(fit, Self.minZoom)
         region = Rect(x: 0, y: 0, w: min(paper.width, width / zoom), h: min(paper.height, width / zoom * paper.height / max(paper.width, 1)))
         let line = max(Self.minLine, 1 / max(scale, 1)) / zoom

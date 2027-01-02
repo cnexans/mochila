@@ -111,6 +111,8 @@ enum AccessibilityID {
     // Page / paper sheets
     static let paperSheet = "paper.sheet"
     static func paperScope(_ scope: String) -> String { "paper.scope.\(scope)" }
+    /// Heading of a section of templates in the pickers (`PaperGroup`).
+    static func paperGroup(_ group: String) -> String { "paper.group.\(group)" }
     static func paperTemplate(_ template: String) -> String { "paper.template.\(template)" }
     static func paperColorOption(_ color: String) -> String { "paper.color.\(color)" }
     static let paperApply = "paper.apply"

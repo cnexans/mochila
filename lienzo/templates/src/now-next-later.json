@@ -1,0 +1,91 @@
+{
+  "id": "now-next-later",
+  "category": "planning",
+  "title": {
+    "es": "Ahora / Después / Más adelante",
+    "en": "Now / Next / Later"
+  },
+  "summary": {
+    "es": "Una hoja de ruta sin fechas",
+    "en": "A roadmap without dates"
+  },
+  "keywords": {
+    "es": "roadmap hoja de ruta prioridades",
+    "en": "roadmap priorities"
+  },
+  "items": [
+    {
+      "ref": "c1",
+      "kind": "column",
+      "x": 0,
+      "y": 0,
+      "w": 260,
+      "title": {
+        "es": "Ahora",
+        "en": "Now"
+      }
+    },
+    {
+      "in": "c1",
+      "text": {
+        "es": "En lo que estamos trabajando…",
+        "en": "What we are working on…"
+      },
+      "color": "green"
+    },
+    {
+      "in": "c1",
+      "text": {
+        "es": "Lo que se entrega pronto…",
+        "en": "What ships soon…"
+      },
+      "color": "green"
+    },
+    {
+      "ref": "c2",
+      "kind": "column",
+      "x": 300,
+      "y": 0,
+      "w": 260,
+      "title": {
+        "es": "Después",
+        "en": "Next"
+      }
+    },
+    {
+      "in": "c2",
+      "text": {
+        "es": "Lo que viene a continuación…",
+        "en": "What comes right after…"
+      },
+      "color": "yellow"
+    },
+    {
+      "ref": "c3",
+      "kind": "column",
+      "x": 600,
+      "y": 0,
+      "w": 260,
+      "title": {
+        "es": "Más adelante",
+        "en": "Later"
+      }
+    },
+    {
+      "in": "c3",
+      "text": {
+        "es": "Ideas para cuando haya tiempo…",
+        "en": "Ideas for when there is time…"
+      },
+      "color": "blue"
+    },
+    {
+      "in": "c3",
+      "text": {
+        "es": "Algo que todavía hay que investigar…",
+        "en": "Something that still needs research…"
+      },
+      "color": "blue"
+    }
+  ]
+}

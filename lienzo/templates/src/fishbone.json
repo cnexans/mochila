@@ -1,0 +1,218 @@
+{
+  "id": "fishbone",
+  "category": "ideas",
+  "title": {
+    "es": "Espina de pescado",
+    "en": "Fishbone"
+  },
+  "summary": {
+    "es": "Las causas de un problema, por categoría",
+    "en": "The causes of a problem, by category"
+  },
+  "keywords": {
+    "es": "espina de pescado ishikawa causa efecto",
+    "en": "fishbone ishikawa cause effect"
+  },
+  "items": [
+    {
+      "ref": "p",
+      "text": {
+        "es": "Problema\nQué está pasando…",
+        "en": "Problem\nWhat is happening…"
+      },
+      "x": 900,
+      "y": 300,
+      "element": "rectangle",
+      "color": "red",
+      "w": 240
+    },
+    {
+      "ref": "k0",
+      "text": {
+        "es": "Personas",
+        "en": "People"
+      },
+      "x": 0,
+      "y": 0,
+      "element": "rectangle",
+      "color": "blue",
+      "w": 200
+    },
+    {
+      "ref": "k1",
+      "text": {
+        "es": "Procesos",
+        "en": "Process"
+      },
+      "x": 280,
+      "y": 0,
+      "element": "rectangle",
+      "color": "blue",
+      "w": 200
+    },
+    {
+      "ref": "k2",
+      "text": {
+        "es": "Herramientas",
+        "en": "Tools"
+      },
+      "x": 560,
+      "y": 0,
+      "element": "rectangle",
+      "color": "blue",
+      "w": 200
+    },
+    {
+      "ref": "k3",
+      "text": {
+        "es": "Materiales",
+        "en": "Materials"
+      },
+      "x": 0,
+      "y": 600,
+      "element": "rectangle",
+      "color": "blue",
+      "w": 200
+    },
+    {
+      "ref": "k4",
+      "text": {
+        "es": "Entorno",
+        "en": "Environment"
+      },
+      "x": 280,
+      "y": 600,
+      "element": "rectangle",
+      "color": "blue",
+      "w": 200
+    },
+    {
+      "ref": "k5",
+      "text": {
+        "es": "Medición",
+        "en": "Measurement"
+      },
+      "x": 560,
+      "y": 600,
+      "element": "rectangle",
+      "color": "blue",
+      "w": 200
+    },
+    {
+      "ref": "s0",
+      "text": {
+        "es": "Una causa posible…",
+        "en": "A possible cause…"
+      },
+      "x": 10,
+      "y": 130,
+      "element": "sticky",
+      "color": "yellow"
+    },
+    {
+      "ref": "s1",
+      "text": {
+        "es": "Una causa posible…",
+        "en": "A possible cause…"
+      },
+      "x": 290,
+      "y": 130,
+      "element": "sticky",
+      "color": "yellow"
+    },
+    {
+      "ref": "s2",
+      "text": {
+        "es": "Una causa posible…",
+        "en": "A possible cause…"
+      },
+      "x": 570,
+      "y": 130,
+      "element": "sticky",
+      "color": "yellow"
+    },
+    {
+      "ref": "s3",
+      "text": {
+        "es": "Una causa posible…",
+        "en": "A possible cause…"
+      },
+      "x": 10,
+      "y": 390,
+      "element": "sticky",
+      "color": "yellow"
+    },
+    {
+      "ref": "s4",
+      "text": {
+        "es": "Una causa posible…",
+        "en": "A possible cause…"
+      },
+      "x": 290,
+      "y": 390,
+      "element": "sticky",
+      "color": "yellow"
+    },
+    {
+      "ref": "s5",
+      "text": {
+        "es": "Una causa posible…",
+        "en": "A possible cause…"
+      },
+      "x": 570,
+      "y": 390,
+      "element": "sticky",
+      "color": "yellow"
+    }
+  ],
+  "connections": [
+    {
+      "from": "k0",
+      "to": "s0"
+    },
+    {
+      "from": "k1",
+      "to": "s1"
+    },
+    {
+      "from": "k2",
+      "to": "s2"
+    },
+    {
+      "from": "k3",
+      "to": "s3"
+    },
+    {
+      "from": "k4",
+      "to": "s4"
+    },
+    {
+      "from": "k5",
+      "to": "s5"
+    },
+    {
+      "from": "s0",
+      "to": "p"
+    },
+    {
+      "from": "s1",
+      "to": "p"
+    },
+    {
+      "from": "s2",
+      "to": "p"
+    },
+    {
+      "from": "s3",
+      "to": "p"
+    },
+    {
+      "from": "s4",
+      "to": "p"
+    },
+    {
+      "from": "s5",
+      "to": "p"
+    }
+  ]
+}

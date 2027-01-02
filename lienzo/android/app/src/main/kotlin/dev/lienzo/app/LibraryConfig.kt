@@ -72,6 +72,13 @@ object LibraryConfig {
         prefs(context).edit().putBoolean("syncPaused:" + location.path, paused).apply()
     }
 
+    /** Language of the words of the templates the person last chose (null: by the device's language). */
+    fun templateLanguage(context: Context): String? = prefs(context).getString("templateLanguage", null)
+
+    fun setTemplateLanguage(context: Context, language: String) {
+        prefs(context).edit().putString("templateLanguage", language).apply()
+    }
+
     /** Last board opened in this library (the share sheet preselects it). */
     fun lastBoard(context: Context, location: LibraryLocation): String? =
         prefs(context).getString("lastBoard:" + location.path, null)

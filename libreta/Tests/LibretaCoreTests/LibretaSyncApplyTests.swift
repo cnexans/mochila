@@ -158,6 +158,23 @@ final class LibretaSyncApplyTests: XCTestCase {
         XCTAssertEqual(try image(target), before, "no partial write", file: file, line: line)
     }
 
+    /// A page names the type its paper travels with; a template this build does not know asks for an update.
+    func testPaperTemplateAndRecordTypeMustAgree() throws {
+        let nb = try nbRevision()
+        func setTemplate(_ t: String) throws -> SyncExportedRevision {
+            try mutate(nb, type: "libreta.page.v1") { o in
+                var p = o["paper"]!.objectValue!
+                p["template"] = .string(t)
+                o["paper"] = .object(p)
+            }
+        }
+        for (t, code) in [("legal-pad", SyncErrorCode.invalidObject), ("papel-del-futuro", .unsupportedType)] {
+            let r = try setTemplate(t)
+            try assertRejected(r)
+            XCTAssertThrowsError(try applier.validate(try staged(r))) { XCTAssertEqual(($0 as? SyncAdapterError)?.code, code, t) }
+        }
+    }
+
     func testInvalidContentWritesNothing() throws {
         let nb = try nbRevision()
         try assertRejected(try mutate(nb, type: "libreta.page.v1") { $0["sortKey"] = .string("!!") })

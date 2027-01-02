@@ -10,8 +10,9 @@ import { BoardMap } from './BoardMap'
 import { toggleBoardMap } from './boardGraph'
 import { CommandPalette } from './CommandPalette'
 import { ElementsPanel } from './ElementsPanel'
+import { TemplatesPanel } from './TemplatesPanel'
 import {
-  IconActivity, IconBack, IconBoard, IconColumn, IconConnect, IconDownload, IconElements, IconForward, IconHelp, IconImage, IconInfo, IconLink,
+  IconActivity, IconBack, IconBoard, IconTemplates, IconColumn, IconConnect, IconDownload, IconElements, IconForward, IconHelp, IconImage, IconInfo, IconLink,
   IconNote, IconRedo, IconSearch, IconSidebar, IconUndo, IconUp, IconUpload, IconVideo,
 } from './icons'
 import { Inspector } from './Inspector'
@@ -77,6 +78,7 @@ function Toolbar() {
         <ToolButton label="Video" help="Añadir un video de YouTube (V)" testId="toolbar.newVideo" disabled={!has} onClick={() => { app.urlPrompt.value = 'video' }}><IconVideo size={17} /></ToolButton>
         <ToolButton label="Columna" help="Nueva columna (C)" testId="toolbar.newColumn" disabled={!has} onClick={() => app.createColumn()}><IconColumn size={17} /></ToolButton>
         <ToolButton label="Tablero" help="Nuevo sub-tablero (B)" testId="toolbar.newBoard" disabled={!has} onClick={() => app.createChildBoardCard()}><IconBoard size={17} /></ToolButton>
+        <ToolButton label="Plantillas" help="Empezar con una plantilla: retros, planes, mapas, diagramas" testId="toolbar.templates" onClick={() => { app.showsTemplates.value = true }}><IconTemplates size={17} /></ToolButton>
         <ToolButton label="Conectar" help="Conectar las tarjetas seleccionadas (K)" testId="toolbar.connect"
           disabled={!has || app.selection.value.length < 2} onClick={() => app.connectSelection()}><IconConnect size={17} /></ToolButton>
       </div>
@@ -206,6 +208,7 @@ export function App({ app }: { app: AppModel }) {
         <TrashDialog />
         <CommandPalette />
         <ElementsPanel />
+        <TemplatesPanel />
         <UrlPrompt />
         <ExportDialog />
         <MoveToDialog />

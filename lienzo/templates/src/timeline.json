@@ -1,0 +1,146 @@
+{
+  "id": "timeline",
+  "category": "planning",
+  "title": {
+    "es": "Línea de tiempo",
+    "en": "Timeline"
+  },
+  "summary": {
+    "es": "Hitos en orden, con lo que pasa en cada uno",
+    "en": "Milestones in order, with what happens at each"
+  },
+  "keywords": {
+    "es": "línea de tiempo cronograma hitos fechas",
+    "en": "timeline schedule milestones dates"
+  },
+  "items": [
+    {
+      "ref": "m0",
+      "text": {
+        "es": "Inicio",
+        "en": "Kickoff"
+      },
+      "x": 0,
+      "y": 0,
+      "element": "pill",
+      "color": "blue",
+      "w": 200
+    },
+    {
+      "ref": "m1",
+      "text": {
+        "es": "Primer hito",
+        "en": "First milestone"
+      },
+      "x": 280,
+      "y": 0,
+      "element": "pill",
+      "color": "blue",
+      "w": 200
+    },
+    {
+      "ref": "m2",
+      "text": {
+        "es": "Mitad de camino",
+        "en": "Halfway"
+      },
+      "x": 560,
+      "y": 0,
+      "element": "pill",
+      "color": "blue",
+      "w": 200
+    },
+    {
+      "ref": "m3",
+      "text": {
+        "es": "Revisión",
+        "en": "Review"
+      },
+      "x": 840,
+      "y": 0,
+      "element": "pill",
+      "color": "blue",
+      "w": 200
+    },
+    {
+      "ref": "m4",
+      "text": {
+        "es": "Entrega",
+        "en": "Delivery"
+      },
+      "x": 1120,
+      "y": 0,
+      "element": "pill",
+      "color": "blue",
+      "w": 200
+    },
+    {
+      "ref": "d0",
+      "text": {
+        "es": "Fecha: …\nQué tiene que estar listo…",
+        "en": "Date: …\nWhat has to be ready…"
+      },
+      "x": 0,
+      "y": 130,
+      "w": 200
+    },
+    {
+      "ref": "d1",
+      "text": {
+        "es": "Fecha: …\nQué tiene que estar listo…",
+        "en": "Date: …\nWhat has to be ready…"
+      },
+      "x": 280,
+      "y": 130,
+      "w": 200
+    },
+    {
+      "ref": "d2",
+      "text": {
+        "es": "Fecha: …\nQué tiene que estar listo…",
+        "en": "Date: …\nWhat has to be ready…"
+      },
+      "x": 560,
+      "y": 130,
+      "w": 200
+    },
+    {
+      "ref": "d3",
+      "text": {
+        "es": "Fecha: …\nQué tiene que estar listo…",
+        "en": "Date: …\nWhat has to be ready…"
+      },
+      "x": 840,
+      "y": 130,
+      "w": 200
+    },
+    {
+      "ref": "d4",
+      "text": {
+        "es": "Fecha: …\nQué tiene que estar listo…",
+        "en": "Date: …\nWhat has to be ready…"
+      },
+      "x": 1120,
+      "y": 130,
+      "w": 200
+    }
+  ],
+  "connections": [
+    {
+      "from": "m0",
+      "to": "m1"
+    },
+    {
+      "from": "m1",
+      "to": "m2"
+    },
+    {
+      "from": "m2",
+      "to": "m3"
+    },
+    {
+      "from": "m3",
+      "to": "m4"
+    }
+  ]
+}

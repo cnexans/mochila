@@ -1,0 +1,125 @@
+{
+  "id": "retro-4ls",
+  "category": "retros",
+  "title": {
+    "es": "4 L's",
+    "en": "4 Ls"
+  },
+  "summary": {
+    "es": "Me gustó, aprendí, me faltó, deseé",
+    "en": "Liked, learned, lacked, longed for"
+  },
+  "keywords": {
+    "es": "retro retrospectiva cuatro eles",
+    "en": "retro retrospective four ls"
+  },
+  "items": [
+    {
+      "ref": "c1",
+      "kind": "column",
+      "x": 0,
+      "y": 0,
+      "w": 260,
+      "title": {
+        "es": "Me gustó",
+        "en": "Liked"
+      }
+    },
+    {
+      "in": "c1",
+      "text": {
+        "es": "Algo que salió bien…",
+        "en": "Something that went well…"
+      },
+      "color": "green",
+      "element": "sticky"
+    },
+    {
+      "in": "c1",
+      "text": {
+        "es": "Algo que quiero repetir…",
+        "en": "Something I want to repeat…"
+      },
+      "color": "green",
+      "element": "sticky"
+    },
+    {
+      "ref": "c2",
+      "kind": "column",
+      "x": 300,
+      "y": 0,
+      "w": 260,
+      "title": {
+        "es": "Aprendí",
+        "en": "Learned"
+      }
+    },
+    {
+      "in": "c2",
+      "text": {
+        "es": "Algo nuevo que sé ahora…",
+        "en": "Something new I know now…"
+      },
+      "color": "blue",
+      "element": "sticky"
+    },
+    {
+      "in": "c2",
+      "text": {
+        "es": "Un error que me enseñó algo…",
+        "en": "A mistake that taught me something…"
+      },
+      "color": "blue",
+      "element": "sticky"
+    },
+    {
+      "ref": "c3",
+      "kind": "column",
+      "x": 600,
+      "y": 0,
+      "w": 260,
+      "title": {
+        "es": "Me faltó",
+        "en": "Lacked"
+      }
+    },
+    {
+      "in": "c3",
+      "text": {
+        "es": "Algo que necesité y no tuve…",
+        "en": "Something I needed and did not have…"
+      },
+      "color": "red",
+      "element": "sticky"
+    },
+    {
+      "ref": "c4",
+      "kind": "column",
+      "x": 900,
+      "y": 0,
+      "w": 260,
+      "title": {
+        "es": "Deseé",
+        "en": "Longed for"
+      }
+    },
+    {
+      "in": "c4",
+      "text": {
+        "es": "Algo que me hubiera gustado tener…",
+        "en": "Something I wish I had…"
+      },
+      "color": "purple",
+      "element": "sticky"
+    },
+    {
+      "in": "c4",
+      "text": {
+        "es": "Una idea para la próxima…",
+        "en": "An idea for next time…"
+      },
+      "color": "purple",
+      "element": "sticky"
+    }
+  ]
+}

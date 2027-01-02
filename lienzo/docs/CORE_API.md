@@ -177,6 +177,10 @@ order in column), content, createdAt, updatedAt, updatedBy, version, deleted`.
   `ElementLook.paths(width:height:scale:)` gives the outline and the inner lines, `textArea` the share of the box for text and
   `estimatedHeight` its height; auto height is at least `minHeight(width:)` (a sticky is square). Pinned by `conformance/pure/elements.json`
   and `s21_elements`.
+- **Templates** (docs/SPEC.md «Templates»): `Templates` is the catalogue generated from `templates/` by
+  `scripts/generate-templates.py` (`--check`) for the three cores, each entry with its `.lienzo` archive in Spanish and English;
+  `useTemplate(id, language, target)` imports it on a new board or, through `importArchive(…, into)`, below the cards of a board that
+  exists. Not in the CLI or MCP yet.
 - **Text sizes**: a `text` element may store `content.fontSize` (board units at 100 % zoom; `TextScale`: default 18, 8…400, one decimal,
   the default stored as absent). No other card keeps one: `addItem` and `editItem` refuse it (`invalid`) and a note that becomes
   another element loses it; archive imports and sync clamp it (`TextScale.sanitized`) and drop it where it does not apply.
